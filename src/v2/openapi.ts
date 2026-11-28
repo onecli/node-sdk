@@ -3828,7 +3828,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description You may not change this organization's rules, or an action the rule uses is not available to it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -4087,7 +4087,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description You may not change this organization's rules, or an action the rule uses is not available to it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5508,11 +5508,12 @@ export interface components {
         AgentGateway: {
             /**
              * @description The gateway's host and port, with no scheme.
-             * @example gateway.example.com:10255
+             * @example gateway.onecli.sh:443
              */
             address: string;
             /**
-             * @description The scheme of the proxy URL the agent uses.
+             * @description The scheme of the proxy URL the agent uses: https where the gateway ends TLS for agents, else http. Use it as given.
+             * @example https
              * @enum {string}
              */
             scheme: "http" | "https";
@@ -5541,13 +5542,7 @@ export interface components {
         AgentSelf: {
             /** @description ISO 8601. When this access stops by itself. null: it stops only when the agent is disconnected. */
             expiresAt: string | null;
-            /** @description Where this agent sends its calls. */
-            gateway: {
-                /** @description The gateway's host and port, as a proxy address. */
-                address: string;
-                /** @description How to reach that address, for example http. */
-                scheme: string;
-            };
+            gateway: components["schemas"]["AgentGateway"];
             id: string;
             name: string;
             /** @description What the agent runs on. null: not known. */
@@ -5678,12 +5673,7 @@ export interface components {
             credential: string;
             /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
             expiresAt: string | null;
-            gateway: {
-                /** @description The gateway's host and port, as a proxy address. */
-                address: string;
-                /** @description The scheme of the proxy address. */
-                scheme: string;
-            };
+            gateway: components["schemas"]["AgentGateway"];
             id: string;
             name: string;
             /** @description What the agent runs on. null: not known yet. */

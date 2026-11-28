@@ -288,15 +288,16 @@
         "properties": {
           "address": {
             "description": "The gateway's host and port, with no scheme.",
-            "example": "gateway.example.com:10255",
+            "example": "gateway.onecli.sh:443",
             "type": "string"
           },
           "scheme": {
-            "description": "The scheme of the proxy URL the agent uses.",
+            "description": "The scheme of the proxy URL the agent uses: https where the gateway ends TLS for agents, else http. Use it as given.",
             "enum": [
               "http",
               "https"
             ],
+            "example": "https",
             "type": "string"
           }
         },
@@ -391,22 +392,7 @@
             ]
           },
           "gateway": {
-            "description": "Where this agent sends its calls.",
-            "properties": {
-              "address": {
-                "description": "The gateway's host and port, as a proxy address.",
-                "type": "string"
-              },
-              "scheme": {
-                "description": "How to reach that address, for example http.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "address",
-              "scheme"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AgentGateway"
           },
           "id": {
             "type": "string"
@@ -830,21 +816,7 @@
             ]
           },
           "gateway": {
-            "properties": {
-              "address": {
-                "description": "The gateway's host and port, as a proxy address.",
-                "type": "string"
-              },
-              "scheme": {
-                "description": "The scheme of the proxy address.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "address",
-              "scheme"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AgentGateway"
           },
           "id": {
             "type": "string"
@@ -7823,7 +7795,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "You may not change this organization's rules, or an action the rule uses is not available to it."
           },
           "409": {
             "content": {
@@ -8112,7 +8084,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "You may not change this organization's rules, or an action the rule uses is not available to it."
           },
           "404": {
             "content": {
