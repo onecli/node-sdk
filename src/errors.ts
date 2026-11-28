@@ -1,11 +1,15 @@
 import type { ApiErrorDetail } from "./v2/types.js";
 
 /**
- * Anything that looks like a OneCLI key, agent credential, connect token or
- * old agent token, and any user:password in a URL, is replaced before a
- * message is stored on an error.
+ * Every token family the server issues, and any user:password in a URL, is
+ * replaced before a message is stored on an error. The families: managing
+ * key `oc_key_`, agent credential `oc_agent_`, connect token `oc_connect_`,
+ * sign-up poll token `oc_poll_`, directory-sync token `oc_scim_`, old keys
+ * `oc_` / `oc_org_`, and old agent tokens `aoc_` / `oat_`. `oc_` covers the
+ * `oc_*_` families. Six characters at least, so a hint like `oc_key_...`
+ * stays readable.
  */
-const SECRET_RE = /\b(?:oc_key_|oc_agent_|oc_connect_|oc_org_|aoc_|oc_)[A-Za-z0-9_\-]{6,}/g;
+const SECRET_RE = /(?<![A-Za-z0-9])(?:a?oc|oat)_[A-Za-z0-9_-]{6,}/g;
 const URL_USERINFO_RE = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi;
 
 export const redact = (text: string): string =>
@@ -61,10 +65,7 @@ export class OneCLIApiError extends OneCLIRequestError {
     this.name = "OneCLIApiError";
     this.code = data.code;
     this.reason = redact(message);
-    this.details = data.details.map((d) => ({
-      ...d,
-      ...(typeof d.message === "string" ? { message: redact(d.message) } : {}),
-    }));
+    this.details = data.details.map((d) => ({ ...d, message: redact(d.message) }));
     this.requestId = data.requestId;
     this.retryAfter = data.retryAfter;
   }

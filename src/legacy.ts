@@ -1,6 +1,6 @@
 // The /v1 calls OneCLI 3.0 keeps for machines that already run them
 // (decision 34). Each one is deprecated and goes when the server removes it.
-import { OneCLIRequestError } from "./errors.js";
+import { OneCLIError, OneCLIRequestError } from "./errors.js";
 import { Http } from "./http.js";
 import { writeCaCertificate, buildCombinedCaBundle } from "./container/ca.js";
 import { writeCredentialStub } from "./container/credentials.js";
@@ -62,6 +62,15 @@ export class LegacyV1 {
     return text;
   };
 
+  #getJson = async <T>(path: string, o?: LegacyRequestOptions): Promise<T> => {
+    const text = await this.#get(path, o);
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new OneCLIError("OneCLI answered with a body that is not JSON.");
+    }
+  };
+
   /** @deprecated Kept from the old model. The gateway skill markdown. */
   getGatewaySkill = (options?: LegacyRequestOptions): Promise<string> =>
     this.#get("/v1/skill/gateway", options);
@@ -73,7 +82,7 @@ export class LegacyV1 {
   getContainerConfig = async (options?: GetContainerConfigOptions): Promise<ContainerConfig> => {
     const { agent, ...o } = options ?? {};
     const path = agent ? `/v1/container-config?agent=${encodeURIComponent(agent)}` : "/v1/container-config";
-    return JSON.parse(await this.#get(path, o)) as ContainerConfig;
+    return this.#getJson<ContainerConfig>(path, o);
   };
 
   /**
@@ -117,7 +126,7 @@ export class LegacyV1 {
 
   /** @deprecated Kept from the old model: lists the agents from before 3.0. Use `onecli.agents.list()`. */
   listAgents = async (options?: LegacyRequestOptions): Promise<LegacyAgent[]> =>
-    JSON.parse(await this.#get("/v1/agents", options)) as LegacyAgent[];
+    this.#getJson<LegacyAgent[]>("/v1/agents", options);
 
   /**
    * @deprecated Kept from the old model. Succeeds when the agent from before

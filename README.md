@@ -134,7 +134,7 @@ Every call sends `OneCLI-Client: node-sdk/<version>`.
 
 - `new OneCLI({ apiKey })` still works. `key` is the new name.
 - `createAgent` is now `agents.create({ vaultId })`, and it returns the agent's credential.
-- The calls OneCLI 3.0 keeps for machines that already run them are under `onecli.v1`, all deprecated: `getContainerConfig`, `applyContainerConfig`, `getGatewaySkill`, `listAgents`, `ensureAgent`. They take the same project API keys as 3.x. Agents from before 3.0 and their tokens keep working through them. `ensureAgent` no longer creates an agent: it succeeds for one that exists.
+- The calls OneCLI 3.0 keeps for machines that already run them are under `onecli.v1`, all deprecated: `getContainerConfig`, `applyContainerConfig`, `getGatewaySkill`, `listAgents`, `ensureAgent`. They take the same project API keys as 3.x. A managing key works too, with `projectId` set to the vault id (sent as `X-Project-Id`). Agents from before 3.0 and their tokens keep working through them. `ensureAgent` no longer creates an agent: it succeeds for one that exists.
 - Removed, as their routes are: agent grants, effective credentials and permissions, organization connections, apps, rules and policy, `provisionProject` and `configureManualApproval`. Per-item permissions (`items.setPermissions`) and `approvals` replace them.
 - Gateway error types (`parseGatewayError` and friends) are unchanged.
 

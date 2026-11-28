@@ -112,7 +112,10 @@ export class Http {
           : `Could not reach ${safeOrigin(url)}.`,
       );
     }
-    const text = await readCapped(res);
+    const text = await readCapped(res).catch((error: unknown) => {
+      if (error instanceof OneCLIError) throw error;
+      throw new OneCLIError(`Reading the answer from ${safeOrigin(url)} failed.`);
+    });
     return { res, url, text };
   };
 
@@ -171,7 +174,7 @@ export const apiError = (res: Response, url: string, text: string): OneCLIApiErr
       if (isRecord(e) && typeof e.message === "string") {
         message = e.message;
         if (typeof e.code === "string") code = e.code;
-        if (Array.isArray(e.details)) details = e.details as typeof details;
+        if (Array.isArray(e.details)) details = e.details.filter(isDetail);
         if (typeof e.requestId === "string") requestId = e.requestId;
       } else if (typeof e === "string") {
         message = e;
@@ -193,6 +196,9 @@ export const apiError = (res: Response, url: string, text: string): OneCLIApiErr
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
+
+const isDetail = (v: unknown): v is ApiErrorBody["error"]["details"][number] =>
+  isRecord(v) && typeof v.field === "string" && typeof v.issue === "string" && typeof v.message === "string";
 
 /** Path segment encoding for ids. */
 export const seg = (id: string): string => {

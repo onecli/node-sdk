@@ -3,16 +3,19 @@ import { OneCLIError } from "./errors.js";
 export const AGENT_PREFIX = "oc_agent_";
 export const CONNECT_PREFIX = "oc_connect_";
 export const MANAGING_PREFIX = "oc_key_";
-/** The old agent token (decision 35). It reaches the gateway only. */
-export const OLD_AGENT_PREFIX = "aoc_";
+/** The old agent tokens (decision 35). They reach the gateway only. */
+export const OLD_AGENT_PREFIXES = ["aoc_", "oat_"] as const;
+/** One-purpose tokens that are never a key: a sign-up poll and directory sync. */
+const OTHER_PREFIXES = ["oc_poll_", "oc_scim_"] as const;
 
-export type KeyKind = "managing" | "agent" | "connect" | "old-agent" | "none";
+export type KeyKind = "managing" | "agent" | "connect" | "old-agent" | "other" | "none";
 
 export const keyKind = (key: string): KeyKind => {
   if (key === "") return "none";
   if (key.startsWith(AGENT_PREFIX)) return "agent";
   if (key.startsWith(CONNECT_PREFIX)) return "connect";
-  if (key.startsWith(OLD_AGENT_PREFIX)) return "old-agent";
+  if (OLD_AGENT_PREFIXES.some((p) => key.startsWith(p))) return "old-agent";
+  if (OTHER_PREFIXES.some((p) => key.startsWith(p))) return "other";
   return "managing";
 };
 
@@ -32,6 +35,11 @@ export const assertOwnerKey = (key: string): void => {
   if (kind === "old-agent") {
     throw new OneCLIError(
       "This is an old agent token. It works with the gateway only. new OneCLI({ key }) needs a managing key (oc_key_...).",
+    );
+  }
+  if (kind === "other") {
+    throw new OneCLIError(
+      "This token is not a key. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );
   }
 };
