@@ -59,6 +59,7 @@ run("live: owner and agent parts", () => {
 
   it("makes a vault, a key item and an agent with an expiry", async () => {
     vault = await oc.vaults.create({ name: tag });
+    expect((await oc.vaults.get(vault.id)).legacyAgentCount).toBe(0);
     expect(vault.name).toBe(tag);
 
     item = await oc.items.create(vault.id, {
