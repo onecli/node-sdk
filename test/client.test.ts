@@ -243,6 +243,12 @@ describe("owner part on /v2", () => {
     expect(() => owner().vaults.get("")).toThrow(/id is required/);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it.each([".", ".."])("refuses the id %s, which a URL parser would collapse", (id) => {
+    expect(() => owner().vaults.delete(id)).toThrow(OneCLIError);
+    expect(() => owner().items.delete(id)).toThrow(OneCLIError);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe("errors", () => {

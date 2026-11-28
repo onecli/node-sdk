@@ -200,10 +200,14 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 const isDetail = (v: unknown): v is ApiErrorBody["error"]["details"][number] =>
   isRecord(v) && typeof v.field === "string" && typeof v.issue === "string" && typeof v.message === "string";
 
-/** Path segment encoding for ids. */
+/** Path segment encoding for ids. `.` and `..` are refused: a URL parser would
+ * collapse them and send the call to another route. */
 export const seg = (id: string): string => {
   if (typeof id !== "string" || id.length === 0) {
     throw new OneCLIError("An id is required.");
+  }
+  if (id === "." || id === "..") {
+    throw new OneCLIError("An id cannot be . or ..");
   }
   return encodeURIComponent(id);
 };
