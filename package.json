@@ -1,7 +1,7 @@
 {
   "name": "@onecli-sh/sdk",
   "version": "3.1.0",
-  "description": "Official Node.js SDK for OneCLI. Connect AI agents to external services via the OneCLI proxy.",
+  "description": "Official Node.js SDK for OneCLI: manage vaults, items and agents, and let an agent see what it can use.",
   "main": "./lib/index.js",
   "module": "./lib/index.mjs",
   "types": "./lib/index.d.ts",
@@ -29,7 +29,9 @@
     "dev": "tsup --watch",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
-    "prepublishOnly": "pnpm run build"
+    "prepublishOnly": "pnpm run build",
+    "gen:types": "openapi-typescript openapi/v2.json -o src/v2/openapi.ts",
+    "test:live": "vitest run -c vitest.live.config.ts"
   },
   "keywords": [
     "onecli",
@@ -55,6 +57,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.5.1",
+    "openapi-typescript": "^7.13.0",
     "tsup": "^8.2.4",
     "typescript": "^5.5.4",
     "vitest": "^4.0.18"

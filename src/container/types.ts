@@ -1,4 +1,4 @@
-import type { RequestOptions } from "../request-options.js";
+import type { LegacyRequestOptions } from "../legacy.js";
 
 export interface CredentialStub {
   containerPath: string;
@@ -12,7 +12,7 @@ export interface ContainerConfig {
   credentialStubs?: CredentialStub[];
 }
 
-export interface GetContainerConfigOptions extends RequestOptions {
+export interface GetContainerConfigOptions extends LegacyRequestOptions {
   /**
    * Agent identifier to fetch config for. Uses the default agent if omitted.
    */

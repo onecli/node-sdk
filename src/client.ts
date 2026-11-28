@@ -1,300 +1,185 @@
-import { ContainerClient } from "./container/index.js";
-import { AgentsClient } from "./agents/index.js";
-import { ApprovalClient } from "./approvals/index.js";
-import { ProvisionClient } from "./provisions/index.js";
-import { OrgClient } from "./org/index.js";
-import type { OneCLIOptions } from "./types.js";
-import type { RequestOptions } from "./request-options.js";
+import { OneCLIApiError, OneCLIError } from "./errors.js";
+import { DEFAULT_TIMEOUT, DEFAULT_URL, Http } from "./http.js";
+import { assertAgentCredential, assertOwnerKey } from "./keys.js";
+import { LegacyV1 } from "./legacy.js";
+import { Agents, Approvals, Items, paginate, Vaults } from "./owner.js";
 import type {
-  ApplyContainerConfigOptions,
-  ContainerConfig,
-  GetContainerConfigOptions,
-} from "./container/types.js";
-import type {
-  Agent,
-  AgentGrants,
-  AgentWithGrantsSummary,
-  AppPermissionDefinition,
-  ConnectionAgentAccess,
-  ConnectionGrantInput,
-  ConnectionGrants,
-  CreateAgentInput,
-  EffectiveAppPermissions,
-  CreateAgentResponse,
-  EffectiveCredentials,
-  EnsureAgentResponse,
-} from "./agents/types.js";
-import type {
-  ManualApprovalCallback,
-  ManualApprovalHandle,
-} from "./approvals/types.js";
-import type {
-  ProvisionProjectInput,
-  ProvisionProjectResponse,
-} from "./provisions/types.js";
+  AgentCheck,
+  AgentCheckUnknown,
+  AgentItem,
+  AgentItemRequest,
+  AgentSelf,
+  Health,
+  Page,
+  PageOptions,
+} from "./v2/types.js";
 
-const DEFAULT_URL = "https://api.onecli.sh";
-const DEFAULT_TIMEOUT = 5000;
-
-export class OneCLI {
-  private containerClient: ContainerClient;
-  private agentsClient: AgentsClient;
-  private approvalClient: ApprovalClient;
-  private provisionClient: ProvisionClient;
-
+/** Options of the owner part. */
+export interface OneCLIOptions {
   /**
-   * Organization-scoped resources (connections and rules shared by every
-   * project in the org). Requests carry no `X-Project-Id` — authenticate with
-   * an organization API key (`oc_org_...`). Requires OneCLI Cloud or a
-   * self-hosted Enterprise instance.
+   * A managing key (`oc_key_...`) or an older API key. Falls back to
+   * `ONECLI_API_KEY`. An agent credential or a connect token is refused.
    */
-  readonly org: OrgClient;
+  key?: string;
+  /** @deprecated Use `key`. */
+  apiKey?: string;
+  /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
+  url?: string;
+  /** Per-call timeout in milliseconds. Default 10000. */
+  timeout?: number;
+  /**
+   * Workspace for the kept /v1 calls with an organization key. Falls back
+   * to `ONECLI_PROJECT_ID`. Not used by /v2.
+   */
+  projectId?: string;
+}
 
-  constructor(options: OneCLIOptions = {}) {
-    const apiKey = options.apiKey ?? process.env.ONECLI_API_KEY ?? "";
-    const url = options.url ?? process.env.ONECLI_URL ?? DEFAULT_URL;
-    const timeout = options.timeout ?? DEFAULT_TIMEOUT;
-    const gatewayUrl =
-      options.gatewayUrl ?? process.env.ONECLI_GATEWAY_URL ?? null;
-    const projectId =
-      options.projectId ?? process.env.ONECLI_PROJECT_ID ?? null;
+/** Options of the agent part. */
+export interface OneCLIAgentOptions {
+  /** The agent's credential (`oc_agent_...`). Falls back to `ONECLI_AGENT_CREDENTIAL`. */
+  credential?: string;
+  /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
+  url?: string;
+  /** Per-call timeout in milliseconds. Default 10000. */
+  timeout?: number;
+}
 
-    this.containerClient = new ContainerClient(
-      url,
-      apiKey,
-      timeout,
-      projectId,
-    );
-    this.agentsClient = new AgentsClient(url, apiKey, timeout, projectId);
-    this.approvalClient = new ApprovalClient(
-      url,
-      apiKey,
-      gatewayUrl,
-      projectId,
-    );
-    this.provisionClient = new ProvisionClient(
-      url,
-      apiKey,
-      timeout,
-      projectId,
-    );
-    this.org = new OrgClient(url, apiKey, timeout, gatewayUrl);
+const env = (name: string): string | undefined => {
+  const v = process.env[name];
+  return v === undefined || v === "" ? undefined : v;
+};
+
+/** A service name or host, as `onecli request` takes it. */
+const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * The agent part: what an agent can do with its own credential. It sees the
+ * items of its own vault, never a value, and nothing else.
+ */
+export class OneCLIAgent {
+  readonly #http: Http;
+
+  constructor(options: OneCLIAgentOptions = {}) {
+    const credential = options.credential ?? env("ONECLI_AGENT_CREDENTIAL") ?? "";
+    assertAgentCredential(credential);
+    const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
+    this.#http = new Http(url, credential, options.timeout ?? DEFAULT_TIMEOUT);
   }
 
+  /** Which agent this is, its vault, and where its gateway is (`onecli status`). */
+  status = (): Promise<AgentSelf> => this.#http.json({ method: "GET", path: "/v2/agents/me" });
+
+  /** One page of what this agent can use (`onecli items`). Never a value. */
+  items = (options: PageOptions = {}): Promise<Page<AgentItem>> =>
+    this.#http.json({ method: "GET", path: "/v2/agents/me/items", query: { ...options } });
+
+  /** Every item this agent can use, page by page. */
+  iterateItems = (): AsyncGenerator<AgentItem> =>
+    paginate((cursor) => this.items({ cursor }));
+
   /**
-   * Fetch the gateway skill markdown from OneCLI.
+   * Ask what would happen to one call, without sending it (`onecli check`).
+   * When the server cannot tell (503), the answer is `decision: "unknown"`.
    */
-  getGatewaySkill = (options?: RequestOptions): Promise<string> => {
-    return this.containerClient.getGatewaySkill(options);
+  check = async (method: string, url: string): Promise<AgentCheck | AgentCheckUnknown> => {
+    if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
+    if (!/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
+      throw new OneCLIError("check: the url must be a full http or https address.");
+    }
+    try {
+      return await this.#http.json<AgentCheck>({
+        method: "POST",
+        path: "/v2/agents/me/check",
+        body: { method: method.toUpperCase(), url },
+      });
+    } catch (error) {
+      if (error instanceof OneCLIApiError && error.statusCode === 503) {
+        return { decision: "unknown", reason: error.reason };
+      }
+      throw error;
+    }
   };
 
   /**
-   * Fetch the raw container configuration from OneCLI.
+   * A link for this agent's person to add an item for `service` to its
+   * vault (`onecli request`). It never asks for a key.
    */
-  getContainerConfig = (
-    options?: GetContainerConfigOptions,
-  ): Promise<ContainerConfig> => {
-    return this.containerClient.getContainerConfig(options);
+  request = async (service: string): Promise<AgentItemRequest> => {
+    const s = service.trim().toLowerCase();
+    if (!SERVICE_RE.test(s)) {
+      throw new OneCLIError("request: use a service name like github or a host like api.example.com.");
+    }
+    const self = await this.status();
+    if (!ID_RE.test(self.vault.id)) throw new OneCLIError("The server's vault id is not safe to use.");
+    const path = `/w/${encodeURIComponent(self.vault.id)}`;
+    const origin = await this.#appOrigin();
+    return {
+      service: s,
+      vaultId: self.vault.id,
+      path,
+      url: origin ? origin + path : null,
+      message: `Ask your person to add an item for ${s} to the vault ${self.vault.name}. Do not ask for a key.`,
+    };
   };
 
+  #appOrigin = async (): Promise<string | null> => {
+    try {
+      const inst = await this.#http.json<{ origins?: { external?: unknown } }>({
+        method: "GET",
+        path: "/v1/instance",
+        anonymous: true,
+      });
+      const raw = inst.origins?.external;
+      if (typeof raw !== "string") return null;
+      const origin = raw.replace(/\/+$/, "");
+      const u = new URL(origin);
+      if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password || u.search || u.hash) {
+        return null;
+      }
+      if (u.pathname !== "/" && u.pathname !== "") return null;
+      return u.origin;
+    } catch {
+      return null;
+    }
+  };
+
+  toJSON = (): object => ({ part: "agent", url: this.#http.baseUrl });
+}
+
+/**
+ * The owner part: made with a managing key. It manages vaults, their items,
+ * agents and approvals on `/v2`. `OneCLI.agent()` makes the agent part.
+ */
+export class OneCLI {
+  readonly #http: Http;
+  readonly vaults: Vaults;
+  readonly items: Items;
+  readonly agents: Agents;
+  readonly approvals: Approvals;
   /**
-   * Fetch config and apply `-e` / `-v` flags to a Docker `run` argument array.
-   * Returns `true` on success, or `false` if OneCLI is unreachable or
-   * unhealthy (network error or 5xx). Throws `OneCLIRequestError` on a 4xx
-   * response (e.g. unknown agent identifier or invalid API key) -- handle it
-   * rather than launching an uncredentialed container.
+   * The /v1 calls OneCLI 3.0 keeps for machines from before it, each
+   * deprecated. Old agent tokens keep working through them.
    */
-  applyContainerConfig = (
-    args: string[],
-    options?: ApplyContainerConfigOptions,
-  ): Promise<boolean> => {
-    return this.containerClient.applyContainerConfig(args, options);
-  };
+  readonly v1: LegacyV1;
 
-  /**
-   * List all agents in the project.
-   */
-  listAgents = (options?: RequestOptions): Promise<Agent[]> => {
-    return this.agentsClient.listAgents(options);
-  };
+  constructor(options: OneCLIOptions = {}) {
+    const key = options.key ?? options.apiKey ?? env("ONECLI_API_KEY") ?? "";
+    assertOwnerKey(key);
+    const url = options.url ?? env("ONECLI_URL") ?? DEFAULT_URL;
+    this.#http = new Http(url, key, options.timeout ?? DEFAULT_TIMEOUT);
+    this.vaults = new Vaults(this.#http);
+    this.items = new Items(this.#http);
+    this.agents = new Agents(this.#http);
+    this.approvals = new Approvals(this.#http);
+    this.v1 = new LegacyV1(this.#http, options.projectId ?? env("ONECLI_PROJECT_ID") ?? null);
+  }
 
-  /**
-   * List all agents with each one's attach summary — its granted connections,
-   * secrets, and LLM keys.
-   */
-  listAgentsWithGrants = (
-    options?: RequestOptions,
-  ): Promise<AgentWithGrantsSummary[]> => {
-    return this.agentsClient.listAgentsWithGrants(options);
-  };
+  /** The agent part, with the agent's credential from the options or ONECLI_AGENT_CREDENTIAL. */
+  static agent = (options: OneCLIAgentOptions = {}): OneCLIAgent => new OneCLIAgent(options);
 
-  /**
-   * The agent's grants: its attached app connections (with per-tool access)
-   * and secrets. Grants are attach INTENT — `getEffectiveCredentials` is the
-   * effective view with organization guardrails applied.
-   */
-  getAgentGrants = (
-    agentId: string,
-    options?: RequestOptions,
-  ): Promise<AgentGrants> => {
-    return this.agentsClient.getAgentGrants(agentId, options);
-  };
+  /** Whether the API is up, and its version. Needs no key. */
+  health = (): Promise<Health> => this.#http.json({ method: "GET", path: "/v2/health", anonymous: true });
 
-  /**
-   * Attach an app connection to the agent, or replace its per-tool access.
-   * Returns the agent's fresh grant set.
-   */
-  setConnectionGrant = (
-    agentId: string,
-    connectionId: string,
-    input: ConnectionGrantInput,
-    options?: RequestOptions,
-  ): Promise<AgentGrants> => {
-    return this.agentsClient.setConnectionGrant(
-      agentId,
-      connectionId,
-      input,
-      options,
-    );
-  };
-
-  /**
-   * Detach an app connection from the agent (204; resolves to void).
-   */
-  removeConnectionGrant = (
-    agentId: string,
-    connectionId: string,
-    options?: RequestOptions,
-  ): Promise<void> => {
-    return this.agentsClient.removeConnectionGrant(
-      agentId,
-      connectionId,
-      options,
-    );
-  };
-
-  /**
-   * Attach a secret or LLM key to the agent (no request body — secrets have
-   * no per-tool axis). Returns the agent's fresh grant set.
-   */
-  attachSecret = (
-    agentId: string,
-    secretId: string,
-    options?: RequestOptions,
-  ): Promise<AgentGrants> => {
-    return this.agentsClient.attachSecret(agentId, secretId, options);
-  };
-
-  /** Detach a secret from the agent (204; resolves to void). */
-  detachSecret = (
-    agentId: string,
-    secretId: string,
-    options?: RequestOptions,
-  ): Promise<void> => {
-    return this.agentsClient.detachSecret(agentId, secretId, options);
-  };
-
-  /**
-   * Which agents a connection is granted to (attach intent, read-only).
-   */
-  getConnectionGrants = (
-    connectionId: string,
-    options?: RequestOptions,
-  ): Promise<ConnectionGrants> => {
-    return this.agentsClient.getConnectionGrants(connectionId, options);
-  };
-
-  /**
-   * Create a new agent.
-   */
-  createAgent = (
-    input: CreateAgentInput,
-    options?: RequestOptions,
-  ): Promise<CreateAgentResponse> => {
-    return this.agentsClient.createAgent(input, options);
-  };
-
-  /**
-   * Ensure an agent exists. Creates it if missing, returns normally if it already exists.
-   */
-  /**
-   * Which credentials this agent can actually use, and what each one can do
-   * under the published policy. Read-only.
-   *
-   * Replaces the retired `GET /v1/agents/:id/{secrets,connections}` reads —
-   * those returned a stored assignment list, this returns the EFFECTIVE set.
-   */
-  getEffectiveCredentials = (
-    agentId: string,
-    options?: RequestOptions,
-  ): Promise<EffectiveCredentials> => {
-    return this.agentsClient.getEffectiveCredentials(agentId, options);
-  };
-
-  /**
-   * What the project's published policy allows for an app, per tool.
-   * Replaces the retired `GET /v1/rules/permissions/:provider`.
-   */
-  getEffectiveAppPermissions = (
-    input: { provider: string; agentId?: string },
-    options?: RequestOptions,
-  ): Promise<EffectiveAppPermissions> => {
-    return this.agentsClient.getEffectiveAppPermissions(input, options);
-  };
-
-  /**
-   * Which agents can reach a connection, and what each can do with it.
-   * Replaces the retired `GET /v1/connections/:id/agents`.
-   */
-  getConnectionAgentAccess = (
-    connectionId: string,
-    options?: RequestOptions,
-  ): Promise<ConnectionAgentAccess> => {
-    return this.agentsClient.getConnectionAgentAccess(connectionId, options);
-  };
-
-  /**
-   * Every provider's public tool catalog — the tool ids an `app`-target policy
-   * rule can name.
-   */
-  listAppPermissionDefinitions = (
-    options?: RequestOptions,
-  ): Promise<AppPermissionDefinition[]> => {
-    return this.agentsClient.listAppPermissionDefinitions(options);
-  };
-
-  ensureAgent = (
-    input: CreateAgentInput,
-    options?: RequestOptions,
-  ): Promise<EnsureAgentResponse> => {
-    return this.agentsClient.ensureAgent(input, options);
-  };
-
-  /**
-   * Provision a new project in your organization.
-   * Pre-creates a user account, project, and API key.
-   * Returns a claim URL and API key. Requires admin/owner role.
-   */
-  provisionProject = (
-    input?: ProvisionProjectInput,
-    options?: RequestOptions,
-  ): Promise<ProvisionProjectResponse> => {
-    return this.provisionClient.provisionProject(input, options);
-  };
-
-  /**
-   * Register a callback for manual approval requests.
-   * Starts background long-polling to the gateway. The callback is called
-   * once per pending approval request, concurrently for multiple requests.
-   * Returns a handle to stop polling when shutting down.
-   */
-  configureManualApproval = (
-    callback: ManualApprovalCallback,
-    options?: RequestOptions,
-  ): ManualApprovalHandle => {
-    this.approvalClient.start(callback, options).catch(() => {
-      // Errors handled internally with backoff
-    });
-    return { stop: () => this.approvalClient.stop() };
-  };
+  toJSON = (): object => ({ part: "owner", url: this.#http.baseUrl });
 }
