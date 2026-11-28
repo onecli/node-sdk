@@ -3310,6 +3310,25 @@
         ],
         "type": "object"
       },
+      "VaultDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Vault"
+          },
+          {
+            "properties": {
+              "legacyAgentCount": {
+                "description": "Agents connected before 3.0. They keep their own access, and the vault's permissions apply only to agents connected later.",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "legacyAgentCount"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "VaultName": {
         "properties": {
           "name": {
@@ -3867,7 +3886,7 @@
                 }
               }
             },
-            "description": "An agent with this name is already connected to this vault, or agents cannot connect to it."
+            "description": "An agent with this name is already connected to this vault, or the vault is from before 3.0 and has not been moved yet."
           },
           "422": {
             "content": {
@@ -4396,7 +4415,7 @@
                 }
               }
             },
-            "description": "An agent with this name is already connected to this vault, agents cannot connect to it, this place holds an agent on another vault (details: agent_on_other_vault), or another call disconnected that agent first."
+            "description": "An agent with this name is already connected to this vault, the vault is from before 3.0 and has not been moved yet, this place holds an agent on another vault (details: agent_on_other_vault), or another call disconnected that agent first."
           },
           "422": {
             "content": {
@@ -6245,6 +6264,16 @@
               }
             },
             "description": "No such item in this organization."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The item's vault is from before 3.0 and has not been moved yet."
           },
           "422": {
             "content": {
@@ -8742,7 +8771,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Vault"
+                  "$ref": "#/components/schemas/VaultDetail"
                 }
               }
             },
@@ -9202,7 +9231,7 @@
                 }
               }
             },
-            "description": "Agents cannot connect to this vault."
+            "description": "This vault is from before 3.0 and has not been moved yet. Agents already connected keep working. Make a new vault to connect a new agent."
           },
           "422": {
             "content": {
@@ -9493,7 +9522,7 @@
                 }
               }
             },
-            "description": "The vault already holds an item with this name."
+            "description": "The vault already holds an item with this name, or the vault is from before 3.0 and has not been moved yet."
           },
           "422": {
             "content": {

@@ -393,7 +393,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent with this name is already connected to this vault, or agents cannot connect to it. */
+                /** @description An agent with this name is already connected to this vault, or the vault is from before 3.0 and has not been moved yet. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -818,7 +818,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent with this name is already connected to this vault, agents cannot connect to it, this place holds an agent on another vault (details: agent_on_other_vault), or another call disconnected that agent first. */
+                /** @description An agent with this name is already connected to this vault, the vault is from before 3.0 and has not been moved yet, this place holds an agent on another vault (details: agent_on_other_vault), or another call disconnected that agent first. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -2434,6 +2434,15 @@ export interface paths {
                 };
                 /** @description No such item in this organization. */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The item's vault is from before 3.0 and has not been moved yet. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4599,7 +4608,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Vault"];
+                        "application/json": components["schemas"]["VaultDetail"];
                     };
                 };
                 /** @description Bad request. */
@@ -4990,7 +4999,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Agents cannot connect to this vault. */
+                /** @description This vault is from before 3.0 and has not been moved yet. Agents already connected keep working. Make a new vault to connect a new agent. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5280,7 +5289,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The vault already holds an item with this name. */
+                /** @description The vault already holds an item with this name, or the vault is from before 3.0 and has not been moved yet. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6325,6 +6334,10 @@ export interface components {
             /** @description Whether the vault is one person's own. Never null today: the field stays nullable so the answer's shape does not change. */
             private: boolean | null;
             slug: string | null;
+        };
+        VaultDetail: components["schemas"]["Vault"] & {
+            /** @description Agents connected before 3.0. They keep their own access, and the vault's permissions apply only to agents connected later. */
+            legacyAgentCount: number;
         };
         VaultName: {
             name: string;

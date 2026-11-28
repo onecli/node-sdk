@@ -33,6 +33,7 @@ import type {
   PageOptions,
   UpdateItemInput,
   Vault,
+  VaultDetail,
   VaultInput,
 } from "./v2/types.js";
 
@@ -105,7 +106,7 @@ export class Vaults {
   iterate = (options: Omit<ListVaultsOptions, "cursor"> = {}): AsyncGenerator<Vault> =>
     paginate((cursor) => this.list({ ...options, cursor }));
 
-  get = (id: string): Promise<Vault> =>
+  get = (id: string): Promise<VaultDetail> =>
     this.#http.json({ method: "GET", path: `/v2/vaults/${seg(id)}` });
 
   create = (input: VaultInput, options?: IdempotentOptions): Promise<Vault> =>

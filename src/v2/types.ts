@@ -26,6 +26,8 @@ export type Health = S["Health"];
 
 // Vaults
 export type Vault = S["Vault"];
+/** A vault as `vaults.get` returns it, with how many agents connected before 3.0. */
+export type VaultDetail = S["VaultDetail"];
 export type VaultInput = S["VaultName"];
 export type ConnectToken = S["ConnectToken"];
 export type CreatedConnectToken = S["CreatedConnectToken"];
