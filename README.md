@@ -153,6 +153,8 @@ pnpm run build       # Build CJS + ESM
 pnpm run typecheck   # Type-check without emitting
 pnpm run test        # Unit tests
 pnpm run gen:types   # Regenerate src/v2/openapi.ts from openapi/v2.json
+pnpm run sync:spec   # Copy openapi/v2.json from ../onecli-cloud (origin/v3) and regenerate
+CHECK=1 pnpm run sync:spec  # Exit 1 when the copy is out of date
 ONECLI_LIVE_URL=... ONECLI_LIVE_KEY=... pnpm run test:live  # Live test, deletes what it makes
 ```
 

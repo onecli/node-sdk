@@ -31,6 +31,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "prepublishOnly": "pnpm run build",
     "gen:types": "openapi-typescript openapi/v2.json -o src/v2/openapi.ts",
+    "sync:spec": "bash scripts/sync-spec.sh",
     "test:live": "vitest run -c vitest.live.config.ts"
   },
   "keywords": [
