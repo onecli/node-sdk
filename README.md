@@ -120,6 +120,7 @@ The agent part has these four calls and nothing else. It sees the items of its o
 | `ONECLI_API_KEY` | owner part, when `key` is not given |
 | `ONECLI_AGENT_CREDENTIAL` | agent part, when `credential` is not given |
 | `ONECLI_URL` | both (default `https://api.onecli.sh`) |
+| `ONECLI_API_HOST` | agent part, when `url` and `ONECLI_URL` are not given |
 | `ONECLI_PROJECT_ID` | the kept `/v1` calls with an organization key |
 
 ## Errors

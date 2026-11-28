@@ -70,13 +70,3 @@ export class OneCLIApiError extends OneCLIRequestError {
     this.retryAfter = data.retryAfter;
   }
 }
-
-export function toOneCLIError(error: unknown): OneCLIError | OneCLIRequestError {
-  if (error instanceof OneCLIError || error instanceof OneCLIRequestError) {
-    return error;
-  }
-  if (error instanceof Error) {
-    return new OneCLIError(error.message);
-  }
-  return new OneCLIError(String(error));
-}

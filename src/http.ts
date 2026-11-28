@@ -43,6 +43,9 @@ export const normalizeBaseUrl = (raw: string): string => {
   if (u.username || u.password) {
     throw new OneCLIError("The OneCLI url must not carry a user or password.");
   }
+  if (u.search || u.hash || raw.includes("?") || raw.includes("#")) {
+    throw new OneCLIError("The OneCLI url must not carry a query or a fragment.");
+  }
   return raw.replace(/\/+$/, "");
 };
 
@@ -59,6 +62,9 @@ export class Http {
   constructor(baseUrl: string, bearer: string, timeout: number) {
     this.baseUrl = normalizeBaseUrl(baseUrl);
     this.#bearer = bearer;
+    if (!Number.isInteger(timeout) || timeout <= 0) {
+      throw new OneCLIError("The timeout must be a whole number of milliseconds above 0.");
+    }
     this.timeout = timeout;
   }
 

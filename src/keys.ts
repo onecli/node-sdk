@@ -3,7 +3,7 @@ import { OneCLIError } from "./errors.js";
 export const AGENT_PREFIX = "oc_agent_";
 export const CONNECT_PREFIX = "oc_connect_";
 export const MANAGING_PREFIX = "oc_key_";
-/** The old agent tokens (decision 35). They reach the gateway only. */
+/** The old agent tokens from before 3.0. They reach the gateway only. */
 export const OLD_AGENT_PREFIXES = ["aoc_", "oat_"] as const;
 /** One-purpose tokens that are never a key: a sign-up poll and directory sync. */
 const OTHER_PREFIXES = ["oc_poll_", "oc_scim_"] as const;

@@ -129,6 +129,14 @@ describe("the wrong key fails at once", () => {
   it("refuses a url with a user and password, or not http", () => {
     expect(() => new OneCLI({ key: KEY, url: "https://u:p@api.test" })).toThrow(OneCLIError);
     expect(() => new OneCLI({ key: KEY, url: "file:///etc" })).toThrow(OneCLIError);
+    expect(() => new OneCLI({ key: KEY, url: "https://api.test/?x=1" })).toThrow(/query/);
+    expect(() => new OneCLI({ key: KEY, url: "https://api.test/#f" })).toThrow(/query/);
+  });
+
+  it.each([0, -1, Number.NaN, 1.5])("refuses a timeout of %s before any call", (timeout) => {
+    expect(() => new OneCLI({ key: KEY, url: URL_, timeout })).toThrow(/timeout/);
+    expect(() => OneCLI.agent({ credential: CRED, url: URL_, timeout })).toThrow(/timeout/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
