@@ -53,12 +53,7 @@ export class LegacyV1 {
 
   #get = async (path: string, o?: LegacyRequestOptions): Promise<string> => {
     const { res, url, text } = await this.#http.raw({ method: "GET", path, headers: this.#headers(o) });
-    if (!res.ok) {
-      throw new OneCLIRequestError(`OneCLI returned ${res.status} ${res.statusText}`, {
-        url,
-        statusCode: res.status,
-      });
-    }
+    if (!res.ok) throw legacyError(res, url, text);
     return text;
   };
 
@@ -148,14 +143,19 @@ export class LegacyV1 {
         return { name: input.name, identifier: input.identifier, created: false };
       }
     }
-    let message = `OneCLI returned ${res.status} ${res.statusText}`;
-    try {
-      const body = JSON.parse(text) as { error?: string | { message?: string } };
-      const m = typeof body.error === "string" ? body.error : body.error?.message;
-      if (m) message = m;
-    } catch {
-      // keep the status line
-    }
-    throw new OneCLIRequestError(message, { url, statusCode: res.status });
+    throw legacyError(res, url, text);
   };
 }
+
+/** The server's message from an old flat or nested error body, else the status line. */
+const legacyError = (res: Response, url: string, text: string): OneCLIRequestError => {
+  let message = `OneCLI returned ${res.status} ${res.statusText}`;
+  try {
+    const body = JSON.parse(text) as { error?: string | { message?: string } };
+    const m = typeof body.error === "string" ? body.error : body.error?.message;
+    if (m) message = m;
+  } catch {
+    // keep the status line
+  }
+  return new OneCLIRequestError(message, { url, statusCode: res.status });
+};

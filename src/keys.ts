@@ -44,6 +44,13 @@ export const assertOwnerKey = (key: string): void => {
   }
 };
 
+/** OneCLI.connect takes a vault's connect token only. Fails before any call. */
+export const assertConnectToken = (token: string): void => {
+  if (keyKind(token) !== "connect" || !/^[A-Za-z0-9_\-.]+$/.test(token)) {
+    throw new OneCLIError("OneCLI.connect needs a vault's connect token (oc_connect_...).");
+  }
+};
+
 /** The agent part takes an agent credential only. Fails before any call. */
 export const assertAgentCredential = (credential: string): void => {
   if (credential === "") {

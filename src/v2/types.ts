@@ -77,6 +77,20 @@ export interface CreateAgentInput {
    */
   expiresAt?: Date | string;
 }
+/** An agent the place already held, answered with no credential. */
+export type KeptAgent = S["KeptAgent"];
+/** Options for a place that may already hold an agent's credential. */
+export interface HeldCredentialOptions {
+  /** The agent credential this place holds. On the same vault, that agent is answered and nothing is made. */
+  heldCredential?: string;
+  /** With `heldCredential` on another vault: disconnect that agent and connect a new one here. */
+  replace?: boolean;
+}
+export interface ConnectAgentInput extends HeldCredentialOptions {
+  name?: string;
+  runtime?: AgentRuntime;
+  expiresAt?: Date | string;
+}
 export interface ListAgentsOptions extends PageOptions {
   /** Only agents on this vault. */
   vault?: string;
@@ -92,6 +106,34 @@ export interface ApprovalList {
   data: Approval[];
   /** true: you can use more vaults than one call reads. Name a vault to read it. */
   truncated: boolean;
+}
+
+// Keys
+export type Key = S["Key"];
+
+// Organization rules
+export type OrgRule = S["OrgRule"];
+export type OrgRuleCreate = S["OrgRuleCreate"];
+export type OrgRuleUpdate = S["OrgRuleUpdate"];
+
+// Activity and usage
+export type Activity = S["Activity"];
+export type ActivityResult = NonNullable<Activity["result"]>;
+export interface ListActivityOptions extends PageOptions {
+  vault?: string;
+  agent?: string;
+  result?: ActivityResult;
+  /** At or after this. A Date or an ISO 8601 string. */
+  from?: Date | string;
+  /** At or before this. A Date or an ISO 8601 string. */
+  to?: Date | string;
+}
+export type Usage = S["Usage"];
+export interface UsageOptions {
+  /** 4 or 30, today included. Server default 30. */
+  days?: 4 | 30;
+  vault?: string;
+  agent?: string;
 }
 
 // Agent part

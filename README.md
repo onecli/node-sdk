@@ -86,7 +86,13 @@ const agent = await onecli.agents.create({
 | `agents.list({ vault?, q? })`, `agents.iterate()` | `GET /v2/agents` |
 | `agents.create({ vaultId, name?, runtime?, expiresAt? })` | `POST /v2/agents` |
 | `agents.get(id)`, `agents.rename(id, { name })`, `agents.disconnect(id)` | `/v2/agents/:id` |
-| `approvals.list({ vault? })`, `approvals.decide(id, { vault, decision })` | `/v2/approvals` |
+| `agents.create(input, { heldCredential?, replace? })` | `POST /v2/agents` with `OneCLI-Agent-Credential` |
+| `OneCLI.connect(connectToken, { name?, runtime?, expiresAt?, heldCredential?, replace? })` | `POST /v2/agents` with a vault's connect token |
+| `approvals.list({ vault? })`, `approvals.decide(id, { vault, decision })` (a key needs the `approve` permission) | `/v2/approvals` |
+| `keys.list()`, `keys.iterate()`, `keys.get(id)`, `keys.revoke(id)` (a key cannot make a key) | `/v2/keys` |
+| `orgRules.list()`, `.get(id)`, `.create(input)`, `.update(id, change)`, `.delete(id)` | `/v2/org/rules` |
+| `activity.list({ vault?, agent?, result?, from?, to? })`, `activity.iterate()` | `GET /v2/activity` |
+| `activity.usage({ days?, vault?, agent? })` | `GET /v2/usage` |
 | `health()` | `GET /v2/health` |
 
 No answer ever carries an item's value.
@@ -136,7 +142,7 @@ Every call sends `OneCLI-Client: node-sdk/<version>`.
 - `new OneCLI({ apiKey })` still works. `key` is the new name.
 - `createAgent` is now `agents.create({ vaultId })`, and it returns the agent's credential.
 - The calls OneCLI 3.0 keeps for machines that already run them are under `onecli.v1`, all deprecated: `getContainerConfig`, `applyContainerConfig`, `getGatewaySkill`, `listAgents`, `ensureAgent`. They take the same project API keys as 3.x. A managing key works too, with `projectId` set to the vault id (sent as `X-Project-Id`). Agents from before 3.0 and their tokens keep working through them. `ensureAgent` no longer creates an agent: it succeeds for one that exists.
-- Removed, as their routes are: agent grants, effective credentials and permissions, organization connections, apps, rules and policy, `provisionProject` and `configureManualApproval`. Per-item permissions (`items.setPermissions`) and `approvals` replace them.
+- Removed, as their routes are: agent grants, effective credentials and permissions, organization connections, apps, the old rules and policy, `provisionProject` and `configureManualApproval`. Per-item permissions (`items.setPermissions`), `orgRules` and `approvals` replace them.
 - Gateway error types (`parseGatewayError` and friends) are unchanged.
 
 ## Development

@@ -320,6 +320,73 @@ describe("no key, credential or proxy URL with credentials leaks", () => {
   });
 });
 
+describe("keys, org rules, activity and usage", () => {
+  it("call their routes", async () => {
+    const rule = { id: "r1", name: "Block" };
+    answer(
+      json(200, { data: [], nextCursor: null }),
+      json(200, { id: "k1" }),
+      json(204, null),
+      json(200, { data: [rule], nextCursor: null }),
+      json(201, rule),
+      json(200, rule),
+      json(204, null),
+      json(200, { data: [], nextCursor: null }),
+      json(200, { days: 4 }),
+    );
+    const oc = owner();
+    await oc.keys.list({ limit: 2 });
+    await oc.keys.get("k1");
+    await oc.keys.revoke("k1");
+    expect(await oc.orgRules.list()).toEqual([rule]);
+    await oc.orgRules.create({ name: "Block", action: "block", targets: [{ kind: "network", hostPattern: "x.test" }] }, { idempotencyKey: "i" });
+    await oc.orgRules.update("r1", { enabled: false });
+    await oc.orgRules.delete("r1");
+    await oc.activity.list({ result: "blocked", from: new Date("2026-01-01T00:00:00Z") });
+    await oc.activity.usage({ days: 4, vault: "v1" });
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `GET ${URL_}/v2/keys?limit=2`,
+      `GET ${URL_}/v2/keys/k1`,
+      `DELETE ${URL_}/v2/keys/k1`,
+      `GET ${URL_}/v2/org/rules`,
+      `POST ${URL_}/v2/org/rules`,
+      `PATCH ${URL_}/v2/org/rules/r1`,
+      `DELETE ${URL_}/v2/org/rules/r1`,
+      `GET ${URL_}/v2/activity?result=blocked&from=2026-01-01T00%3A00%3A00.000Z`,
+      `GET ${URL_}/v2/usage?days=4&vault=v1`,
+    ]);
+    expect(calls[4].headers["idempotency-key"]).toBe("i");
+  });
+});
+
+describe("connecting an agent", () => {
+  const created = { id: "a1", vaultId: "v1", credential: CRED };
+
+  it("with a connect token sends it as the bearer and takes no vaultId", async () => {
+    answer(json(201, created));
+    const a = await OneCLI.connect("oc_connect_tok123456", { name: "box" }, { url: URL_ });
+    expect(a).toEqual(created);
+    expect(calls[0].url).toBe(`${URL_}/v2/agents`);
+    expect(calls[0].headers.authorization).toBe("Bearer oc_connect_tok123456");
+    expect(calls[0].body).toEqual({ name: "box" });
+  });
+
+  it("sends a held credential in its header and replace in the body", async () => {
+    answer(json(200, { id: "a0", vaultId: "v1" }), json(201, created));
+    await OneCLI.connect("oc_connect_tok123456", { heldCredential: CRED }, { url: URL_ });
+    await owner().agents.create({ vaultId: "v2" }, { heldCredential: CRED, replace: true });
+    expect(calls[0].headers["onecli-agent-credential"]).toBe(CRED);
+    expect(calls[0].body).toEqual({});
+    expect(calls[1].headers["onecli-agent-credential"]).toBe(CRED);
+    expect(calls[1].body).toEqual({ vaultId: "v2", replace: true });
+  });
+
+  it.each([KEY, CRED, "", "oc_connect_bad token"])("refuses %s as a connect token before any call", async (t) => {
+    await expect(OneCLI.connect(t, {}, { url: URL_ })).rejects.toThrow(/connect token/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe("agent part", () => {
   it("status and items read the agent's own routes", async () => {
     const item = { id: "i1", kind: "api_key", name: "k", service: null, hosts: ["api.example.com"], allows: ["read"], needsApproval: false, state: "working", example: null };
@@ -378,7 +445,7 @@ describe("agent part", () => {
   });
 });
 
-describe("kept /v1 calls (decision 34)", () => {
+describe("kept /v1 calls", () => {
   it("ensureAgent treats 409 as an existing agent and surfaces the server's message otherwise", async () => {
     answer(json(409, { error: "exists" }), json(410, { error: "Connect the agent the new way." }));
     expect(await owner().v1.ensureAgent({ name: "a", identifier: "a" })).toEqual({ name: "a", identifier: "a", created: false });
@@ -397,6 +464,11 @@ describe("kept /v1 calls (decision 34)", () => {
     await oc.v1.getContainerConfig({ agent: "bot" });
     expect(calls[0].url).toBe(`${URL_}/v1/container-config?agent=bot`);
     expect(calls[0].headers["x-project-id"]).toBe("p1");
+  });
+
+  it("a failed kept call carries the server's message", async () => {
+    answer(json(404, { error: "This workspace has no agents yet.", code: "NO_AGENTS" }));
+    await expect(owner().v1.getContainerConfig()).rejects.toThrow(/no agents yet/);
   });
 
   it("applyContainerConfig is false on 5xx and throws on 4xx", async () => {

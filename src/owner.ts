@@ -10,6 +10,16 @@ import type {
   CreatedAgent,
   CreatedConnectToken,
   CreateItemInput,
+  HeldCredentialOptions,
+  KeptAgent,
+  Key,
+  Activity,
+  ListActivityOptions,
+  OrgRule,
+  OrgRuleCreate,
+  OrgRuleUpdate,
+  Usage,
+  UsageOptions,
   Item,
   ItemDetails,
   ItemPermissions,
@@ -20,6 +30,7 @@ import type {
   ListItemsOptions,
   ListVaultsOptions,
   Page,
+  PageOptions,
   UpdateItemInput,
   Vault,
   VaultInput,
@@ -206,17 +217,12 @@ export class Agents {
    * the sandbox (as ONECLI_AGENT_CREDENTIAL) and do not log it. Use
    * `gateway.address` and `gateway.scheme` from the answer as they are.
    */
-  create = (input: CreateAgentInput): Promise<CreatedAgent> => {
-    const { expiresAt, ...rest } = input;
-    if (!rest.vaultId) throw new OneCLIError("agents.create needs a vaultId.");
-    const body = {
-      ...rest,
-      ...(expiresAt === undefined
-        ? {}
-        : { expiresAt: expiresAt instanceof Date ? expiresAt.toISOString() : expiresAt }),
-    };
-    return this.#http.json({ method: "POST", path: "/v2/agents", body });
-  };
+  create(input: CreateAgentInput): Promise<CreatedAgent>;
+  create(input: CreateAgentInput, held: HeldCredentialOptions): Promise<CreatedAgent | KeptAgent>;
+  create(input: CreateAgentInput, held: HeldCredentialOptions = {}): Promise<CreatedAgent | KeptAgent> {
+    if (!input.vaultId) throw new OneCLIError("agents.create needs a vaultId.");
+    return createAgent(this.#http, input, held);
+  }
 
   rename = (id: string, input: { name: string }): Promise<Agent> =>
     this.#http.json({ method: "PATCH", path: `/v2/agents/${seg(id)}`, body: input });
@@ -224,6 +230,91 @@ export class Agents {
   /** Disconnect an agent. Its credential stops working within 60 seconds at most. */
   disconnect = (id: string): Promise<void> =>
     this.#http.json({ method: "DELETE", path: `/v2/agents/${seg(id)}` });
+}
+
+const iso = (d: Date | string | undefined): string | undefined => (d instanceof Date ? d.toISOString() : d);
+
+/**
+ * POST /v2/agents. With `heldCredential` the server may answer 200 with the
+ * agent the place already holds (no credential) instead of making one.
+ */
+export const createAgent = (
+  http: Http,
+  input: { vaultId?: string; name?: string; runtime?: string; expiresAt?: Date | string },
+  held: HeldCredentialOptions,
+): Promise<CreatedAgent | KeptAgent> => {
+  const { expiresAt, ...rest } = input;
+  const body = {
+    ...rest,
+    ...(expiresAt === undefined ? {} : { expiresAt: iso(expiresAt) }),
+    ...(held.replace === undefined ? {} : { replace: held.replace }),
+  };
+  const headers = held.heldCredential ? { "OneCLI-Agent-Credential": held.heldCredential } : undefined;
+  return http.json({ method: "POST", path: "/v2/agents", body, headers });
+};
+
+/** Your own managing keys. A key cannot make a key: make one in the dashboard. */
+export class Keys {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** Never the key itself. */
+  list = (options: PageOptions = {}): Promise<Page<Key>> =>
+    this.#http.json({ method: "GET", path: "/v2/keys", query: { ...options } });
+
+  iterate = (): AsyncGenerator<Key> => paginate((cursor) => this.list({ cursor }));
+
+  get = (id: string): Promise<Key> => this.#http.json({ method: "GET", path: `/v2/keys/${seg(id)}` });
+
+  /** Turn one of your keys off for good. It stops at once. */
+  revoke = (id: string): Promise<void> =>
+    this.#http.json({ method: "DELETE", path: `/v2/keys/${seg(id)}` });
+}
+
+/** Rules that hold for every vault of the organization. */
+export class OrgRules {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** Every rule, in priority order. */
+  list = async (): Promise<OrgRule[]> =>
+    (await this.#http.json<{ data: OrgRule[] }>({ method: "GET", path: "/v2/org/rules" })).data;
+
+  get = (id: string): Promise<OrgRule> => this.#http.json({ method: "GET", path: `/v2/org/rules/${seg(id)}` });
+
+  create = (input: OrgRuleCreate, options?: IdempotentOptions): Promise<OrgRule> =>
+    this.#http.json({ method: "POST", path: "/v2/org/rules", body: input, headers: idem(options) });
+
+  update = (id: string, input: OrgRuleUpdate): Promise<OrgRule> =>
+    this.#http.json({ method: "PATCH", path: `/v2/org/rules/${seg(id)}`, body: input });
+
+  delete = (id: string): Promise<void> =>
+    this.#http.json({ method: "DELETE", path: `/v2/org/rules/${seg(id)}` });
+}
+
+/** The gateway requests agents made, and their counts. */
+export class Activities {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  list = (options: ListActivityOptions = {}): Promise<Page<Activity>> =>
+    this.#http.json({
+      method: "GET",
+      path: "/v2/activity",
+      query: { ...options, from: iso(options.from), to: iso(options.to) },
+    });
+
+  iterate = (options: Omit<ListActivityOptions, "cursor"> = {}): AsyncGenerator<Activity> =>
+    paginate((cursor) => this.list({ ...options, cursor }));
+
+  usage = (options: UsageOptions = {}): Promise<Usage> =>
+    this.#http.json({ method: "GET", path: "/v2/usage", query: { ...options } });
 }
 
 export class Approvals {

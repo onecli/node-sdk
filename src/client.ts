@@ -1,14 +1,17 @@
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import { DEFAULT_TIMEOUT, DEFAULT_URL, Http } from "./http.js";
-import { assertAgentCredential, assertOwnerKey } from "./keys.js";
+import { assertAgentCredential, assertConnectToken, assertOwnerKey } from "./keys.js";
 import { LegacyV1 } from "./legacy.js";
-import { Agents, Approvals, Items, paginate, Vaults } from "./owner.js";
+import { Activities, Agents, Approvals, createAgent, Items, Keys, OrgRules, paginate, Vaults } from "./owner.js";
 import type {
   AgentCheck,
   AgentCheckUnknown,
   AgentItem,
   AgentItemRequest,
   AgentSelf,
+  ConnectAgentInput,
+  CreatedAgent,
+  KeptAgent,
   Health,
   Page,
   PageOptions,
@@ -157,6 +160,9 @@ export class OneCLI {
   readonly items: Items;
   readonly agents: Agents;
   readonly approvals: Approvals;
+  readonly keys: Keys;
+  readonly orgRules: OrgRules;
+  readonly activity: Activities;
   /**
    * The /v1 calls OneCLI 3.0 keeps for machines from before it, each
    * deprecated. Old agent tokens keep working through them.
@@ -172,11 +178,32 @@ export class OneCLI {
     this.items = new Items(this.#http);
     this.agents = new Agents(this.#http);
     this.approvals = new Approvals(this.#http);
+    this.keys = new Keys(this.#http);
+    this.orgRules = new OrgRules(this.#http);
+    this.activity = new Activities(this.#http);
     this.v1 = new LegacyV1(this.#http, options.projectId ?? env("ONECLI_PROJECT_ID") ?? null);
   }
 
   /** The agent part, with the agent's credential from the options or ONECLI_AGENT_CREDENTIAL. */
   static agent = (options: OneCLIAgentOptions = {}): OneCLIAgent => new OneCLIAgent(options);
+
+  /**
+   * Connect an agent with a vault's connect token (`oc_connect_...`), the way
+   * `onecli connect` does in a sandbox. The vault is the token's. A new agent
+   * comes with its credential once. With `heldCredential` for an agent on
+   * the same vault, that agent comes back with no credential.
+   */
+  static connect = async (
+    connectToken: string,
+    input: ConnectAgentInput = {},
+    options: Omit<OneCLIAgentOptions, "credential"> = {},
+  ): Promise<CreatedAgent | KeptAgent> => {
+    assertConnectToken(connectToken);
+    const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
+    const http = new Http(url, connectToken, options.timeout ?? DEFAULT_TIMEOUT);
+    const { heldCredential, replace, ...rest } = input;
+    return createAgent(http, rest, { heldCredential, replace });
+  };
 
   /** Whether the API is up, and its version. Needs no key. */
   health = (): Promise<Health> => this.#http.json({ method: "GET", path: "/v2/health", anonymous: true });
