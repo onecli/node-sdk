@@ -1,5 +1,5 @@
 import { OneCLIError } from "./errors.js";
-import { Http, seg } from "./http.js";
+import { type Http, seg } from "./http.js";
 import type {
   Agent,
   ApprovalDecided,

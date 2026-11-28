@@ -1,7 +1,7 @@
 // The /v1 calls OneCLI 3.0 keeps for machines that already run them
 // from before it. Each one is deprecated and goes when the server removes it.
 import { OneCLIError, OneCLIRequestError } from "./errors.js";
-import { Http } from "./http.js";
+import type { Http } from "./http.js";
 import { writeCaCertificate, buildCombinedCaBundle } from "./container/ca.js";
 import { writeCredentialStub } from "./container/credentials.js";
 import type {
