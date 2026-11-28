@@ -5,7 +5,7 @@ import type { ApiErrorDetail } from "./v2/types.js";
  * old agent token, and any user:password in a URL, is replaced before a
  * message is stored on an error.
  */
-const SECRET_RE = /\b(?:oc_key_|oc_agent_|oc_connect_|oc_org_|aoc_|oc_)[A-Za-z0-9_\-.]+/g;
+const SECRET_RE = /\b(?:oc_key_|oc_agent_|oc_connect_|oc_org_|aoc_|oc_)[A-Za-z0-9_\-]{6,}/g;
 const URL_USERINFO_RE = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi;
 
 export const redact = (text: string): string =>
@@ -61,7 +61,10 @@ export class OneCLIApiError extends OneCLIRequestError {
     this.name = "OneCLIApiError";
     this.code = data.code;
     this.reason = redact(message);
-    this.details = data.details;
+    this.details = data.details.map((d) => ({
+      ...d,
+      ...(typeof d.message === "string" ? { message: redact(d.message) } : {}),
+    }));
     this.requestId = data.requestId;
     this.retryAfter = data.retryAfter;
   }
