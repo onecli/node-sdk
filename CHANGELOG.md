@@ -1,5 +1,16 @@
 # Changelog
 
+## [4.0.0](https://github.com/onecli/node-sdk/compare/v3.1.0...v4.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* the 3.x methods on OneCLI are gone. The /v1 calls OneCLI 3.0 keeps are under onecli.v1 (getContainerConfig, applyContainerConfig, getGatewaySkill, listAgents, ensureAgent), all deprecated. Grants, effective credentials, organization rules, policy, connections and apps, provisionProject and configureManualApproval are removed, as their routes are. ensureAgent no longer creates an agent: use agents.create.
+
+### Features
+
+* SDK 4.0, an owner part and an agent part on /v2 ([#60](https://github.com/onecli/node-sdk/issues/60)) ([3547fe3](https://github.com/onecli/node-sdk/commit/3547fe3e54ec8c113e25eed808c3359a0ae8598b))
+
 ## [3.1.0](https://github.com/onecli/node-sdk/compare/v3.0.0...v3.1.0) (2026-07-29)
 
 
