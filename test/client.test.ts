@@ -183,6 +183,45 @@ describe("owner part on /v2", () => {
     expect(calls[0].headers["idempotency-key"]).toBeUndefined();
   });
 
+  it("one-use connect tokens", async () => {
+    const row = { id: "t1", vaultId: "v1", name: "box", provider: null, createdAt: "t", expiresAt: "t2" };
+    const token = ["oc", "connect", "oneuse"].join("_");
+    answer(
+      json(200, { data: [row], nextCursor: "c2" }),
+      json(200, { data: [row], nextCursor: "c2" }),
+      json(200, { data: [{ ...row, id: "t2" }], nextCursor: null }),
+      json(201, { ...row, connectToken: token }),
+      json(201, { ...row, connectToken: token }),
+      json(204, null),
+    );
+    const oc = owner();
+    expect((await oc.vaults.connectTokens.list("v1", { limit: 1 })).data).toEqual([row]);
+    const ids: string[] = [];
+    for await (const t of oc.vaults.connectTokens.iterate("v1")) ids.push(t.id);
+    expect(ids).toEqual(["t1", "t2"]);
+    const made = await oc.vaults.connectTokens.create("v1", { name: "box", expiresInMinutes: 5 });
+    expect(made.connectToken).toBe(token);
+    await oc.vaults.connectTokens.create("v1");
+    expect(await oc.vaults.connectTokens.revoke("v1", "t/1")).toBeUndefined();
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `GET ${URL_}/v2/vaults/v1/connect-tokens?limit=1`,
+      `GET ${URL_}/v2/vaults/v1/connect-tokens`,
+      `GET ${URL_}/v2/vaults/v1/connect-tokens?cursor=c2`,
+      `POST ${URL_}/v2/vaults/v1/connect-tokens`,
+      `POST ${URL_}/v2/vaults/v1/connect-tokens`,
+      `DELETE ${URL_}/v2/vaults/v1/connect-tokens/t%2F1`,
+    ]);
+    expect(calls[3].body).toEqual({ name: "box", expiresInMinutes: 5 });
+    expect(calls[4].body).toEqual({});
+    for (const c of calls) expect(c.headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("one-use connect tokens refuse an empty id before any call", () => {
+    expect(() => owner().vaults.connectTokens.create("")).toThrow(/id is required/);
+    expect(() => owner().vaults.connectTokens.revoke("v1", "")).toThrow(/id is required/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("items", async () => {
     answer(json(200, { data: [], nextCursor: null }), json(201, {}), json(200, {}), json(200, {}), json(204, null), json(204, null), json(200, { item: "allow", tools: [] }));
     const oc = owner();

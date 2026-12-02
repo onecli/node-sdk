@@ -26,11 +26,20 @@ export type Health = S["Health"];
 
 // Vaults
 export type Vault = S["Vault"];
-/** A vault as `vaults.get` returns it, with how many agents connected before 3.0. */
-export type VaultDetail = S["VaultDetail"];
+/** @deprecated The API answers a plain Vault now. */
+export type VaultDetail = Vault;
+/** One of the people who can use a vault. */
+export type VaultMember = S["VaultMember"];
 export type VaultInput = S["VaultName"];
 export type ConnectToken = S["ConnectToken"];
 export type CreatedConnectToken = S["CreatedConnectToken"];
+/** A connect token that connects one agent and then stops. Never the token itself. */
+export type OneUseConnectToken = S["OneUseConnectToken"];
+/** A one-use connect token as the create call answers it, with the token shown once. */
+export type CreatedOneUseConnectToken = S["CreatedOneUseConnectToken"];
+/** `expiresInMinutes` defaults to 15 on the server. */
+export type CreateOneUseConnectTokenInput = Omit<S["CreateOneUseConnectToken"], "expiresInMinutes"> &
+  Partial<Pick<S["CreateOneUseConnectToken"], "expiresInMinutes">>;
 export interface ListVaultsOptions extends PageOptions {
   /** Find vaults by name. */
   q?: string;
@@ -64,6 +73,10 @@ export type Agent = S["Agent"];
 export type AgentStatus = S["Agent"]["status"];
 export type AgentRuntime = NonNullable<S["CreateAgent"]["runtime"]>;
 export type AgentGateway = S["AgentGateway"];
+/** The agent's vault, as the agent list shows it. */
+export type AgentVault = S["AgentVault"];
+/** Who made the agent. */
+export type AgentCreatedBy = S["AgentCreatedBy"];
 /** An agent as the create call answers it, with its credential shown once. */
 export type CreatedAgent = S["CreatedAgent"];
 export interface CreateAgentInput {

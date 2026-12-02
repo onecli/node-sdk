@@ -32,7 +32,7 @@
 npm install @onecli-sh/sdk
 ```
 
-Node.js 20 or newer. No runtime dependencies.
+Node.js 22 or later. No runtime dependencies.
 
 ## Two parts, one package
 
@@ -77,6 +77,9 @@ const agent = await onecli.agents.create({
 | `vaults.list({ q?, limit?, cursor? })`, `vaults.iterate()` | `GET /v2/vaults` |
 | `vaults.get(id)`, `vaults.create({ name })`, `vaults.rename(id, { name })`, `vaults.delete(id)` | `/v2/vaults/:id` |
 | `vaults.connectToken.get(id)`, `.create(id)`, `.disable(id)` | `/v2/vaults/:id/connect-token` |
+| `vaults.connectTokens.list(id, { limit?, cursor? })`, `.iterate(id)` (one-use tokens, never a token itself) | `GET /v2/vaults/:id/connect-tokens` |
+| `vaults.connectTokens.create(id, { name?, provider?, expiresInMinutes? })` (connects one agent, shown once) | `POST /v2/vaults/:id/connect-tokens` |
+| `vaults.connectTokens.revoke(id, tokenId)` | `DELETE /v2/vaults/:id/connect-tokens/:tokenId` |
 | `items.list(vaultId, { deleted? })`, `items.iterate(vaultId)` | `GET /v2/vaults/:id/items` |
 | `items.create(vaultId, input)` (an API key or an LLM key) | `POST /v2/vaults/:id/items` |
 | `items.get(id)`, `items.update(id, change, { ifMatch? })`, `items.delete(id, { destroy? })`, `items.restore(id)` | `/v2/items/:id` |
@@ -153,7 +156,10 @@ pnpm run build       # Build CJS + ESM
 pnpm run typecheck   # Type-check without emitting
 pnpm run test        # Unit tests
 pnpm run gen:types   # Regenerate src/v2/openapi.ts from openapi/v2.json
-pnpm run sync:spec   # Copy openapi/v2.json from ../onecli-cloud (origin/v3) and regenerate
+pnpm run check:publint  # Check package.json and the files it points to
+pnpm run check:types    # Check that the types resolve for every kind of consumer
+pnpm run check:package  # Pack, install the tarball in an empty project, load it and type-check it
+pnpm run sync:spec   # Copy openapi/v2.json from ../onecli-cloud (origin/main) and regenerate
 CHECK=1 pnpm run sync:spec  # Exit 1 when the copy is out of date
 ONECLI_LIVE_URL=... ONECLI_LIVE_KEY=... pnpm run test:live  # Live test, deletes what it makes
 ```
@@ -162,4 +168,4 @@ ONECLI_LIVE_URL=... ONECLI_LIVE_KEY=... pnpm run test:live  # Live test, deletes
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).

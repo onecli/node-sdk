@@ -9,6 +9,8 @@ import type {
   CreateAgentInput,
   CreatedAgent,
   CreatedConnectToken,
+  CreatedOneUseConnectToken,
+  CreateOneUseConnectTokenInput,
   CreateItemInput,
   HeldCredentialOptions,
   KeptAgent,
@@ -29,11 +31,11 @@ import type {
   ListAgentsOptions,
   ListItemsOptions,
   ListVaultsOptions,
+  OneUseConnectToken,
   Page,
   PageOptions,
   UpdateItemInput,
   Vault,
-  VaultDetail,
   VaultInput,
 } from "./v2/types.js";
 
@@ -92,12 +94,49 @@ export class ConnectTokens {
     this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(vaultId)}/connect-token` });
 }
 
+/** A vault's one-use connect tokens: each connects one agent and then stops. */
+export class OneUseConnectTokens {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** The one-use tokens of a vault that still work. Never a token itself. */
+  list = (vaultId: string, options: PageOptions = {}): Promise<Page<OneUseConnectToken>> =>
+    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/connect-tokens`, query: { ...options } });
+
+  iterate = (vaultId: string): AsyncGenerator<OneUseConnectToken> =>
+    paginate((cursor) => this.list(vaultId, { cursor }));
+
+  /**
+   * Make a connect token that connects one agent and then stops. It also
+   * stops by itself after `expiresInMinutes` (default 15). The token is in
+   * the answer once: pass it to the place the agent runs in and do not log
+   * it. The vault's standing connect token is not changed.
+   *
+   * This call sends no Idempotency-Key: the server refuses one here.
+   */
+  create = (vaultId: string, input: CreateOneUseConnectTokenInput = {}): Promise<CreatedOneUseConnectToken> =>
+    this.#http.json({ method: "POST", path: `/v2/vaults/${seg(vaultId)}/connect-tokens`, body: input });
+
+  /** Turn a one-use connect token off before it is used. */
+  revoke = (vaultId: string, tokenId: string): Promise<void> =>
+    this.#http.json({
+      method: "DELETE",
+      path: `/v2/vaults/${seg(vaultId)}/connect-tokens/${seg(tokenId)}`,
+    });
+}
+
 export class Vaults {
   readonly #http: Http;
+  /** The vault's standing connect token. */
   readonly connectToken: ConnectTokens;
+  /** The vault's one-use connect tokens. */
+  readonly connectTokens: OneUseConnectTokens;
   constructor(http: Http) {
     this.#http = http;
     this.connectToken = new ConnectTokens(http);
+    this.connectTokens = new OneUseConnectTokens(http);
   }
 
   list = (options: ListVaultsOptions = {}): Promise<Page<Vault>> =>
@@ -106,7 +145,7 @@ export class Vaults {
   iterate = (options: Omit<ListVaultsOptions, "cursor"> = {}): AsyncGenerator<Vault> =>
     paginate((cursor) => this.list({ ...options, cursor }));
 
-  get = (id: string): Promise<VaultDetail> =>
+  get = (id: string): Promise<Vault> =>
     this.#http.json({ method: "GET", path: `/v2/vaults/${seg(id)}` });
 
   create = (input: VaultInput, options?: IdempotentOptions): Promise<Vault> =>
