@@ -24,6 +24,9 @@ const BODY = {
   origins: { external: "https://app.test" },
 };
 
+/** The answer to a search for the vault named Prod, which `vaults.getByName` needs. */
+const FOUND = { data: [{ id: "v1", name: "Prod" }], nextCursor: null };
+
 const drain = async (pages: AsyncGenerator<unknown>): Promise<void> => {
   for await (const row of pages) void row;
 };
@@ -35,6 +38,7 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "vaults.list": (oc) => oc.vaults.list({ q: "pr", limit: 5, cursor: "c1" }),
   "vaults.iterate": (oc) => drain(oc.vaults.iterate()),
   "vaults.get": (oc) => oc.vaults.get("v1"),
+  "vaults.getByName": (oc) => oc.vaults.getByName("Prod"),
   "vaults.create": (oc) => oc.vaults.create({ name: "Prod" }),
   "vaults.rename": (oc) => oc.vaults.rename("v1", { name: "Prod2" }),
   "vaults.delete": (oc) => oc.vaults.delete("v1"),
@@ -151,6 +155,12 @@ interface Operation {
   template: string;
   /** The names of the query parameters the operation takes. */
   query: string[];
+  /**
+   * What the operation says about an Idempotency-Key header: it takes one,
+   * it refuses one, it has no such header, or it says something this test
+   * does not know yet.
+   */
+  idempotencyKey: "takes" | "refuses" | "none" | "unknown";
 }
 
 const METHODS = ["get", "post", "put", "patch", "delete"];
@@ -168,6 +178,18 @@ const queryNames = (operation: Record<string, unknown>): string[] => {
   return names;
 };
 
+/** The spec says in the header's own words whether a call takes a key. */
+const idempotencyKeyOf = (operation: Record<string, unknown>): Operation["idempotencyKey"] => {
+  const parameters: unknown = operation.parameters;
+  if (!Array.isArray(parameters)) return "none";
+  const header = parameters.find((p) => isRecord(p) && p.in === "header" && p.name === "Idempotency-Key");
+  if (!isRecord(header)) return "none";
+  const words = typeof header.description === "string" ? header.description : "";
+  if (words.startsWith("Not accepted on this call.")) return "refuses";
+  if (words.startsWith("Optional.")) return "takes";
+  return "unknown";
+};
+
 const readOperations = (): Operation[] => {
   const spec: unknown = JSON.parse(readFileSync(new URL("../openapi/v2.json", import.meta.url), "utf8"));
   if (!isRecord(spec) || !isRecord(spec.paths)) throw new Error("openapi/v2.json has no paths.");
@@ -178,7 +200,13 @@ const readOperations = (): Operation[] => {
       const operation = item[method];
       if (!isRecord(operation)) continue;
       const upper = method.toUpperCase();
-      operations.push({ key: `${upper} ${template}`, method: upper, template, query: queryNames(operation) });
+      operations.push({
+        key: `${upper} ${template}`,
+        method: upper,
+        template,
+        query: queryNames(operation),
+        idempotencyKey: idempotencyKeyOf(operation),
+      });
     }
   }
   return operations;
@@ -230,7 +258,9 @@ describe("the SDK and openapi/v2.json", () => {
     for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_CREDENTIAL", "ONECLI_API_HOST", "ONECLI_PROJECT_ID"]) {
       vi.stubEnv(v, "");
     }
-    calls = recordFetch(() => jsonAnswer(200, BODY));
+    calls = recordFetch((call) =>
+      jsonAnswer(200, call.path === "/v2/vaults" && call.query.q === "Prod" ? FOUND : BODY),
+    );
     const oc = owner();
     for (const call of Object.values(OWNER_CALLS)) await call(oc);
     // The one static call: an agent connects with a vault's connect token.
@@ -285,5 +315,38 @@ describe("the SDK and openapi/v2.json", () => {
   it("NOT_COVERED names only operations the spec has", () => {
     expect(Object.keys(NOT_COVERED).filter((key) => !specKeys.includes(key))).toEqual([]);
     for (const reason of Object.values(NOT_COVERED)) expect(reason.length).toBeGreaterThan(10);
+  });
+
+  it("understands what every operation says about an Idempotency-Key", () => {
+    // A new wording in the spec must be read by a person before the SDK trusts it.
+    expect(operations.filter((o) => o.idempotencyKey === "unknown").map((o) => o.key)).toEqual([]);
+    // Only a POST has the header at all.
+    expect(operations.filter((o) => o.idempotencyKey !== "none" && o.method !== "POST").map((o) => o.key)).toEqual([]);
+    expect(operations.filter((o) => o.method === "POST" && o.idempotencyKey === "none").map((o) => o.key)).toEqual([]);
+  });
+
+  it("sends its own Idempotency-Key to every POST that takes one, and to no POST that refuses one", () => {
+    // The key is what makes a POST safe to try again. On a call that refuses
+    // one the server answers 400, and the SDK must never send that call twice.
+    const wrong: string[] = [];
+    let withKey = 0;
+    let withoutKey = 0;
+    for (const call of calls) {
+      if (call.method !== "POST") {
+        if (call.headers["idempotency-key"] !== undefined) wrong.push(`${call.method} ${call.path} sent a key`);
+        continue;
+      }
+      const operation = operationOf(operations, call);
+      if (!operation) continue;
+      const sent = call.headers["idempotency-key"] !== undefined;
+      if (sent) withKey += 1;
+      else withoutKey += 1;
+      if (operation.idempotencyKey === "takes" && !sent) wrong.push(`${operation.key} takes a key and got none`);
+      if (operation.idempotencyKey === "refuses" && sent) wrong.push(`${operation.key} refuses a key and got one`);
+    }
+    expect(wrong).toEqual([]);
+    // Both kinds were seen, so the check above looked at something.
+    expect(withKey).toBeGreaterThan(0);
+    expect(withoutKey).toBeGreaterThan(0);
   });
 });

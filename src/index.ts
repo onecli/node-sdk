@@ -1,7 +1,9 @@
 export { OneCLI, OneCLIAgent } from "./client.js";
-export type { OneCLIOptions, OneCLIAgentOptions } from "./client.js";
+export type { OneCLIOptions, OneCLIAgentOptions, TransportOptions } from "./client.js";
 export { Vaults, ConnectTokens, OneUseConnectTokens, Items, Agents, Approvals, Keys, OrgRules, Activities } from "./owner.js";
-export type { IdempotentOptions, VersionOptions } from "./owner.js";
+export type { CreateAgentOptions, DeleteItemOptions, IdempotentOptions, VersionOptions } from "./owner.js";
+export { ConnectedAgent } from "./connected-agent.js";
+export type { RequestOptions, ResponseInfo } from "./http.js";
 export { LegacyV1 } from "./legacy.js";
 export type {
   LegacyAgent,

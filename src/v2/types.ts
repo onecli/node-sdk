@@ -79,19 +79,72 @@ export type AgentVault = S["AgentVault"];
 export type AgentCreatedBy = S["AgentCreatedBy"];
 /** An agent as the create call answers it, with its credential shown once. */
 export type CreatedAgent = S["CreatedAgent"];
-export interface CreateAgentInput {
-  /** The vault the agent draws from. One agent, one vault. */
-  vaultId: string;
-  /** 1 to 64 characters. Unset: the server picks one. */
+/**
+ * Words that describe a new agent. They show in the dashboard and in the
+ * activity list. None of them decides what the agent may do: its vault does.
+ */
+export interface AgentLabels {
+  /** 1 to 64 characters. Unset: the agent is named after `host`, or the server picks a name. */
   name?: string;
   /** What the agent runs on. Server default: linux. */
   runtime?: AgentRuntime;
-  /**
-   * When the credential stops by itself: at least 5 minutes and at most 90
-   * days ahead. A Date or an ISO 8601 string. Unset: no expiry.
-   */
-  expiresAt?: Date | string;
+  /** The machine's host name, 1 to 64 characters. */
+  host?: string;
+  /** Where the agent runs: a short label in small letters, such as `e2b`. */
+  provider?: string;
+  /** Which agent it is: a short label in small letters, such as `claude` or `codex`. */
+  kind?: string;
 }
+/** The vault the agent draws from, by id or by its exact name. One agent, one vault. */
+export type AgentVaultChoice =
+  | {
+      vaultId: string;
+      vaultName?: never;
+    }
+  | {
+      /** The vault's exact name. An error when no vault or more than one has it. */
+      vaultName: string;
+      vaultId?: never;
+    };
+/**
+ * How long the agent lives: at most one of the three. With none, the agent
+ * stops by itself after one hour.
+ */
+export type AgentLifetime =
+  | {
+      /**
+       * Seconds until the credential stops by itself, give or take a few: a
+       * whole number from 300 (5 minutes) to 7776000 (90 days). Set it above
+       * your longest run.
+       */
+      ttlSeconds?: number;
+      expiresAt?: never;
+      noExpiry?: never;
+    }
+  | {
+      /**
+       * The moment the credential stops by itself: at least 5 minutes and at
+       * most 90 days ahead. A Date or an ISO 8601 string.
+       */
+      expiresAt: Date | string;
+      ttlSeconds?: never;
+      noExpiry?: never;
+    }
+  | {
+      /** true: the agent lives until it is disconnected. */
+      noExpiry: boolean;
+      ttlSeconds?: never;
+      expiresAt?: never;
+    };
+export type CreateAgentInput = AgentLabels &
+  AgentVaultChoice &
+  AgentLifetime & {
+    /**
+     * The folder in the sandbox where the setup command puts the certificate
+     * files. Default `/tmp/onecli`. An absolute path.
+     */
+    home?: string;
+  };
 /** An agent the place already held, answered with no credential. */
 export type KeptAgent = S["KeptAgent"];
 /** Options for a place that may already hold an agent's credential. */

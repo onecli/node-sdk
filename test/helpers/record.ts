@@ -10,15 +10,17 @@ export interface RecordedCall {
   query: Record<string, string>;
   /** Header names are lower case. */
   headers: Record<string, string>;
+  /** The JSON body as sent, or undefined when the call had none. */
+  body: unknown;
 }
 
 /** What the stub answers to one call. */
 export type Answer = (call: RecordedCall) => Response;
 
-export const jsonAnswer = (status: number, body: unknown): Response =>
+export const jsonAnswer = (status: number, body: unknown, headers: Record<string, string> = {}): Response =>
   new Response(status === 204 ? null : JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
   });
 
 /**
@@ -35,6 +37,7 @@ export const recordFetch = (answer: Answer = () => jsonAnswer(200, {})): Recorde
       path: url.pathname,
       query: Object.fromEntries(url.searchParams.entries()),
       headers: Object.fromEntries(new Headers(init?.headers).entries()),
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
     };
     calls.push(call);
     return answer(call);

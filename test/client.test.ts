@@ -310,7 +310,9 @@ describe("errors", () => {
 
   it("read Retry-After", async () => {
     answer(json(429, { error: { code: "rate_limited", message: "slow", details: [], requestId: null } }, { "retry-after": "7" }));
-    const e = (await agent().items().catch((x: unknown) => x)) as OneCLIApiError;
+    // One try: with retries on, the SDK would wait the 7 seconds and ask again.
+    const once = OneCLI.agent({ credential: CRED, url: URL_, maxRetries: 0 });
+    const e = (await once.items().catch((x: unknown) => x)) as OneCLIApiError;
     expect(e.retryAfter).toBe(7);
   });
 
@@ -417,7 +419,8 @@ describe("connecting an agent", () => {
     expect(calls[0].headers["onecli-agent-credential"]).toBe(CRED);
     expect(calls[0].body).toEqual({});
     expect(calls[1].headers["onecli-agent-credential"]).toBe(CRED);
-    expect(calls[1].body).toEqual({ vaultId: "v2", replace: true });
+    // The owner's create gives a new agent one hour unless told otherwise.
+    expect(calls[1].body).toEqual({ vaultId: "v2", replace: true, expiresAt: expect.any(String) });
   });
 
   it.each([KEY, CRED, "", "oc_connect_bad token"])("refuses %s as a connect token before any call", async (t) => {

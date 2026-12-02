@@ -41,6 +41,17 @@ for want in package.json README.md LICENSE lib/index.js lib/index.mjs lib/index.
 done
 echo "tarball: $(wc -l < "$tmp/files.txt" | tr -d ' ') files, all of them expected"
 
+# The type files must name the lib that knows Symbol.asyncDispose, or a
+# project with an older lib cannot check them.
+for types in lib/index.d.ts lib/index.d.mts; do
+  tar -xzOf "$tarball" "package/$types" > "$tmp/types-file"
+  case "$(head -n 5 "$tmp/types-file")" in
+    *'/// <reference lib="esnext.disposable" />'*) ;;
+    *) fail "$types lacks the esnext.disposable lib reference" ;;
+  esac
+done
+echo "types: both type files name the esnext.disposable lib"
+
 # The versions of the type checker and the Node types this repo itself uses.
 ts_version=$(node -p 'require("typescript/package.json").version')
 node_types_version=$(node -p 'require("@types/node/package.json").version')
@@ -63,27 +74,31 @@ install "$tmp/no-node-types"
   node -e '
     const sdk = require("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("require: OneCLI is not a function");
+    if (typeof sdk.ConnectedAgent !== "function") throw new Error("require: ConnectedAgent is not a function");
   '
   node --input-type=module -e '
     const sdk = await import("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("import: OneCLI is not a function");
+    if (typeof sdk.ConnectedAgent !== "function") throw new Error("import: ConnectedAgent is not a function");
   '
 )
-echo "load: require and import both give OneCLI"
+echo "load: require and import both give OneCLI and ConnectedAgent"
 
 # 5. Type-check a consumer file, with the library's own types checked too.
 consumer() {
   cat << 'EOF'
-import { OneCLI, OneCLIAgent, OneCLIApiError } from "@onecli-sh/sdk";
-import type { CreatedAgent, CreatedOneUseConnectToken, Page, Vault } from "@onecli-sh/sdk";
+import { ConnectedAgent, OneCLI, OneCLIAgent, OneCLIApiError } from "@onecli-sh/sdk";
+import type { CreatedAgent, CreatedOneUseConnectToken, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
 declare const credential: string;
+declare const options: RequestOptions;
 
 export const run = async (): Promise<string[]> => {
-  const onecli = new OneCLI({ key });
-  const page: Page<Vault> = await onecli.vaults.list({ limit: 1 });
+  const onecli = new OneCLI({ key, maxRetries: 2, onResponse: (info) => void info.requestId });
+  const page: Page<Vault> = await onecli.vaults.list({ limit: 1 }, options);
   const token: CreatedOneUseConnectToken = await onecli.vaults.connectTokens.create("v1");
+  // Code written for 4.0 typed the answer as CreatedAgent. It must still fit.
   const agent: CreatedAgent = await onecli.agents.create({ vaultId: "v1" });
   const me: OneCLIAgent = OneCLI.agent({ credential });
   const self = await me.status();
@@ -94,6 +109,15 @@ export const run = async (): Promise<string[]> => {
     throw error;
   }
   return [...page.data.map((vault) => vault.name), token.id, agent.id, self.vault.id];
+};
+
+// The sandbox flow, in a project whose own lib is plain ES2022.
+export const sandbox = async (): Promise<string[]> => {
+  const onecli = new OneCLI({ key });
+  await using agent = await onecli.agents.create({ vaultName: "Production", ttlSeconds: 900 });
+  const same: ConnectedAgent = agent;
+  const env: Record<string, string> = same.env;
+  return [agent.setupCommand, ...agent.allowHosts, agent.baseUrl("api.example.com"), String(Object.keys(env).length)];
 };
 EOF
 }
