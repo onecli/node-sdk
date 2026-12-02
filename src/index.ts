@@ -5,23 +5,12 @@ export type { CreateAgentOptions, DeleteItemOptions, IdempotentOptions, VersionO
 export { ConnectedAgent } from "./connected-agent.js";
 export type { RequestOptions, ResponseInfo } from "./http.js";
 export { LegacyV1 } from "./legacy.js";
-export type {
-  LegacyAgent,
-  LegacyRequestOptions,
-  EnsureAgentInput,
-  EnsureAgentResponse,
-} from "./legacy.js";
+export type { LegacyRequestOptions } from "./legacy.js";
 export { OneCLIError, OneCLIRequestError, OneCLIApiError } from "./errors.js";
 export { CLIENT_HEADER, SDK_VERSION } from "./http.js";
 export { AGENT_PREFIX, MANAGING_PREFIX, CONNECT_PREFIX } from "./keys.js";
 
 export type * from "./v2/types.js";
-export type {
-  ContainerConfig,
-  CredentialStub,
-  GetContainerConfigOptions,
-  ApplyContainerConfigOptions,
-} from "./container/types.js";
 
 export {
   CONNECTION_ID_HEADER,

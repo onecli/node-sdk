@@ -3,7 +3,7 @@ import { OneCLIError } from "./errors.js";
 export const AGENT_PREFIX = "oc_agent_";
 export const CONNECT_PREFIX = "oc_connect_";
 export const MANAGING_PREFIX = "oc_key_";
-/** The old agent tokens from before 3.0. They reach the gateway only. */
+/** The old agent tokens from before 3.0. OneCLI 3.0 no longer accepts them. */
 export const OLD_AGENT_PREFIXES = ["aoc_", "oat_"] as const;
 /** One-purpose tokens that are never a key: a sign-up poll and directory sync. */
 const OTHER_PREFIXES = ["oc_poll_", "oc_scim_"] as const;
@@ -34,7 +34,7 @@ export const assertOwnerKey = (key: string): void => {
   }
   if (kind === "old-agent") {
     throw new OneCLIError(
-      "This is an old agent token. It works with the gateway only. new OneCLI({ key }) needs a managing key (oc_key_...).",
+      "This is an old agent token. OneCLI 3.0 no longer accepts it. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );
   }
   if (kind === "other") {

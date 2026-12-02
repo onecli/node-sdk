@@ -197,7 +197,7 @@ export class Http {
 
   /**
    * Send one call once and return the raw response, or throw when no answer
-   * came. Never tried again: the kept /v1 calls use this.
+   * came. Never tried again: the kept /v1 call uses this.
    */
   raw = async (req: HttpRequest): Promise<Answer> => {
     const url = this.url(req.path, req.query);

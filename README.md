@@ -198,11 +198,11 @@ await onecli.vaults.list({}, { signal: AbortSignal.timeout(5000), maxRetries: 0 
 - `maxRetries` (default 2, at most 10) is how many more tries a call gets. `0` turns retries off.
 - `timeout` (default 10000) is the milliseconds one try may take. A whole call never takes longer than `timeout` times `maxRetries + 1`, the waits between tries included.
 - The wait before the next try is random: up to half a second, then up to 1, 2, 4 and at most 8 seconds. When the server sends `Retry-After`, the SDK waits that long if it fits in the call's time. If it does not fit, the call fails at once and the error carries `retryAfter`.
-- Every method of both parts takes `{ signal, timeout, maxRetries }` as its last argument (the kept `/v1` calls and `OneCLI.connect` do not). Aborting the signal stops the call at once, during a wait too.
+- Every method of both parts takes `{ signal, timeout, maxRetries }` as its last argument (the kept `/v1` call and `OneCLI.connect` do not). Aborting the signal stops the call at once, during a wait too.
 - `idempotencyKey` on a create makes two calls count as one: `vaults.create({ name }, { idempotencyKey })` with the same key gives the first answer again for 24 hours. A key is 1 to 255 letters, digits or signs, with no space.
 - `onResponse` is called after every answer with `{ method, path, status, requestId, attempt, durationMs }`, never a header or a body. Use it to log request ids. Errors carry `requestId` too.
 - A write that is tried again after a lost answer can fail when its first try did the work: a `DELETE` with 404, a write with `ifMatch` with a version conflict.
-- The kept `/v1` calls are sent once.
+- The kept `/v1` call, `v1.getGatewaySkill`, is sent once.
 
 ## Agent part
 
@@ -234,7 +234,7 @@ The agent part has these four calls and nothing else. It sees the items of its o
 | `ONECLI_AGENT_CREDENTIAL` | agent part, when `credential` is not given |
 | `ONECLI_URL` | both (default `https://api.onecli.sh`) |
 | `ONECLI_API_HOST` | agent part, when `url` and `ONECLI_URL` are not given |
-| `ONECLI_PROJECT_ID` | the kept `/v1` calls with an organization key |
+| `ONECLI_PROJECT_ID` | the kept `/v1` call, as the vault id a managing key needs |
 
 ## Errors
 
@@ -249,6 +249,7 @@ Every call sends `OneCLI-Client: node-sdk/<version>`.
 - `agents.create` answers a `ConnectedAgent`. It has every field of the old answer, so code that reads `agent.credential` and `agent.gateway` keeps working. `JSON.stringify(agent)` now shows `[redacted]` for the credential.
 - Calls are tried again by default. `maxRetries: 0` gives one try, as before.
 - `vaults.get` answers a `Vault`. `VaultDetail` is a deprecated name for the same type.
+- `v1.getContainerConfig`, `v1.applyContainerConfig`, `v1.listAgents` and `v1.ensureAgent` are removed, with their types. OneCLI 3.0 removed their routes, so each call could only fail with 410. `v1.getGatewaySkill` stays.
 
 ## Upgrading from 3.x
 
@@ -256,7 +257,8 @@ Every call sends `OneCLI-Client: node-sdk/<version>`.
 
 - `new OneCLI({ apiKey })` still works. `key` is the new name.
 - `createAgent` is now `agents.create({ vaultId })`, and it returns the agent's credential.
-- The calls OneCLI 3.0 keeps for machines that already run them are under `onecli.v1`, all deprecated: `getContainerConfig`, `applyContainerConfig`, `getGatewaySkill`, `listAgents`, `ensureAgent`. They take the same project API keys as 3.x. A managing key works too, with `projectId` set to the vault id (sent as `X-Project-Id`). Agents from before 3.0 and their tokens keep working through them. `ensureAgent` no longer creates an agent: it succeeds for one that exists.
+- `getContainerConfig`, `applyContainerConfig`, `listAgents` and `ensureAgent` are removed. OneCLI 3.0 removed their routes and no longer accepts an agent token from before 3.0. Make the agent again with `agents.create` and give its sandbox or container `agent.env`: see [An agent for a sandbox](#an-agent-for-a-sandbox).
+- `getGatewaySkill` is now `onecli.v1.getGatewaySkill`, deprecated. It takes the same project API keys as 3.x. A managing key needs `projectId` set to a vault id (sent as `X-Project-Id`).
 - Removed, as their routes are: agent grants, effective credentials and permissions, organization connections, apps, the old rules and policy, `provisionProject` and `configureManualApproval`. Per-item permissions (`items.setPermissions`), `orgRules` and `approvals` replace them.
 - `parseGatewayError` reads every error code the 3.0 gateway sends, including `credential_unavailable`, `app_not_connected`, `connection_needs_reconnect` and `manual_approval_denied`. It now needs a string `message` too, so a provider body that only shares a code name is not taken for a gateway error.
 

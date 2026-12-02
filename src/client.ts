@@ -57,8 +57,8 @@ export interface OneCLIOptions extends TransportOptions {
   /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
   url?: string;
   /**
-   * Workspace for the kept /v1 calls with an organization key. Falls back
-   * to `ONECLI_PROJECT_ID`. Not used by /v2.
+   * The vault (workspace) for the kept /v1 call. A managing key needs one.
+   * Falls back to `ONECLI_PROJECT_ID`. Not used by /v2.
    */
   projectId?: string;
 }
@@ -197,8 +197,8 @@ export class OneCLI {
   readonly orgRules: OrgRules;
   readonly activity: Activities;
   /**
-   * The /v1 calls OneCLI 3.0 keeps for machines from before it, each
-   * deprecated. Old agent tokens keep working through them.
+   * The one /v1 call kept from before OneCLI 3.0, deprecated. The old agent
+   * calls are gone: OneCLI 3.0 removed their routes and its old agent tokens.
    */
   readonly v1: LegacyV1;
 
