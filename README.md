@@ -198,8 +198,8 @@ await onecli.vaults.list({}, { signal: AbortSignal.timeout(5000), maxRetries: 0 
 - `maxRetries` (default 2, at most 10) is how many more tries a call gets. `0` turns retries off.
 - `timeout` (default 10000) is the milliseconds one try may take. A whole call never takes longer than `timeout` times `maxRetries + 1`, the waits between tries included.
 - The wait before the next try is random: up to half a second, then up to 1, 2, 4 and at most 8 seconds. When the server sends `Retry-After`, the SDK waits that long if it fits in the call's time. If it does not fit, the call fails at once and the error carries `retryAfter`.
-- Every method takes `{ signal, timeout, maxRetries }` as its last argument. Aborting the signal stops the call at once, during a wait too.
-- `idempotencyKey` on a create makes two calls count as one: `vaults.create({ name }, { idempotencyKey })` with the same key gives the first answer again for 24 hours.
+- Every method of both parts takes `{ signal, timeout, maxRetries }` as its last argument (the kept `/v1` calls and `OneCLI.connect` do not). Aborting the signal stops the call at once, during a wait too.
+- `idempotencyKey` on a create makes two calls count as one: `vaults.create({ name }, { idempotencyKey })` with the same key gives the first answer again for 24 hours. A key is 1 to 255 letters, digits or signs, with no space.
 - `onResponse` is called after every answer with `{ method, path, status, requestId, attempt, durationMs }`, never a header or a body. Use it to log request ids. Errors carry `requestId` too.
 - A write that is tried again after a lost answer can fail when its first try did the work: a `DELETE` with 404, a write with `ifMatch` with a version conflict.
 - The kept `/v1` calls are sent once.

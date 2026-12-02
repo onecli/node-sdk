@@ -67,8 +67,9 @@ export interface DeleteItemOptions extends RequestOptions {
 /** Options of `agents.create` for a place that may already hold an agent's credential. */
 export type CreateAgentOptions = HeldCredentialOptions & RequestOptions;
 
+// Any key the caller gave goes on, an empty one too: the transport refuses a bad one.
 const idem = (o?: IdempotentOptions): Record<string, string> | undefined =>
-  o?.idempotencyKey ? { [IDEMPOTENCY_HEADER]: o.idempotencyKey } : undefined;
+  o?.idempotencyKey === undefined ? undefined : { [IDEMPOTENCY_HEADER]: o.idempotencyKey };
 
 /** Walk every page of a cursor list. */
 export async function* paginate<T>(

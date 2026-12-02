@@ -18,6 +18,8 @@ export const DEFAULT_TIMEOUT = 10_000;
 
 /** The header that lets the server run a POST once however often it is sent. */
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
+/** The server's rule for a key: 1 to 255 visible characters, no space. */
+const IDEMPOTENCY_KEY_RE = /^[\x21-\x7e]{1,255}$/;
 /** Set by the server on the stored answer of an earlier try. */
 const REPLAYED_HEADER = "idempotent-replayed";
 
@@ -242,6 +244,14 @@ export class Http {
     const signal = req.options?.signal;
     const url = this.url(req.path, req.query);
     const wire = this.#wire(req);
+
+    // A key the caller gave. An empty or broken one is refused here: sent as
+    // it is, the call would fail in a way that says nothing about the key,
+    // and left out, two calls the caller meant as one would both run.
+    const given: unknown = wire.headers[IDEMPOTENCY_HEADER];
+    if (given !== undefined && (typeof given !== "string" || !IDEMPOTENCY_KEY_RE.test(given))) {
+      throw new OneCLIError("idempotencyKey must be 1 to 255 letters, digits or signs, with no space.");
+    }
 
     // One key for every try of this call. A key the caller gave wins.
     if (req.keyed && req.method === "POST" && maxRetries > 0 && wire.headers[IDEMPOTENCY_HEADER] === undefined) {

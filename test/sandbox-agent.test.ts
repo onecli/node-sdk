@@ -326,6 +326,36 @@ describe("the client's retry options", () => {
     expect(calls.map((call) => call.headers["idempotency-key"])).toEqual(["mine", "mine"]);
   });
 
+  it.each<[string, unknown]>([
+    ["an empty one", ""],
+    ["one with a space", "two words"],
+    ["one with a line break", "a\nb"],
+    ["one with a letter outside ASCII", "clé"],
+    ["one of 256 characters", "k".repeat(256)],
+    ["one that is not text", null],
+    ["a number", 7],
+  ])("refuses an idempotencyKey that is %s, before any call", async (_, idempotencyKey) => {
+    const calls = recordFetch();
+    // As plain JavaScript could pass it, past the type checker.
+    const options: { idempotencyKey?: string } = JSON.parse(JSON.stringify({ idempotencyKey }));
+    const error = await owner()
+      .vaults.create({ name: "Prod" }, options)
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(error).toMatchObject({ message: "idempotencyKey must be 1 to 255 letters, digits or signs, with no space." });
+    expect(calls).toEqual([]);
+  });
+
+  it("takes an idempotencyKey of 255 visible characters", async () => {
+    const key = "k".repeat(255);
+    const calls = recordFetch(inOrder(jsonAnswer(201, vault("vlt_1", "Prod"))));
+    await owner().vaults.create({ name: "Prod" }, { idempotencyKey: key });
+    expect(calls[0]?.headers["idempotency-key"]).toBe(key);
+  });
+
   it("a signal on one call stops it before anything is sent", async () => {
     const calls = recordFetch();
     await expect(owner().vaults.list({}, { signal: AbortSignal.abort() })).rejects.toThrow(
