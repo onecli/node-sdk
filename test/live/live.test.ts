@@ -2,10 +2,18 @@
 // ONECLI_LIVE_KEY are set. ONECLI_LIVE_KEY_OTHER, when set, is a managing key
 // of another organization, to prove it cannot see what this test makes.
 //
-// It makes one vault, one API key item and one agent, and deletes all three
+// It makes one vault, one API key item and two agents, and deletes them all
 // in afterAll, proving each is gone (404). Run: pnpm test:live
 import { afterAll, describe, expect, it } from "vitest";
-import { OneCLI, OneCLIApiError, type CreatedAgent, type Item, type Vault } from "../../src/index.js";
+import {
+  ConnectedAgent,
+  OneCLI,
+  OneCLIApiError,
+  OneCLIError,
+  type CreatedAgent,
+  type Item,
+  type Vault,
+} from "../../src/index.js";
 
 const url = process.env.ONECLI_LIVE_URL;
 const key = process.env.ONECLI_LIVE_KEY;
@@ -28,9 +36,15 @@ run("live: owner and agent parts", () => {
   let vault: Vault | undefined;
   let item: Item | undefined;
   let agent: CreatedAgent | undefined;
+  let sandboxAgent: ConnectedAgent | undefined;
   const cleanup: string[] = [];
 
   afterAll(async () => {
+    if (sandboxAgent) {
+      await sandboxAgent.disconnect().catch(() => undefined);
+      expect(await statusOf(oc.agents.get(sandboxAgent.id))).toBe(404);
+      cleanup.push(`sandbox agent ${sandboxAgent.id}: 404`);
+    }
     if (agent) {
       await oc.agents.disconnect(agent.id).catch(() => undefined);
       expect(await statusOf(oc.agents.get(agent.id))).toBe(404);
@@ -115,6 +129,73 @@ run("live: owner and agent parts", () => {
       headers: { Authorization: `Bearer ${agent.credential}` },
     });
     expect([401, 403]).toContain(raw.status);
+  });
+
+  it("finds a vault by its exact name, and says so when no vault has the name", async () => {
+    if (!vault) throw new Error("setup failed");
+    expect((await oc.vaults.getByName(tag)).id).toBe(vault.id);
+    const none = await oc.vaults.getByName(`${tag}-no-such-vault`).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(none).toBeInstanceOf(OneCLIError);
+  });
+
+  it("an agent for a sandbox: a vault by name, a lifetime, and everything the sandbox needs", async () => {
+    if (!vault) throw new Error("setup failed");
+    const made = await oc.agents.create({ vaultName: tag, ttlSeconds: 300, provider: "sdk-live", kind: "test" });
+    expect(made).toBeInstanceOf(ConnectedAgent);
+    sandboxAgent = made;
+    expect(made.vaultId).toBe(vault.id);
+    const livesFor = (new Date(made.expiresAt ?? 0).getTime() - Date.now()) / 1000;
+    expect(livesFor).toBeGreaterThan(290);
+    expect(livesFor).toBeLessThan(330);
+
+    // What can be printed holds no credential.
+    expect(JSON.stringify(made)).not.toContain(made.credential);
+    expect(made.setupCommand).not.toContain(made.credential);
+    expect(made.env.ONECLI_AGENT_CREDENTIAL).toBe(made.credential);
+    expect(made.env.ONECLI_API_HOST).toBe(url);
+
+    // The SDK builds the environment itself. The served connect script writes
+    // its own copy: every name it exports must be one the SDK gives too.
+    const script = await (await fetch(`${url}/v1/install/connect`)).text();
+    const scriptNames = [...new Set([...script.matchAll(/say "export ([A-Za-z_]+)=/g)].map((m) => m[1] ?? ""))];
+    expect(scriptNames.length).toBeGreaterThanOrEqual(15);
+    expect(Object.keys(made.env)).toEqual(expect.arrayContaining(scriptNames));
+    // The setup command gives the script these two, so the files land where the environment points.
+    expect(script).toContain("ONECLI_HOME");
+    expect(script).toContain("ONECLI_PROFILE");
+  });
+
+  it("the gateway takes the address form with the agent's credential, and refuses it without", async () => {
+    if (!sandboxAgent || !item) throw new Error("setup failed");
+    const base = sandboxAgent.baseUrl("httpbin.org");
+    const bare = await fetch(`${base}/headers`);
+    expect(bare.status).toBe(401);
+    expect(bare.headers.get("x-onecli-decision")).toBe("unauthenticated");
+
+    // A new agent can take a moment to reach the gateway.
+    let res = await fetch(`${base}/headers`, { headers: { Authorization: `Bearer ${sandboxAgent.credential}` } });
+    for (let i = 0; i < 5 && res.status === 401; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      res = await fetch(`${base}/headers`, { headers: { Authorization: `Bearer ${sandboxAgent.credential}` } });
+    }
+    // The gateway let the call through: it adds this header only when it refuses one.
+    expect(res.headers.get("x-onecli-decision")).toBeNull();
+    // httpbin.org echoes the headers it got. It is not ours, so only a good answer is read.
+    if (res.status === 200) {
+      const body = await res.text();
+      expect(body).toContain(`live-test-value-${tag}`);
+      expect(body).not.toContain(sandboxAgent.credential);
+    }
+  });
+
+  it("disconnect is safe to call twice, and the agent is gone", async () => {
+    if (!sandboxAgent) throw new Error("setup failed");
+    await sandboxAgent.disconnect();
+    await sandboxAgent.disconnect();
+    expect(await statusOf(oc.agents.get(sandboxAgent.id))).toBe(404);
   });
 
   (otherKey ? it : it.skip)("another organization's key cannot see what this test made", async () => {

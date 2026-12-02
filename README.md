@@ -61,21 +61,98 @@ await onecli.items.create(vault.id, {
   hostPattern: "api.stripe.com",
   injectionConfig: { headerName: "Authorization", valueFormat: "Bearer {value}" },
 });
-
-// An agent for a sandbox your script starts. The credential is in this answer once.
-const agent = await onecli.agents.create({
-  vaultId: vault.id,
-  runtime: "docker",
-  expiresAt: new Date(Date.now() + 60 * 60 * 1000), // stops by itself in an hour
-});
-// Pass agent.credential into the sandbox as ONECLI_AGENT_CREDENTIAL. Do not log it.
-// agent.gateway.{address,scheme} is where the sandbox sends its calls.
 ```
+
+No answer ever carries an item's value. Every owner call is in the [table below](#owner-calls).
+
+## An agent for a sandbox
+
+`agents.create` answers everything a sandbox needs to call APIs through the gateway. `Sandbox` below stands for your sandbox provider's own SDK. Each one has its own names for the two options.
+
+```typescript
+await using agent = await onecli.agents.create({ vaultName: "ci", ttlSeconds: 3600 });
+
+const sandbox = await Sandbox.create({
+  env: agent.env, // proxy settings, certificate paths and the agent's credential
+  allowedHosts: agent.allowHosts, // the gateway and the API, nothing else
+});
+await sandbox.exec(agent.setupCommand); // once, before the first call
+await sandbox.exec("curl https://api.stripe.com/v1/balance"); // the gateway adds the key
+
+// Leaving this scope disconnects the agent.
+```
+
+`await using` needs TypeScript 5.2 or later. Without it, call `await agent.disconnect()` in a `finally`.
+
+| Member | What it is |
+| --- | --- |
+| `agent.env` | The environment variables for the sandbox, as a plain object. It holds the credential: do not log it. |
+| `agent.setupCommand` | One shell line to run once in the sandbox. It writes the certificate files that `env` points at. It holds no secret, and running it again is safe. Where a command is a list of arguments: `["sh", "-c", agent.setupCommand]`. |
+| `agent.allowHosts` | The hosts the sandbox must reach: the gateway and the API. Enough for an allow list. |
+| `agent.baseUrl(host)` | A base URL on the gateway for one API, for a client that cannot use the proxy settings. See [below](#a-client-that-cannot-use-a-proxy). |
+| `agent.disconnect()` | Disconnects the agent, and its credential stops working. Safe to call twice. |
+| `agent.credential` | The credential itself (`oc_agent_...`). It cannot be read again later. |
+
+Good to know:
+
+- Give `agent.env` when the sandbox is made, so every command in it has the settings.
+- Until `setupCommand` has run, HTTPS calls in the sandbox fail with a certificate error.
+- The sandbox needs `sh`, `curl` and the system's root certificates (the `ca-certificates` package).
+- `console.log(agent)` and `JSON.stringify(agent)` show `[redacted]` for the credential and leave `env` out.
+- The certificate files go to `/tmp/onecli` in the sandbox. For another folder, pass `home: "/an/absolute/path"` to `agents.create`.
+- The sandbox must be able to reach the API address your client uses. `agent.env` passes it on as `ONECLI_API_HOST`.
+
+### What works through the gateway
+
+Checked with the hosted gateway, in a sandbox that allows only `agent.allowHosts`:
+
+| Client | Works |
+| --- | --- |
+| `curl`, `git`, `npm`, `pip`, Python `requests`, Node `fetch`, Deno, Bun, Go `net/http` | Yes |
+| Node's `http` and `https` modules, and what is built on them (axios, got) | Yes in a sandbox with an open network. No behind an allow list that goes by host name: Node (22, 24 and 26 when this was written) gives an HTTPS proxy no server name ([nodejs/node#66718](https://github.com/nodejs/node/issues/66718)), so the allow list drops the connection. Use `agent.baseUrl(host)` there. |
+| `wget`, Python `urllib` | No. They cannot use an HTTPS proxy. Use `agent.baseUrl(host)`. |
+
+### How long the agent lives
+
+```typescript
+await onecli.agents.create({ vaultId }); // stops by itself after 1 hour
+await onecli.agents.create({ vaultId, ttlSeconds: 4 * 3600 }); // 5 minutes to 90 days
+await onecli.agents.create({ vaultId, expiresAt: endOfTheRun }); // a Date or an ISO 8601 string
+await onecli.agents.create({ vaultId, noExpiry: true }); // until it is disconnected
+```
+
+Give at most one of the three. Set the lifetime above your longest run: when it ends, the sandbox's calls start to fail. With `ttlSeconds` the agent lives at least that long, and a few seconds more.
+
+### A vault by name
+
+`vaultName` takes the vault's exact name, capital letters too. `onecli.vaults.getByName(name)` is the same lookup on its own. Both throw when no vault has the name, and when more than one has it: names are not unique, ids are. Give `vaultId` or `vaultName`, never both.
+
+### Words that describe an agent
+
+These show in the dashboard and in the activity list. None of them decides what the agent may do: its vault does.
+
+| Field | What it is |
+| --- | --- |
+| `name` | The agent's name. Left out: the agent is named after `host`, or the server picks a name. |
+| `runtime` | What the agent runs on: `docker`, `linux`, `macos` or `windows`. |
+| `host` | The machine's host name. |
+| `provider` | Where it runs: a short label in small letters, such as `e2b`. |
+| `kind` | Which agent it is: a short label in small letters, such as `claude` or `codex`. |
+
+### A client that cannot use a proxy
+
+`agent.baseUrl("api.example.com")` gives `https://<gateway>/r/api.example.com`. Set it as the client's base URL and send the agent's credential as `Authorization: Bearer`. The gateway takes the credential off and adds the real key, as it does through the proxy. No certificate and no setup command are needed, and `agent.env` lets a call to the gateway skip the proxy.
+
+- The client must be able to send `Authorization: Bearer`. One that can only send its key in another header, such as `x-api-key`, cannot use this.
+- A host with no item in the agent's vault answers 403 `no_credential`.
+
+## Owner calls
 
 | Call | Route |
 | --- | --- |
 | `vaults.list({ q?, limit?, cursor? })`, `vaults.iterate()` | `GET /v2/vaults` |
 | `vaults.get(id)`, `vaults.create({ name })`, `vaults.rename(id, { name })`, `vaults.delete(id)` | `/v2/vaults/:id` |
+| `vaults.getByName(name)` (the one vault with exactly this name) | `GET /v2/vaults?q=` |
 | `vaults.connectToken.get(id)`, `.create(id)`, `.disable(id)` | `/v2/vaults/:id/connect-token` |
 | `vaults.connectTokens.list(id, { limit?, cursor? })`, `.iterate(id)` (one-use tokens, never a token itself) | `GET /v2/vaults/:id/connect-tokens` |
 | `vaults.connectTokens.create(id, { name?, provider?, expiresInMinutes? })` (connects one agent, shown once) | `POST /v2/vaults/:id/connect-tokens` |
@@ -87,7 +164,7 @@ const agent = await onecli.agents.create({
 | `items.versions(id)`, `items.restoreVersion(id, version)` | `/v2/items/:id/versions` |
 | `items.getPermissions(id)`, `items.setPermissions(id, { item, tools? })` | `/v2/items/:id/permissions` |
 | `agents.list({ vault?, q? })`, `agents.iterate()` | `GET /v2/agents` |
-| `agents.create({ vaultId, name?, runtime?, expiresAt? })` | `POST /v2/agents` |
+| `agents.create({ vaultId or vaultName, name?, runtime?, host?, provider?, kind?, ttlSeconds? or expiresAt? or noExpiry?, home? })` | `POST /v2/agents` |
 | `agents.get(id)`, `agents.rename(id, { name })`, `agents.disconnect(id)` | `/v2/agents/:id` |
 | `agents.create(input, { heldCredential?, replace? })` | `POST /v2/agents` with `OneCLI-Agent-Credential` |
 | `OneCLI.connect(connectToken, { name?, runtime?, expiresAt?, heldCredential?, replace? })` | `POST /v2/agents` with a vault's connect token |
@@ -98,11 +175,38 @@ const agent = await onecli.agents.create({
 | `activity.usage({ days?, vault?, agent? })` | `GET /v2/usage` |
 | `health()` | `GET /v2/health` |
 
-No answer ever carries an item's value.
+## Retries, timeouts and request ids
+
+A call that failed is tried again only when that cannot do its work twice.
+
+| Call | Tried again on |
+| --- | --- |
+| Reads, `PUT` and `DELETE` | no answer (network, timeout), 429, 502, 503, 504 |
+| Creates that take an `Idempotency-Key`: `vaults.create`, `items.create`, `items.restore`, `items.restoreVersion`, `orgRules.create` | The same. The SDK sends the key itself, one key for every try of a call. |
+| Every other call: `agents.create`, a new connect token, a rename or another `PATCH`, the agent part's `check` | 429 only. After a lost answer the call may have run, and a second run could make a second agent. |
+
+```typescript
+const onecli = new OneCLI({
+  maxRetries: 3,
+  onResponse: ({ method, path, status, requestId, attempt }) =>
+    console.log(method, path, status, requestId, attempt),
+});
+
+await onecli.vaults.list({}, { signal: AbortSignal.timeout(5000), maxRetries: 0 });
+```
+
+- `maxRetries` (default 2, at most 10) is how many more tries a call gets. `0` turns retries off.
+- `timeout` (default 10000) is the milliseconds one try may take. A whole call never takes longer than `timeout` times `maxRetries + 1`, the waits between tries included.
+- The wait before the next try is random: up to half a second, then up to 1, 2, 4 and at most 8 seconds. When the server sends `Retry-After`, the SDK waits that long if it fits in the call's time. If it does not fit, the call fails at once and the error carries `retryAfter`.
+- Every method takes `{ signal, timeout, maxRetries }` as its last argument. Aborting the signal stops the call at once, during a wait too.
+- `idempotencyKey` on a create makes two calls count as one: `vaults.create({ name }, { idempotencyKey })` with the same key gives the first answer again for 24 hours.
+- `onResponse` is called after every answer with `{ method, path, status, requestId, attempt, durationMs }`, never a header or a body. Use it to log request ids. Errors carry `requestId` too.
+- A write that is tried again after a lost answer can fail when its first try did the work: a `DELETE` with 404, a write with `ifMatch` with a version conflict.
+- The kept `/v1` calls are sent once.
 
 ## Agent part
 
-Inside a sandbox that has `ONECLI_AGENT_CREDENTIAL` (the `onecli connect` command writes it):
+Inside a sandbox that has `ONECLI_AGENT_CREDENTIAL` and `ONECLI_API_HOST` (`agent.env` holds both, and the `onecli connect` command writes them):
 
 ```typescript
 import { OneCLI } from "@onecli-sh/sdk";
@@ -137,6 +241,14 @@ The agent part has these four calls and nothing else. It sees the items of its o
 A failed call throws `OneCLIApiError` (a `OneCLIRequestError`) with `statusCode`, `code` (for example `not_found`), `reason`, `details`, `requestId` and `retryAfter`. A network failure or a wrong key throws `OneCLIError`. Messages never contain a key, a credential or a proxy address with a credential in it.
 
 Every call sends `OneCLI-Client: node-sdk/<version>`.
+
+## What changed in 4.1
+
+- Node.js 22 or later.
+- An agent made with no lifetime now stops by itself after one hour. `noExpiry: true` gives the old behaviour.
+- `agents.create` answers a `ConnectedAgent`. It has every field of the old answer, so code that reads `agent.credential` and `agent.gateway` keeps working. `JSON.stringify(agent)` now shows `[redacted]` for the credential.
+- Calls are tried again by default. `maxRetries: 0` gives one try, as before.
+- `vaults.get` answers a `Vault`. `VaultDetail` is a deprecated name for the same type.
 
 ## Upgrading from 3.x
 
