@@ -103,7 +103,8 @@ export class ConnectedAgent {
    * A base URL on the gateway for one API's host, for a client that cannot
    * use a proxy: `agent.baseUrl("api.example.com")`. The client must send
    * the agent's credential as `Authorization: Bearer`. It needs no
-   * certificate and no setup command.
+   * certificate and no setup command, and `env` lets a call to it skip the
+   * proxy.
    */
   baseUrl(host: string): string {
     return gatewayBaseUrl(this.gateway, host);

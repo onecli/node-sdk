@@ -5,7 +5,8 @@
  *
  * The environment has the names the connect script writes into `agent.env`,
  * with the same values, so a sandbox started with it and a sandbox that ran
- * the script behave the same. Two more names (`ONECLI_HOME`, `ONECLI_PROFILE`)
+ * the script behave the same. One value says more: `NO_PROXY` always names
+ * the API and the gateway. Two more names (`ONECLI_HOME`, `ONECLI_PROFILE`)
  * tell the script where to put its files, so the paths below are known before
  * it runs.
  *
@@ -98,15 +99,24 @@ const bare = (hostname: string): string =>
   hostname.startsWith("[") && hostname.endsWith("]") ? hostname.slice(1, -1) : hostname;
 
 /**
- * NO_PROXY: the sandbox's own calls to the API go straight to it, never
- * through the gateway. An IPv6 address is left out, as the connect script
- * does: clients do not agree on how to spell one here.
+ * NO_PROXY: calls to the API and to the gateway's own address go straight
+ * there, never through the proxy. Both hosts are in `allowHosts`, so the
+ * direct call is always open.
+ *
+ * The gateway is named for the address form (`baseUrl`): that call already
+ * goes to the gateway, and sent through the proxy as well it fails from
+ * Node's `http` and `https` modules in a sandbox that allows hosts by name,
+ * because they give an HTTPS proxy no server name (nodejs/node#66718).
+ *
+ * An IPv6 address is left out, as the connect script does: clients do not
+ * agree on how to spell one here.
  */
-const noProxyFor = (api: URL): string => {
-  const base = ["localhost", "127.0.0.1"];
-  const host = api.hostname;
-  if (host === "" || host.includes(":") || host.startsWith("[") || base.includes(host)) return base.join(",");
-  return [...base, host].join(",");
+const noProxyFor = (api: URL, gateway: AgentGateway): string => {
+  const hosts = ["localhost", "127.0.0.1"];
+  for (const host of [api.hostname, hostOfAddress(gateway.address)]) {
+    if (host !== "" && !host.includes(":") && !host.startsWith("[") && !hosts.includes(host)) hosts.push(host);
+  }
+  return hosts.join(",");
 };
 
 /** The environment for the sandbox. It holds the agent's credential. */
@@ -122,7 +132,7 @@ export const buildAgentEnv = (input: AgentEnvInput): Record<string, string> => {
   const home = checkHome(input.home);
 
   const proxy = `${gateway.scheme}://x:${input.credential}@${gateway.address}`;
-  const noProxy = noProxyFor(api);
+  const noProxy = noProxyFor(api, gateway);
   // The gateway's certificate alone, for a setting that ADDS to a trust store.
   const caFile = `${home}/gateway-ca.pem`;
   // The system's roots and the gateway's certificate, for a setting that REPLACES one.

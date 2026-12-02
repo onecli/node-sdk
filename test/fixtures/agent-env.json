@@ -3,7 +3,9 @@
     "What goes into a sandbox's environment for one agent, and which hosts the sandbox must reach.",
     "Each case has an input and the exact answer. <credential> stands for the agent's credential,",
     "so that no key-shaped text is in this file. Any client that builds this environment",
-    "(an SDK, the CLI, the connect script) can check itself against the same cases."
+    "(an SDK, the CLI) can check itself against the same cases. The connect script writes",
+    "the same values but for NO_PROXY, where it may name fewer hosts: here NO_PROXY always",
+    "names the API and the gateway, the two hosts of the allow list."
   ],
   "cases": [
     {
@@ -26,8 +28,8 @@
         "HTTP_PROXY": "https://x:<credential>@gateway.onecli.sh:443",
         "https_proxy": "https://x:<credential>@gateway.onecli.sh:443",
         "http_proxy": "https://x:<credential>@gateway.onecli.sh:443",
-        "NO_PROXY": "localhost,127.0.0.1,api.onecli.sh",
-        "no_proxy": "localhost,127.0.0.1,api.onecli.sh",
+        "NO_PROXY": "localhost,127.0.0.1,api.onecli.sh,gateway.onecli.sh",
+        "no_proxy": "localhost,127.0.0.1,api.onecli.sh,gateway.onecli.sh",
         "NODE_EXTRA_CA_CERTS": "/tmp/onecli/gateway-ca.pem",
         "NODE_USE_ENV_PROXY": "1",
         "SSL_CERT_FILE": "/tmp/onecli/ca-bundle.pem",
@@ -75,7 +77,7 @@
       "allowHosts": ["10.0.0.5"]
     },
     {
-      "name": "an API on an IPv6 address: left out of NO_PROXY, bare in the allow list",
+      "name": "an API on an IPv6 address: left out of NO_PROXY, bare in the allow list. The gateway's name is in both",
       "input": {
         "agentId": "agt_0123",
         "vaultId": "vlt_4567",
@@ -94,8 +96,8 @@
         "HTTP_PROXY": "http://x:<credential>@gateway.internal:10255",
         "https_proxy": "http://x:<credential>@gateway.internal:10255",
         "http_proxy": "http://x:<credential>@gateway.internal:10255",
-        "NO_PROXY": "localhost,127.0.0.1",
-        "no_proxy": "localhost,127.0.0.1",
+        "NO_PROXY": "localhost,127.0.0.1,gateway.internal",
+        "no_proxy": "localhost,127.0.0.1,gateway.internal",
         "NODE_EXTRA_CA_CERTS": "/tmp/onecli/gateway-ca.pem",
         "NODE_USE_ENV_PROXY": "1",
         "SSL_CERT_FILE": "/tmp/onecli/ca-bundle.pem",

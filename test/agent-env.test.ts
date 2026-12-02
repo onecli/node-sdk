@@ -69,6 +69,26 @@ describe("the sandbox's environment", () => {
     expect(holders).toEqual(["HTTPS_PROXY", "HTTP_PROXY", "ONECLI_AGENT_CREDENTIAL", "http_proxy", "https_proxy"]);
   });
 
+  it("lets a call to the API or to the gateway's own address skip the proxy", () => {
+    // The address form is a call to the gateway. Through the proxy as well, it
+    // fails from Node's http and https modules behind an allow list by name.
+    const env = buildAgentEnv(HOSTED);
+    expect(env.NO_PROXY).toBe("localhost,127.0.0.1,api.onecli.sh,gateway.onecli.sh");
+    expect(env.no_proxy).toBe(env.NO_PROXY);
+  });
+
+  it("names in NO_PROXY every host of the allow list that is not an IPv6 address, once", () => {
+    for (const { input } of fixture.cases) {
+      const skipped = buildAgentEnv({ ...input, credential: CRED }).NO_PROXY?.split(",") ?? [];
+      expect(new Set(skipped).size).toBe(skipped.length);
+      for (const host of allowHostsFor(input.apiUrl, input.gateway)) {
+        if (!host.includes(":")) expect(skipped).toContain(host);
+      }
+      // Names only: a port or a credential here would be read as part of a host name.
+      for (const entry of skipped) expect(entry).toMatch(/^[A-Za-z0-9.-]+$/);
+    }
+  });
+
   it.each([
     ["no credential", { credential: "" }],
     ["a managing key", { credential: ["oc", "key", "abc"].join("_") }],
