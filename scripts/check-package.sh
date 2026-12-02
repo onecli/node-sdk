@@ -81,8 +81,13 @@ install "$tmp/no-node-types"
     if (typeof sdk.OneCLI !== "function") throw new Error("import: OneCLI is not a function");
     if (typeof sdk.ConnectedAgent !== "function") throw new Error("import: ConnectedAgent is not a function");
   '
+  # Tools read a package's version this way. An exports map hides the file unless it lists it.
+  node -e '
+    const pkg = require("@onecli-sh/sdk/package.json");
+    if (pkg.name !== "@onecli-sh/sdk" || typeof pkg.version !== "string") throw new Error("require: package.json is not readable");
+  '
 )
-echo "load: require and import both give OneCLI and ConnectedAgent"
+echo "load: require and import both give OneCLI and ConnectedAgent, and package.json can be read"
 
 # 5. Type-check a consumer file, with the library's own types checked too.
 consumer() {

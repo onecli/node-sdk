@@ -457,14 +457,29 @@ describe("agent part", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("request gives the vault's link, like the CLI", async () => {
+  it("request gives an app's connect link for an app id, like the CLI and the gateway", async () => {
     answer(json(200, self), json(200, { origins: { external: "https://app.test/" } }));
     const r = await agent().request(" GitHub ");
+    const path = "/w/v1/connections?connect=github&source=agent&agent_name=bot&agent_id=a1";
     expect(r).toEqual({
-      service: "github", vaultId: "v1", path: "/w/v1", url: "https://app.test/w/v1",
+      service: "github", vaultId: "v1", path, url: `https://app.test${path}`,
       message: "Ask your person to add an item for github to the vault Prod. Do not ask for a key.",
     });
     expect(calls[1].headers.authorization).toBeUndefined();
+  });
+
+  it("request gives the vault's link for a host", async () => {
+    answer(json(200, self), json(200, { origins: { external: "https://app.test/" } }));
+    const r = await agent().request("api.example.com");
+    expect(r.path).toBe("/w/v1");
+    expect(r.url).toBe("https://app.test/w/v1");
+  });
+
+  it("request encodes the agent's name in the link", async () => {
+    answer(json(200, { ...self, name: "my bot & co" }), json(200, { origins: { external: "https://app.test" } }));
+    const r = await agent().request("google-calendar");
+    expect(r.path).toBe("/w/v1/connections?connect=google-calendar&source=agent&agent_name=my+bot+%26+co&agent_id=a1");
+    expect(new URLSearchParams(r.path.slice(r.path.indexOf("?") + 1)).get("agent_name")).toBe("my bot & co");
   });
 
   it("request leaves url null for an odd origin", async () => {

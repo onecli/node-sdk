@@ -119,7 +119,11 @@ run("live: owner and agent parts", () => {
     expect(["no_item", "unknown"]).toContain(none.decision);
 
     const req = await me.request("github");
-    expect(req.path).toBe(`/w/${vault.id}`);
+    expect(req.path.startsWith(`/w/${vault.id}/connections?`)).toBe(true);
+    const query = new URLSearchParams(req.path.slice(req.path.indexOf("?") + 1));
+    expect(query.get("connect")).toBe("github");
+    expect(query.get("agent_id")).toBe(agent.id);
+    expect((await me.request("api.example.com")).path).toBe(`/w/${vault.id}`);
   });
 
   it("the agent credential cannot reach an owner call", async () => {

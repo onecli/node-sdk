@@ -84,6 +84,8 @@ const env = (name: string): string | undefined => {
 
 /** A service name or host, as `onecli request` takes it. */
 const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+/** An app id as the registry writes it (github, google-calendar): no dot. */
+const APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -138,7 +140,10 @@ export class OneCLIAgent {
 
   /**
    * A link for this agent's person to add an item for `service` to its
-   * vault (`onecli request`). It never asks for a key.
+   * vault, the same link `onecli request` prints. For an app id (no dot,
+   * like `github`) it opens that app's connect step, and names this agent so
+   * the account connected there is switched on for it, as the gateway's
+   * `connect_url` does. For a host it opens the vault. It never asks for a key.
    */
   request = async (service: string, options?: RequestOptions): Promise<AgentItemRequest> => {
     const s = service.trim().toLowerCase();
@@ -147,7 +152,13 @@ export class OneCLIAgent {
     }
     const self = await this.status(options);
     if (!ID_RE.test(self.vault.id)) throw new OneCLIError("The server's vault id is not safe to use.");
-    const path = `/w/${encodeURIComponent(self.vault.id)}`;
+    let path = `/w/${encodeURIComponent(self.vault.id)}`;
+    if (APP_ID_RE.test(s)) {
+      const query = new URLSearchParams({ connect: s, source: "agent" });
+      if (self.name) query.set("agent_name", self.name);
+      if (self.id) query.set("agent_id", self.id);
+      path += `/connections?${query.toString()}`;
+    }
     const origin = await this.#appOrigin(options);
     return {
       service: s,

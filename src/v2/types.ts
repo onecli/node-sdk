@@ -214,7 +214,10 @@ export type AgentCheckDecision = AgentCheck["decision"] | AgentCheckUnknown["dec
 export interface AgentItemRequest {
   service: string;
   vaultId: string;
-  /** The dashboard path that opens the agent's vault. */
+  /**
+   * The dashboard path. For an app id (no dot, like `github`): the app's
+   * connect step in the agent's vault, naming the agent. For a host: the vault.
+   */
   path: string;
   /** The full link, or null when the dashboard's address is not known. */
   url: string | null;

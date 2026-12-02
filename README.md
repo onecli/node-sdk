@@ -112,6 +112,8 @@ Checked with the hosted gateway, in a sandbox that allows only `agent.allowHosts
 | Node's `http` and `https` modules, and what is built on them (axios, got) | Yes in a sandbox with an open network. No behind an allow list that goes by host name: Node (22, 24 and 26 when this was written) gives an HTTPS proxy no server name ([nodejs/node#66718](https://github.com/nodejs/node/issues/66718)), so the allow list drops the connection. Use `agent.baseUrl(host)` there. |
 | `wget`, Python `urllib` | No. They cannot use an HTTPS proxy. Use `agent.baseUrl(host)`. |
 
+Call `https://` addresses. The gateway refuses a plain `http://` call to a host that has an item (403 `cleartext_refused`), so a key never travels in clear text. Node `fetch` cannot send a plain `http://` call through the gateway at all: it fails with a protocol error (Node 24 when this was written).
+
 ### How long the agent lives
 
 ```typescript
@@ -122,6 +124,14 @@ await onecli.agents.create({ vaultId, noExpiry: true }); // until it is disconne
 ```
 
 Give at most one of the three. Set the lifetime above your longest run: when it ends, the sandbox's calls start to fail. With `ttlSeconds` the agent lives at least that long, and a few seconds more.
+
+An agent that has ended (its lifetime ran out, or it was disconnected) fails the same way everywhere, from the next call on:
+
+- Through the proxy, the gateway refuses the tunnel with 407. `curl` exits with code 56 (`CONNECT tunnel failed, response 407`), and Node `fetch` throws `TypeError: Request was cancelled` (Node 24 when this was written).
+- `agent.baseUrl(host)` and the API answer 401 `unauthenticated`.
+- `onecli.agents.get(id)` shows `status: "expired"` for one that ran out, until it is disconnected.
+
+Make a new agent to go on.
 
 ### A vault by name
 
@@ -144,7 +154,7 @@ These show in the dashboard and in the activity list. None of them decides what 
 `agent.baseUrl("api.example.com")` gives `https://<gateway>/r/api.example.com`. Set it as the client's base URL and send the agent's credential as `Authorization: Bearer`. The gateway takes the credential off and adds the real key, as it does through the proxy. No certificate and no setup command are needed, and `agent.env` lets a call to the gateway skip the proxy.
 
 - The client must be able to send `Authorization: Bearer`. One that can only send its key in another header, such as `x-api-key`, cannot use this.
-- A host with no item in the agent's vault answers 403 `no_credential`.
+- A host with no item in the agent's vault answers 403. The body's error is `credential_not_found`, with a `secret_url` for adding the item, and `parseGatewayError(body)` reads it. The `X-OneCLI-Decision` header says `no_credential`.
 
 ## Owner calls
 
@@ -221,7 +231,7 @@ const verdict = await me.check("POST", "https://api.stripe.com/v1/charges"); // 
 // verdict.decision: allowed | blocked | needs_approval | no_item | destination_refused | unknown
 
 const ask = await me.request("github");                  // onecli request
-console.log(ask.message, ask.url);                       // a link for the agent's person
+console.log(ask.message, ask.url);                       // a link for the agent's person: GitHub's connect step in the vault
 ```
 
 The agent part has these four calls and nothing else. It sees the items of its own vault, never a value.
