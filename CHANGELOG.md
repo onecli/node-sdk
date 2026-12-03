@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/onecli/node-sdk/compare/v4.0.0...v4.1.0) (2026-12-03)
+
+
+### Features
+
+* **agents:** agents for a sandbox, safe retries, a vault by name ([#63](https://github.com/onecli/node-sdk/issues/63)) ([08ce5ad](https://github.com/onecli/node-sdk/commit/08ce5adea7bda9f65f465189aa6a1caf5c2c5b1a))
+
 ## [4.0.0](https://github.com/onecli/node-sdk/compare/v3.1.0...v4.0.0) (2026-11-29)
 
 
