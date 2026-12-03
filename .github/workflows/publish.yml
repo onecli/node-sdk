@@ -5,29 +5,89 @@ on:
     tags:
       - "v*"
 
+# Each job lists only the permissions it needs.
+permissions: {}
+
 jobs:
-  publish:
+  # Build, test and pack with no publish rights. Code from dependencies,
+  # tests and the build runs only in this job.
+  build:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
     steps:
+      # The job needs no git access after the checkout, so keep no token in .git.
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@v4
 
+      # No dependency cache in a release run: it installs fresh.
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: "pnpm"
-          registry-url: https://registry.npmjs.org
 
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
 
-      - name: Publish to NPM
-        run: pnpm publish --provenance --access public --no-git-checks
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.ONECLI_NPM_TOKEN }}
+      - name: Pack the package
+        run: pnpm pack --pack-destination package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: package/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # Publish the packed file. Only this job can publish, and it runs no code
+  # from the package or its dependencies: no checkout, no install, no scripts.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm trusted publishing: npm checks this workflow's GitHub identity
+      # instead of a stored token. The package's settings on npmjs.com name
+      # onecli/node-sdk and publish.yml as its trusted publisher.
+      id-token: write
+    steps:
+      # No registry-url and no token: npm uses registry.npmjs.org, and with no
+      # stored token a failed exchange cannot fall back to an old credential.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Trusted publishing needs npm 11.5.1 or later. An older npm does not
+      # try it, and the publish fails as if no one were signed in.
+      - name: Check the npm version
+        run: |
+          node -e '
+            const version = process.argv[1];
+            const [major, minor, patch] = version.split(".").map(Number);
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)));
+            if (!ok) {
+              console.error("npm " + version + " is too old for trusted publishing, which needs 11.5.1 or later");
+              process.exit(1);
+            }
+            console.log("npm " + version);
+          ' "$(npm --version)"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: package
+
+      # npm publishes, not pnpm: npm runs the trusted publishing exchange
+      # itself, and pnpm 10 does not. No token is set, on purpose.
+      - name: Publish to npm
+        run: npm publish ./package/*.tgz --provenance --access public --ignore-scripts
+
+      # When the exchange fails, npm says why only in its debug log. Show
+      # those lines. They hold no token.
+      - name: Show why trusted publishing failed
+        if: failure()
+        run: grep -h "oidc" ~/.npm/_logs/*-debug-0.log || true
