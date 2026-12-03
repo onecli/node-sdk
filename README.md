@@ -34,6 +34,8 @@ npm install @onecli-sh/sdk
 
 Node.js 22 or later. No runtime dependencies.
 
+For Python, use [`onecli-sdk`](https://github.com/onecli/python-sdk), the twin of this SDK: the same calls, checks, retries and errors, with Python names.
+
 ## Two parts, one package
 
 The SDK has an **owner part** and an **agent part**. The key you hold picks the part.
