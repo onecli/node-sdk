@@ -122,6 +122,9 @@
             "description": "ISO 8601.",
             "type": "string"
           },
+          "createdBy": {
+            "$ref": "#/components/schemas/AgentCreatedBy"
+          },
           "expiresAt": {
             "description": "ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected.",
             "type": [
@@ -132,6 +135,15 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "lastSeenAt": {
             "description": "ISO 8601. The agent's newest request through the gateway in the last 30 days. null: none in that time.",
             "type": [
@@ -141,6 +153,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label. It never decides access. null: not known.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "runtime": {
             "description": "What the agent runs on. null: not known yet.",
@@ -157,6 +178,9 @@
             ],
             "type": "string"
           },
+          "vault": {
+            "$ref": "#/components/schemas/AgentVault"
+          },
           "vaultId": {
             "type": "string"
           }
@@ -165,7 +189,11 @@
           "id",
           "name",
           "vaultId",
+          "vault",
           "runtime",
+          "provider",
+          "kind",
+          "createdBy",
           "lastSeenAt",
           "createdAt",
           "expiresAt",
@@ -282,6 +310,79 @@
           "reason"
         ],
         "type": "object"
+      },
+      "AgentCreatedBy": {
+        "description": "Who made the agent. null: an agent from before 3.0.",
+        "properties": {
+          "keyName": {
+            "description": "The API key's name: for key, and for connect when a key made the token. null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "person": {
+            "description": "The member's name, else their email. For connect: the person who made the token. null: not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "via": {
+            "description": "key: an API key. session: a person in the dashboard. connect: a connect token. signup: a sign-up the agent started.",
+            "enum": [
+              "key",
+              "session",
+              "connect",
+              "signup"
+            ],
+            "type": "string"
+          },
+          "yourKey": {
+            "description": "For key, when that key is your own. null otherwise, so another person's key id is never told.",
+            "properties": {
+              "agentKind": {
+                "description": "For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.",
+                "example": "claude",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "live": {
+                "description": "true: the key still works, not revoked and not expired. Its holder can connect the agent again until you revoke it (DELETE /v2/keys/{id}).",
+                "type": "boolean"
+              },
+              "login": {
+                "description": "true: the key was made by `onecli login`.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "login",
+              "agentKind",
+              "live"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "via",
+          "person",
+          "keyName",
+          "yourKey"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "AgentGateway": {
         "description": "Where the agent reaches the gateway. Build the proxy URL from this and decide nothing yourself.",
@@ -400,6 +501,13 @@
           "name": {
             "type": "string"
           },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label. It never decides access. null: not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "runtime": {
             "description": "What the agent runs on. null: not known.",
             "type": [
@@ -429,6 +537,7 @@
           "name",
           "vault",
           "runtime",
+          "provider",
           "expiresAt",
           "gateway"
         ],
@@ -460,6 +569,35 @@
           "name",
           "runtime",
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "AgentVault": {
+        "description": "The agent's vault: its vaultId, with the name the vault list shows.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "description": "The URL of the vault's image, as the vault's own answer gives it. null: it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "personal": {
+            "description": "Whether it is your personal vault. Nobody sees another person's.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "personal",
+          "logoUrl"
         ],
         "type": "object"
       },
@@ -821,8 +959,26 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label. It never decides access. null: not known.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "runtime": {
             "description": "What the agent runs on. null: not known yet.",
@@ -840,6 +996,8 @@
           "name",
           "vaultId",
           "runtime",
+          "provider",
+          "kind",
           "createdAt",
           "expiresAt",
           "gateway",
@@ -933,11 +1091,30 @@
             "format": "date-time",
             "type": "string"
           },
-          "name": {
-            "description": "1 to 64 characters. Unset: the server picks one from the runtime and 4 hex characters.",
+          "host": {
+            "description": "The machine's host name. With no name, the agent is named after it (with 4 hex characters added when that name is taken on the vault).",
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[^\\p{Cc}]+$/u",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": "string"
+          },
+          "name": {
+            "description": "1 to 64 characters. Unset: the server names the agent after host, or from the runtime and 4 hex characters. With a one-use connect token that fixes a name, the token's is used.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$/u",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label that never decides access. With a one-use connect token that fixes a provider, the token's is used.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
             "type": "string"
           },
           "replace": {
@@ -947,10 +1124,12 @@
           },
           "runtime": {
             "default": "linux",
-            "description": "What the agent runs on. Default: linux.",
+            "description": "What the agent runs on: docker for a container, else the machine's system. Default: linux.",
             "enum": [
               "docker",
-              "linux"
+              "linux",
+              "macos",
+              "windows"
             ],
             "type": "string"
           },
@@ -1001,6 +1180,32 @@
         ],
         "type": "object"
       },
+      "CreateOneUseConnectToken": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresInMinutes": {
+            "default": 15,
+            "description": "How long the token works. 1 to 60. Default: 15.",
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "The name the agent gets, 1 to 64 characters. It wins over a name the connecting place sends. Unset: that place names the agent.",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[^\\p{Cc}]+$/u",
+            "type": "string"
+          },
+          "provider": {
+            "description": "The provider the agent gets: a short lowercase label that never decides access. It wins over one the connecting place sends.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CreatedAgent": {
         "properties": {
           "createdAt": {
@@ -1025,8 +1230,26 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label. It never decides access. null: not known.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "runtime": {
             "description": "What the agent runs on. null: not known yet.",
@@ -1044,6 +1267,8 @@
           "name",
           "vaultId",
           "runtime",
+          "provider",
+          "kind",
           "createdAt",
           "expiresAt",
           "gateway",
@@ -1086,6 +1311,26 @@
             },
             "required": [
               "key"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "CreatedOneUseConnectToken": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OneUseConnectToken"
+          },
+          {
+            "properties": {
+              "connectToken": {
+                "description": "The connect token itself (oc_connect_...). Shown here once. It connects one agent and then stops.",
+                "example": "oc_connect_exampleexampl_example",
+                "type": "string"
+              }
+            },
+            "required": [
+              "connectToken"
             ],
             "type": "object"
           }
@@ -1436,6 +1681,7 @@
                 "type": "string"
               },
               "name": {
+                "description": "Left out, the API names the key by its kind: \"Anthropic API key\" for an API key, \"Claude account\" or \"ChatGPT account\" for a subscription's credential, or \"Anthropic API key 2\" and so on when that name is taken. A name you send must be free.",
                 "maxLength": 255,
                 "minLength": 1,
                 "type": "string"
@@ -1456,7 +1702,6 @@
             },
             "required": [
               "kind",
-              "name",
               "value",
               "provider"
             ],
@@ -1739,8 +1984,26 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
+          },
+          "provider": {
+            "description": "The agent's provider: a short lowercase label. It never decides access. null: not known.",
+            "example": "boat",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "runtime": {
             "description": "What the agent runs on. null: not known yet.",
@@ -1758,6 +2021,8 @@
           "name",
           "vaultId",
           "runtime",
+          "provider",
+          "kind",
           "createdAt",
           "expiresAt",
           "gateway"
@@ -1766,6 +2031,14 @@
       },
       "Key": {
         "properties": {
+          "agentKind": {
+            "description": "For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.",
+            "example": "claude",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "description": "ISO 8601.",
             "type": "string"
@@ -1816,6 +2089,7 @@
           "name",
           "permissions",
           "createdVia",
+          "agentKind",
           "createdAt",
           "expiresAt",
           "lastUsedAt"
@@ -1892,6 +2166,13 @@
           "id": {
             "type": "string"
           },
+          "logoUrl": {
+            "description": "The organization's logo, an image URL that needs no credential. Null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "type": "string"
           },
@@ -1911,7 +2192,8 @@
           "id",
           "name",
           "slug",
-          "role"
+          "role",
+          "logoUrl"
         ],
         "type": "object"
       },
@@ -1934,6 +2216,49 @@
           "id",
           "email",
           "name"
+        ],
+        "type": "object"
+      },
+      "OneUseConnectToken": {
+        "properties": {
+          "createdAt": {
+            "description": "ISO 8601.",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "ISO 8601. When the token stops by itself.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The token's id. Use it to turn the token off.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the agent gets. null: the connecting place names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "description": "The provider the agent gets: a short lowercase label. null: the connecting place may send one.",
+            "example": "boat",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vaultId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vaultId",
+          "name",
+          "provider",
+          "createdAt",
+          "expiresAt"
         ],
         "type": "object"
       },
@@ -2698,7 +3023,7 @@
           {
             "properties": {
               "id": {
-                "description": "A vault's id.",
+                "description": "A vault's id. Never a personal vault.",
                 "minLength": 1,
                 "type": "string"
               },
@@ -2962,6 +3287,18 @@
         ],
         "type": "object"
       },
+      "OrganizationLogo": {
+        "properties": {
+          "logoUrl": {
+            "description": "The logo's URL, which needs no credential. It changes on every upload.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "logoUrl"
+        ],
+        "type": "object"
+      },
       "OrganizationName": {
         "additionalProperties": false,
         "properties": {
@@ -3102,6 +3439,12 @@
       "StartAgentSignup": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "description": "Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.",
+            "example": "claude",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
+            "type": "string"
+          },
           "name": {
             "description": "1 to 64 characters. Unset: the server picks one from the runtime and 4 hex characters.",
             "maxLength": 64,
@@ -3111,10 +3454,12 @@
           },
           "runtime": {
             "default": "linux",
-            "description": "What the agent runs on. Default: linux.",
+            "description": "What the agent runs on: docker for a container, else the machine's system. Default: linux.",
             "enum": [
               "docker",
-              "linux"
+              "linux",
+              "macos",
+              "windows"
             ],
             "type": "string"
           }
@@ -3167,6 +3512,10 @@
             ],
             "type": "string"
           },
+          "description": {
+            "description": "What the tool does, from the app's catalog. Empty when the catalog has none.",
+            "type": "string"
+          },
           "level": {
             "description": "allow: always allowed. ask: needs approval. never: refused. null: not set on this vault yet (until the move to vaults, an agent's own access still decides).",
             "enum": [
@@ -3180,12 +3529,18 @@
               "null"
             ]
           },
+          "name": {
+            "description": "Human label from the app's catalog, e.g. \"Search messages\". The tool id when the catalog has none.",
+            "type": "string"
+          },
           "tool": {
             "type": "string"
           }
         },
         "required": [
           "tool",
+          "name",
+          "description",
           "class",
           "level"
         ],
@@ -3199,12 +3554,20 @@
                 "agentId": {
                   "type": "string"
                 },
+                "agentName": {
+                  "description": "null: the agent was removed since.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "count": {
                   "type": "integer"
                 }
               },
               "required": [
                 "agentId",
+                "agentName",
                 "count"
               ],
               "type": "object"
@@ -3323,7 +3686,7 @@
             "type": "array"
           },
           "days": {
-            "description": "4 or 30.",
+            "description": "4, 14 or 30.",
             "type": "integer"
           },
           "extra": {
@@ -3371,15 +3734,30 @@
               "null"
             ]
           },
+          "logoUrl": {
+            "description": "The URL of the vault's image, drawn in place of its lock or initials. It needs no credential, and changes on every upload. null: it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "memberCount": {
+            "description": "How many people can use the vault, counting past the 5 listed.",
+            "type": "integer"
+          },
+          "members": {
+            "description": "The first few people who can use the vault, oldest access first: the people it is shared with and the members of groups it is shared with. At most 5. A personal vault lists its person only.",
+            "items": {
+              "$ref": "#/components/schemas/VaultMember"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
-          "private": {
-            "description": "Whether the vault is one person's own. Never null today: the field stays nullable so the answer's shape does not change.",
-            "type": [
-              "boolean",
-              "null"
-            ]
+          "personal": {
+            "description": "Whether the vault is your personal vault: only you and your agents use it. It cannot be renamed, deleted or shared, and it goes when you leave the organization. Nobody sees another person's personal vault.",
+            "type": "boolean"
           },
           "slug": {
             "type": [
@@ -3392,32 +3770,56 @@
           "id",
           "name",
           "slug",
-          "private",
+          "personal",
+          "logoUrl",
           "agentCount",
           "itemCount",
           "lastUsedAt",
-          "createdAt"
+          "createdAt",
+          "members",
+          "memberCount"
         ],
         "type": "object"
       },
-      "VaultDetail": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/Vault"
-          },
-          {
-            "properties": {
-              "legacyAgentCount": {
-                "description": "Agents connected before 3.0. They keep their own access, and the vault's permissions apply only to agents connected later.",
-                "type": "integer"
-              }
-            },
-            "required": [
-              "legacyAgentCount"
-            ],
-            "type": "object"
+      "VaultLogo": {
+        "properties": {
+          "logoUrl": {
+            "description": "The image's URL, which needs no credential. It changes on every upload.",
+            "type": "string"
           }
-        ]
+        },
+        "required": [
+          "logoUrl"
+        ],
+        "type": "object"
+      },
+      "VaultMember": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "description": "Avatar URL.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The person's name, or their email when they have none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "image"
+        ],
+        "type": "object"
       },
       "VaultName": {
         "properties": {
@@ -4301,6 +4703,31 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "me: only the agents you made. With an API key: the agents that key made, itself or through a one-use connect token it made. Signed in: the agents you made, with any key or connect token of yours.",
+            "in": "query",
+            "name": "createdBy",
+            "required": false,
+            "schema": {
+              "description": "me: only the agents you made. With an API key: the agents that key made, itself or through a one-use connect token it made. Signed in: the agents you made, with any key or connect token of yours.",
+              "enum": [
+                "me"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the agents made at or after this time. ISO 8601.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "description": "Only the agents made at or after this time. ISO 8601.",
+              "example": "2026-12-01T09:00:00Z",
+              "format": "date-time",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4402,7 +4829,7 @@
         "summary": "List agents"
       },
       "post": {
-        "description": "Connects one new agent to a vault and returns its credential once. Called with the vault's connect token (the vault is the token's), or by a person with a key that has manage and a vaultId. A place that already holds an agent's credential sends it in OneCLI-Agent-Credential: one place holds one agent, on one vault.",
+        "description": "Connects one new agent to a vault and returns its credential once. Called with a connect token of the vault (the vault is the token's), or by a person with a key that has manage and a vaultId. A one-use connect token connects one agent and then stops: a second call with it is 401, as for a token that expired or was turned off. A place that already holds an agent's credential sends it in OneCLI-Agent-Credential: one place holds one agent, on one vault.",
         "parameters": [
           {
             "description": "Optional. The agent credential this place already holds. On this vault: 200 with that agent and nothing made. On another vault: 409, or with replace that agent is disconnected and a new one is made. A credential that no longer works, or is not known, is ignored.",
@@ -7990,6 +8417,172 @@
         "summary": "Save the organization's own app"
       }
     },
+    "/v2/org/logo": {
+      "delete": {
+        "description": "Removes the logo of the organization this call is scoped to, so its initials are drawn again. Its owner only, signed in. Answers 204 whether or not it had one.",
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only the organization's owner can change its logo."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Remove the organization's logo"
+      },
+      "put": {
+        "description": "Sets the logo of the organization this call is scoped to, replacing the one it had. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Its owner only, signed in.",
+        "requestBody": {
+          "content": {
+            "image/gif": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationLogo"
+                }
+              }
+            },
+            "description": "The new logo."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Only the organization's owner can change its logo."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Set the organization's logo"
+      }
+    },
     "/v2/org/rules": {
       "get": {
         "description": "The rules that hold for every vault of the organization. An organization's rules are answered whole, in priority order.",
@@ -8472,6 +9065,102 @@
         "summary": "Change an organization rule"
       }
     },
+    "/v2/organization-logos/{organizationId}/{key}": {
+      "get": {
+        "description": "The logo image, for an `<img>`. Needs no credential: the random key in the path, which changes on every upload, is what fences it. Take the URL from `/v2/me`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organizationId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such logo."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [],
+        "summary": "Read an organization's logo"
+      }
+    },
     "/v2/organizations": {
       "post": {
         "description": "Makes an organization you own, with its first vault. A signed-in session only. Refused when you are at this deployment's cap.",
@@ -8728,18 +9417,19 @@
     },
     "/v2/usage": {
       "get": {
-        "description": "Counts of the requests agents made on the vaults you can use, over the last 4 or 30 days.",
+        "description": "Counts of the requests agents made on the vaults you can use, over the last 4, 14 or 30 days.",
         "parameters": [
           {
-            "description": "How many days to count, today included: 4 or 30.",
+            "description": "How many days to count, today included: 4, 14 or 30.",
             "in": "query",
             "name": "days",
             "required": false,
             "schema": {
               "default": "30",
-              "description": "How many days to count, today included: 4 or 30.",
+              "description": "How many days to count, today included: 4, 14 or 30.",
               "enum": [
                 "4",
+                "14",
                 "30"
               ],
               "type": "string"
@@ -8850,9 +9540,105 @@
         "summary": "Read usage"
       }
     },
+    "/v2/vault-logos/{vaultId}/{key}": {
+      "get": {
+        "description": "The image, for an `<img>`. Needs no credential: the random key in the path, which changes on every upload, is what fences it. Take the URL from the vault's `logoUrl`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vaultId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such image."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [],
+        "summary": "Read a vault's image"
+      }
+    },
     "/v2/vaults": {
       "get": {
-        "description": "The vaults you can use in this organization, newest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it.",
+        "description": "The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it, and `personal` to your personal vault or to the others.",
         "parameters": [
           {
             "description": "How many rows, 1 to 100. Default 50.",
@@ -8880,14 +9666,28 @@
             }
           },
           {
-            "description": "Only vaults whose name contains this, any case.",
+            "description": "Only vaults whose name contains this, or that hold an item whose name contains this, any case.",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
-              "description": "Only vaults whose name contains this, any case.",
+              "description": "Only vaults whose name contains this, or that hold an item whose name contains this, any case.",
               "maxLength": 100,
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: only your personal vault. false: only vaults that are not personal.",
+            "in": "query",
+            "name": "personal",
+            "required": false,
+            "schema": {
+              "description": "true: only your personal vault. false: only vaults that are not personal.",
+              "enum": [
+                "true",
+                "false"
+              ],
               "type": "string"
             }
           }
@@ -9195,7 +9995,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VaultDetail"
+                  "$ref": "#/components/schemas/Vault"
                 }
               }
             },
@@ -9655,7 +10455,7 @@
                 }
               }
             },
-            "description": "This vault is from before 3.0 and has not been moved yet. Agents already connected keep working. Make a new vault to connect a new agent."
+            "description": "This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent."
           },
           "422": {
             "content": {
@@ -9694,6 +10494,385 @@
           }
         ],
         "summary": "Make a vault's connect token"
+      }
+    },
+    "/v2/vaults/{id}/connect-tokens": {
+      "get": {
+        "description": "The vault's one-use connect tokens that still work: not used, not expired, not turned off. Newest first. Never a token itself.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many rows, 1 to 100. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many rows, 1 to 100. Default 50.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The nextCursor of the previous page. Opaque.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "The nextCursor of the previous page. Opaque.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/OneUseConnectToken"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "Pass as ?cursor= for the next page. null on the last.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of one-use connect tokens."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault that you can use."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "List a vault's one-use connect tokens"
+      },
+      "post": {
+        "description": "Makes a connect token that connects one agent to this vault and then stops, and returns it once. It also stops by itself after expiresInMinutes. The vault's standing connect token is not changed. Give the token to the place the new agent runs in: the agent's own access is made there.",
+        "parameters": [
+          {
+            "description": "Not accepted on this call. Sending it is 400 bad_request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOneUseConnectToken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedOneUseConnectToken"
+                }
+              }
+            },
+            "description": "The new token, with the token itself shown once."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault that you can use."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent. Or the vault has 100 one-use connect tokens waiting already."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This server cannot make a connect token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Make a one-use connect token"
+      }
+    },
+    "/v2/vaults/{id}/connect-tokens/{tokenId}": {
+      "delete": {
+        "description": "The token stops working at once. An agent it already connected stays connected. The vault's standing connect token is not changed.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The one-use connect token's id, from its create or list.",
+            "in": "path",
+            "name": "tokenId",
+            "required": true,
+            "schema": {
+              "description": "The one-use connect token's id, from its create or list.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Turned off."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault that you can use, or no such one-use connect token waiting on it."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Turn a one-use connect token off"
       }
     },
     "/v2/vaults/{id}/items": {
@@ -9975,6 +11154,220 @@
           }
         ],
         "summary": "Add a key to a vault"
+      }
+    },
+    "/v2/vaults/{id}/logo": {
+      "delete": {
+        "description": "Removes a vault's image, so its lock or initials are drawn again. Who may is as for setting one. Answers 204 whether or not it had one.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot change this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Remove a vault's image"
+      },
+      "put": {
+        "description": "Sets the image drawn for a vault, replacing the one it had: on a vault you may manage, or on your personal vault. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Signed in only.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/gif": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VaultLogo"
+                }
+              }
+            },
+            "description": "The new image."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot change this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Set a vault's image"
       }
     },
     "/v2/vaults/{id}/sources": {

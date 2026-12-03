@@ -7,7 +7,11 @@ export default defineConfig({
   entry: ["src/index.ts"],
   outDir: "lib",
   format: ["cjs", "esm"],
-  dts: true,
+  // The agent that `agents.create` answers has `[Symbol.asyncDispose]`. This
+  // line makes that name known in a project whose own `lib` is older, so the
+  // package's types check there too. The bundler drops the same line from
+  // the source file, so it is added back here.
+  dts: { banner: '/// <reference lib="esnext.disposable" />' },
   clean: true,
   splitting: false,
   sourcemap: true,

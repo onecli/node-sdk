@@ -1,8 +1,16 @@
 import { OneCLIApiError, OneCLIError } from "./errors.js";
-import { DEFAULT_TIMEOUT, DEFAULT_URL, Http } from "./http.js";
+import {
+  DEFAULT_TIMEOUT,
+  DEFAULT_URL,
+  Http,
+  type HttpSettings,
+  type RequestOptions,
+  type ResponseInfo,
+} from "./http.js";
 import { assertAgentCredential, assertConnectToken, assertOwnerKey } from "./keys.js";
 import { LegacyV1 } from "./legacy.js";
 import { Activities, Agents, Approvals, createAgent, Items, Keys, OrgRules, paginate, Vaults } from "./owner.js";
+import { DEFAULT_MAX_RETRIES } from "./retry.js";
 import type {
   AgentCheck,
   AgentCheckUnknown,
@@ -17,8 +25,28 @@ import type {
   PageOptions,
 } from "./v2/types.js";
 
+/** Options both parts take for how their calls are sent. */
+export interface TransportOptions {
+  /** Milliseconds one try of a call may take. Default 10000. */
+  timeout?: number;
+  /**
+   * How often a call that failed is tried again, when trying again is safe.
+   * Default 2. 0 turns it off. A call that could do its work twice, such as
+   * `agents.create`, is tried again only when the server was too busy to
+   * start it (429).
+   */
+  maxRetries?: number;
+  /**
+   * Called after every answer, a retried one too, with the method, the path,
+   * the status, the request id, the try's number and how long it took. Never
+   * a header or a body, so no secret passes through it. What it throws is
+   * ignored.
+   */
+  onResponse?: (info: ResponseInfo) => void;
+}
+
 /** Options of the owner part. */
-export interface OneCLIOptions {
+export interface OneCLIOptions extends TransportOptions {
   /**
    * A managing key (`oc_key_...`) or an older API key. Falls back to
    * `ONECLI_API_KEY`. An agent credential or a connect token is refused.
@@ -28,24 +56,26 @@ export interface OneCLIOptions {
   apiKey?: string;
   /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
   url?: string;
-  /** Per-call timeout in milliseconds. Default 10000. */
-  timeout?: number;
   /**
-   * Workspace for the kept /v1 calls with an organization key. Falls back
-   * to `ONECLI_PROJECT_ID`. Not used by /v2.
+   * The vault (workspace) for the kept /v1 call. A managing key needs one.
+   * Falls back to `ONECLI_PROJECT_ID`. Not used by /v2.
    */
   projectId?: string;
 }
 
 /** Options of the agent part. */
-export interface OneCLIAgentOptions {
+export interface OneCLIAgentOptions extends TransportOptions {
   /** The agent's credential (`oc_agent_...`). Falls back to `ONECLI_AGENT_CREDENTIAL`. */
   credential?: string;
   /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
   url?: string;
-  /** Per-call timeout in milliseconds. Default 10000. */
-  timeout?: number;
 }
+
+const settingsOf = (options: TransportOptions): HttpSettings => ({
+  timeout: options.timeout ?? DEFAULT_TIMEOUT,
+  maxRetries: options.maxRetries ?? DEFAULT_MAX_RETRIES,
+  onResponse: options.onResponse,
+});
 
 const env = (name: string): string | undefined => {
   const v = process.env[name];
@@ -54,6 +84,8 @@ const env = (name: string): string | undefined => {
 
 /** A service name or host, as `onecli request` takes it. */
 const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
+/** An app id as the registry writes it (github, google-calendar): no dot. */
+const APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -67,25 +99,26 @@ export class OneCLIAgent {
     const credential = options.credential ?? env("ONECLI_AGENT_CREDENTIAL") ?? "";
     assertAgentCredential(credential);
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
-    this.#http = new Http(url, credential, options.timeout ?? DEFAULT_TIMEOUT);
+    this.#http = new Http(url, credential, settingsOf(options));
   }
 
   /** Which agent this is, its vault, and where its gateway is (`onecli status`). */
-  status = (): Promise<AgentSelf> => this.#http.json({ method: "GET", path: "/v2/agents/me" });
+  status = (options?: RequestOptions): Promise<AgentSelf> =>
+    this.#http.json({ method: "GET", path: "/v2/agents/me", options });
 
   /** One page of what this agent can use (`onecli items`). Never a value. */
-  items = (options: PageOptions = {}): Promise<Page<AgentItem>> =>
-    this.#http.json({ method: "GET", path: "/v2/agents/me/items", query: { ...options } });
+  items = (page: PageOptions = {}, options?: RequestOptions): Promise<Page<AgentItem>> =>
+    this.#http.json({ method: "GET", path: "/v2/agents/me/items", query: { ...page }, options });
 
   /** Every item this agent can use, page by page. */
-  iterateItems = (): AsyncGenerator<AgentItem> =>
-    paginate((cursor) => this.items({ cursor }));
+  iterateItems = (options?: RequestOptions): AsyncGenerator<AgentItem> =>
+    paginate((cursor) => this.items({ cursor }, options));
 
   /**
    * Ask what would happen to one call, without sending it (`onecli check`).
    * When the server cannot tell (503), the answer is `decision: "unknown"`.
    */
-  check = async (method: string, url: string): Promise<AgentCheck | AgentCheckUnknown> => {
+  check = async (method: string, url: string, options?: RequestOptions): Promise<AgentCheck | AgentCheckUnknown> => {
     if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
     if (!/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
       throw new OneCLIError("check: the url must be a full http or https address.");
@@ -95,6 +128,7 @@ export class OneCLIAgent {
         method: "POST",
         path: "/v2/agents/me/check",
         body: { method: method.toUpperCase(), url },
+        options,
       });
     } catch (error) {
       if (error instanceof OneCLIApiError && error.statusCode === 503) {
@@ -106,17 +140,26 @@ export class OneCLIAgent {
 
   /**
    * A link for this agent's person to add an item for `service` to its
-   * vault (`onecli request`). It never asks for a key.
+   * vault, the same link `onecli request` prints. For an app id (no dot,
+   * like `github`) it opens that app's connect step, and names this agent so
+   * the account connected there is switched on for it, as the gateway's
+   * `connect_url` does. For a host it opens the vault. It never asks for a key.
    */
-  request = async (service: string): Promise<AgentItemRequest> => {
+  request = async (service: string, options?: RequestOptions): Promise<AgentItemRequest> => {
     const s = service.trim().toLowerCase();
     if (!SERVICE_RE.test(s)) {
       throw new OneCLIError("request: use a service name like github or a host like api.example.com.");
     }
-    const self = await this.status();
+    const self = await this.status(options);
     if (!ID_RE.test(self.vault.id)) throw new OneCLIError("The server's vault id is not safe to use.");
-    const path = `/w/${encodeURIComponent(self.vault.id)}`;
-    const origin = await this.#appOrigin();
+    let path = `/w/${encodeURIComponent(self.vault.id)}`;
+    if (APP_ID_RE.test(s)) {
+      const query = new URLSearchParams({ connect: s, source: "agent" });
+      if (self.name) query.set("agent_name", self.name);
+      if (self.id) query.set("agent_id", self.id);
+      path += `/connections?${query.toString()}`;
+    }
+    const origin = await this.#appOrigin(options);
     return {
       service: s,
       vaultId: self.vault.id,
@@ -126,12 +169,13 @@ export class OneCLIAgent {
     };
   };
 
-  #appOrigin = async (): Promise<string | null> => {
+  #appOrigin = async (options?: RequestOptions): Promise<string | null> => {
     try {
       const inst = await this.#http.json<{ origins?: { external?: unknown } }>({
         method: "GET",
         path: "/v1/instance",
         anonymous: true,
+        options,
       });
       const raw = inst.origins?.external;
       if (typeof raw !== "string") return null;
@@ -164,8 +208,8 @@ export class OneCLI {
   readonly orgRules: OrgRules;
   readonly activity: Activities;
   /**
-   * The /v1 calls OneCLI 3.0 keeps for machines from before it, each
-   * deprecated. Old agent tokens keep working through them.
+   * The one /v1 call kept from before OneCLI 3.0, deprecated. The old agent
+   * calls are gone: OneCLI 3.0 removed their routes and its old agent tokens.
    */
   readonly v1: LegacyV1;
 
@@ -173,7 +217,7 @@ export class OneCLI {
     const key = options.key ?? options.apiKey ?? env("ONECLI_API_KEY") ?? "";
     assertOwnerKey(key);
     const url = options.url ?? env("ONECLI_URL") ?? DEFAULT_URL;
-    this.#http = new Http(url, key, options.timeout ?? DEFAULT_TIMEOUT);
+    this.#http = new Http(url, key, settingsOf(options));
     this.vaults = new Vaults(this.#http);
     this.items = new Items(this.#http);
     this.agents = new Agents(this.#http);
@@ -200,13 +244,14 @@ export class OneCLI {
   ): Promise<CreatedAgent | KeptAgent> => {
     assertConnectToken(connectToken);
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
-    const http = new Http(url, connectToken, options.timeout ?? DEFAULT_TIMEOUT);
+    const http = new Http(url, connectToken, settingsOf(options));
     const { heldCredential, replace, ...rest } = input;
     return createAgent(http, rest, { heldCredential, replace });
   };
 
   /** Whether the API is up, and its version. Needs no key. */
-  health = (): Promise<Health> => this.#http.json({ method: "GET", path: "/v2/health", anonymous: true });
+  health = (options?: RequestOptions): Promise<Health> =>
+    this.#http.json({ method: "GET", path: "/v2/health", anonymous: true, options });
 
   toJSON = (): object => ({ part: "owner", url: this.#http.baseUrl });
 }

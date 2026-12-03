@@ -78,9 +78,9 @@ const self = {
 
 describe("the client header", () => {
   it("names this package and its version on every call, /v1 too", async () => {
-    answer(json(200, { data: [], nextCursor: null }), json(200, []), json(200, self), json(200, { status: "ok", version: "x", timestamp: "t" }));
+    answer(json(200, { data: [], nextCursor: null }), json(200, "skill"), json(200, self), json(200, { status: "ok", version: "x", timestamp: "t" }));
     await owner().vaults.list();
-    await owner().v1.listAgents();
+    await owner().v1.getGatewaySkill();
     await agent().status();
     await owner().health();
     expect(SDK_VERSION).toBe(pkg.version);
@@ -102,7 +102,7 @@ describe("the wrong key fails at once", () => {
   it.each([
     ["an agent credential", CRED, /OneCLI\.agent\(\)/],
     ["a connect token", "oc_connect_abc", /connect token/],
-    ["an old agent token", "aoc_abc", /old agent token/],
+    ["an old agent token", "aoc_abc", /old agent token\. OneCLI 3\.0 no longer accepts it/],
   ])("the owner part refuses %s", (_, key, msg) => {
     expect(() => new OneCLI({ key })).toThrow(msg);
     expect(fetch).not.toHaveBeenCalled();
@@ -181,6 +181,45 @@ describe("owner part on /v2", () => {
       `DELETE ${URL_}/v2/vaults/v1/connect-token`,
     ]);
     expect(calls[0].headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("one-use connect tokens", async () => {
+    const row = { id: "t1", vaultId: "v1", name: "box", provider: null, createdAt: "t", expiresAt: "t2" };
+    const token = ["oc", "connect", "oneuse"].join("_");
+    answer(
+      json(200, { data: [row], nextCursor: "c2" }),
+      json(200, { data: [row], nextCursor: "c2" }),
+      json(200, { data: [{ ...row, id: "t2" }], nextCursor: null }),
+      json(201, { ...row, connectToken: token }),
+      json(201, { ...row, connectToken: token }),
+      json(204, null),
+    );
+    const oc = owner();
+    expect((await oc.vaults.connectTokens.list("v1", { limit: 1 })).data).toEqual([row]);
+    const ids: string[] = [];
+    for await (const t of oc.vaults.connectTokens.iterate("v1")) ids.push(t.id);
+    expect(ids).toEqual(["t1", "t2"]);
+    const made = await oc.vaults.connectTokens.create("v1", { name: "box", expiresInMinutes: 5 });
+    expect(made.connectToken).toBe(token);
+    await oc.vaults.connectTokens.create("v1");
+    expect(await oc.vaults.connectTokens.revoke("v1", "t/1")).toBeUndefined();
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `GET ${URL_}/v2/vaults/v1/connect-tokens?limit=1`,
+      `GET ${URL_}/v2/vaults/v1/connect-tokens`,
+      `GET ${URL_}/v2/vaults/v1/connect-tokens?cursor=c2`,
+      `POST ${URL_}/v2/vaults/v1/connect-tokens`,
+      `POST ${URL_}/v2/vaults/v1/connect-tokens`,
+      `DELETE ${URL_}/v2/vaults/v1/connect-tokens/t%2F1`,
+    ]);
+    expect(calls[3].body).toEqual({ name: "box", expiresInMinutes: 5 });
+    expect(calls[4].body).toEqual({});
+    for (const c of calls) expect(c.headers["idempotency-key"]).toBeUndefined();
+  });
+
+  it("one-use connect tokens refuse an empty id before any call", () => {
+    expect(() => owner().vaults.connectTokens.create("")).toThrow(/id is required/);
+    expect(() => owner().vaults.connectTokens.revoke("v1", "")).toThrow(/id is required/);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("items", async () => {
@@ -271,7 +310,9 @@ describe("errors", () => {
 
   it("read Retry-After", async () => {
     answer(json(429, { error: { code: "rate_limited", message: "slow", details: [], requestId: null } }, { "retry-after": "7" }));
-    const e = (await agent().items().catch((x: unknown) => x)) as OneCLIApiError;
+    // One try: with retries on, the SDK would wait the 7 seconds and ask again.
+    const once = OneCLI.agent({ credential: CRED, url: URL_, maxRetries: 0 });
+    const e = (await once.items().catch((x: unknown) => x)) as OneCLIApiError;
     expect(e.retryAfter).toBe(7);
   });
 
@@ -300,7 +341,7 @@ describe("no key, credential or proxy URL with credentials leaks", () => {
     answer(json(400, { error: { code: "bad_request", message: msg, details: [], requestId: null } }), json(500, { error: msg }));
     const errs = [
       await agent().status().catch((x: unknown) => x),
-      await owner().v1.listAgents().catch((x: unknown) => x),
+      await owner().v1.getGatewaySkill().catch((x: unknown) => x),
     ] as Error[];
     for (const e of errs) {
       expect(leaks(e.message)).toEqual([]);
@@ -378,7 +419,8 @@ describe("connecting an agent", () => {
     expect(calls[0].headers["onecli-agent-credential"]).toBe(CRED);
     expect(calls[0].body).toEqual({});
     expect(calls[1].headers["onecli-agent-credential"]).toBe(CRED);
-    expect(calls[1].body).toEqual({ vaultId: "v2", replace: true });
+    // The owner's create gives a new agent one hour unless told otherwise.
+    expect(calls[1].body).toEqual({ vaultId: "v2", replace: true, expiresAt: expect.any(String) });
   });
 
   it.each([KEY, CRED, "", "oc_connect_bad token"])("refuses %s as a connect token before any call", async (t) => {
@@ -415,14 +457,29 @@ describe("agent part", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("request gives the vault's link, like the CLI", async () => {
+  it("request gives an app's connect link for an app id, like the CLI and the gateway", async () => {
     answer(json(200, self), json(200, { origins: { external: "https://app.test/" } }));
     const r = await agent().request(" GitHub ");
+    const path = "/w/v1/connections?connect=github&source=agent&agent_name=bot&agent_id=a1";
     expect(r).toEqual({
-      service: "github", vaultId: "v1", path: "/w/v1", url: "https://app.test/w/v1",
+      service: "github", vaultId: "v1", path, url: `https://app.test${path}`,
       message: "Ask your person to add an item for github to the vault Prod. Do not ask for a key.",
     });
     expect(calls[1].headers.authorization).toBeUndefined();
+  });
+
+  it("request gives the vault's link for a host", async () => {
+    answer(json(200, self), json(200, { origins: { external: "https://app.test/" } }));
+    const r = await agent().request("api.example.com");
+    expect(r.path).toBe("/w/v1");
+    expect(r.url).toBe("https://app.test/w/v1");
+  });
+
+  it("request encodes the agent's name in the link", async () => {
+    answer(json(200, { ...self, name: "my bot & co" }), json(200, { origins: { external: "https://app.test" } }));
+    const r = await agent().request("google-calendar");
+    expect(r.path).toBe("/w/v1/connections?connect=google-calendar&source=agent&agent_name=my+bot+%26+co&agent_id=a1");
+    expect(new URLSearchParams(r.path.slice(r.path.indexOf("?") + 1)).get("agent_name")).toBe("my bot & co");
   });
 
   it("request leaves url null for an odd origin", async () => {
@@ -445,36 +502,53 @@ describe("agent part", () => {
   });
 });
 
-describe("kept /v1 calls", () => {
-  it("ensureAgent treats 409 as an existing agent and surfaces the server's message otherwise", async () => {
-    answer(json(409, { error: "exists" }), json(410, { error: "Connect the agent the new way." }));
-    expect(await owner().v1.ensureAgent({ name: "a", identifier: "a" })).toEqual({ name: "a", identifier: "a", created: false });
-    await expect(owner().v1.ensureAgent({ name: "b", identifier: "b" })).rejects.toThrow(/new way/);
-    expect(calls[0].url).toBe(`${URL_}/v1/agents`);
+describe("the kept /v1 call", () => {
+  it("reads the gateway skill as text, sent once", async () => {
+    answer(new Response("# Skill", { status: 200, headers: { "content-type": "text/markdown; charset=utf-8" } }));
+    expect(await owner().v1.getGatewaySkill()).toBe("# Skill");
+    expect(calls).toHaveLength(1);
+    expect(`${calls[0].method} ${calls[0].url}`).toBe(`GET ${URL_}/v1/skill/gateway`);
+    expect(calls[0].headers["x-project-id"]).toBeUndefined();
   });
 
-  it("ensureAgent at the 403 limit checks the list", async () => {
-    answer(json(403, { error: "limit" }), json(200, [{ id: "1", name: "a", identifier: "a", isDefault: false, createdAt: "t" }]));
-    expect((await owner().v1.ensureAgent({ name: "a", identifier: "a" })).created).toBe(false);
+  it("sends the project of the client, and the call's own over it", async () => {
+    answer(json(200, "skill"), json(200, "skill"), json(200, "skill"));
+    const oc = new OneCLI({ key: KEY, url: URL_, projectId: "p1" });
+    await oc.v1.getGatewaySkill();
+    await oc.v1.getGatewaySkill({ projectId: "p2" });
+    vi.stubEnv("ONECLI_PROJECT_ID", "p0");
+    await owner().v1.getGatewaySkill();
+    expect(calls.map((c) => c.headers["x-project-id"])).toEqual(["p1", "p2", "p0"]);
   });
 
-  it("container config sends the project and the agent", async () => {
-    answer(json(200, { env: { A: "1" }, caCertificate: "", caCertificateContainerPath: "/ca.pem" }));
-    const oc = new OneCLI({ key: "oc_projectkey", url: URL_, projectId: "p1" });
-    await oc.v1.getContainerConfig({ agent: "bot" });
-    expect(calls[0].url).toBe(`${URL_}/v1/container-config?agent=bot`);
-    expect(calls[0].headers["x-project-id"]).toBe("p1");
+  it("a failed call carries the server's message, flat or nested, and is not tried again", async () => {
+    answer(
+      json(401, { error: "X-Workspace-Id (formerly X-Project-Id) header is required" }),
+      json(503, { error: { message: "Try again soon." } }),
+      new Response("<html>", { status: 502, statusText: "Bad Gateway" }),
+    );
+    const errs = [
+      await owner().v1.getGatewaySkill().catch((x: unknown) => x),
+      await owner().v1.getGatewaySkill().catch((x: unknown) => x),
+      await owner().v1.getGatewaySkill().catch((x: unknown) => x),
+    ];
+    for (const e of errs) expect(e).toBeInstanceOf(OneCLIRequestError);
+    const at = `[URL=${URL_}/v1/skill/gateway]`;
+    expect(errs.map((e) => (e instanceof OneCLIRequestError ? e.message : ""))).toEqual([
+      `${at} [StatusCode=401] X-Workspace-Id (formerly X-Project-Id) header is required`,
+      `${at} [StatusCode=503] Try again soon.`,
+      `${at} [StatusCode=502] OneCLI returned 502 Bad Gateway`,
+    ]);
+    expect(errs.map((e) => (e instanceof OneCLIRequestError ? e.statusCode : 0))).toEqual([401, 503, 502]);
+    expect(calls).toHaveLength(3);
   });
 
-  it("a failed kept call carries the server's message", async () => {
-    answer(json(404, { error: "This workspace has no agents yet.", code: "NO_AGENTS" }));
-    await expect(owner().v1.getContainerConfig()).rejects.toThrow(/no agents yet/);
-  });
-
-  it("applyContainerConfig is false on 5xx and throws on 4xx", async () => {
-    answer(json(503, {}), json(401, {}));
-    expect(await owner().v1.applyContainerConfig([])).toBe(false);
-    await expect(owner().v1.applyContainerConfig([])).rejects.toThrow(OneCLIRequestError);
+  it("has no call whose route OneCLI 3.0 removed", () => {
+    const v1 = owner().v1;
+    for (const name of ["getContainerConfig", "applyContainerConfig", "listAgents", "ensureAgent"]) {
+      expect(Reflect.has(v1, name)).toBe(false);
+    }
+    expect(typeof v1.getGatewaySkill).toBe("function");
   });
 
   it("the old apiKey option still works", async () => {

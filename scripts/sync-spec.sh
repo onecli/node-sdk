@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Copy the v2 API spec from a onecli-cloud checkout and regenerate the types.
 #
-#   pnpm sync:spec                      # from ../onecli-cloud at origin/v3
+#   pnpm sync:spec                      # from ../onecli-cloud at origin/main
 #   pnpm sync:spec <cloud dir> <ref>    # another checkout or ref
 #   CHECK=1 pnpm sync:spec ...          # change nothing, exit 1 when out of date
 set -euo pipefail
 
 cloud=${1:-../onecli-cloud}
-ref=${2:-origin/v3}
+ref=${2:-origin/main}
 spec=packages/api/openapi/v2.json
 
 git -C "$cloud" fetch --quiet origin

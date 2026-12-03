@@ -665,6 +665,10 @@ export interface paths {
                     vault?: string;
                     /** @description Only agents whose name contains this, any case. */
                     q?: string;
+                    /** @description me: only the agents you made. With an API key: the agents that key made, itself or through a one-use connect token it made. Signed in: the agents you made, with any key or connect token of yours. */
+                    createdBy?: "me";
+                    /** @description Only the agents made at or after this time. ISO 8601. */
+                    since?: string;
                 };
                 header?: never;
                 path?: never;
@@ -744,7 +748,7 @@ export interface paths {
         put?: never;
         /**
          * Connect an agent
-         * @description Connects one new agent to a vault and returns its credential once. Called with the vault's connect token (the vault is the token's), or by a person with a key that has manage and a vaultId. A place that already holds an agent's credential sends it in OneCLI-Agent-Credential: one place holds one agent, on one vault.
+         * @description Connects one new agent to a vault and returns its credential once. Called with a connect token of the vault (the vault is the token's), or by a person with a key that has manage and a vaultId. A one-use connect token connects one agent and then stops: a second call with it is 401, as for a token that expired or was turned off. A place that already holds an agent's credential sends it in OneCLI-Agent-Credential: one place holds one agent, on one vault.
          */
         post: {
             parameters: {
@@ -3935,6 +3939,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/org/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the organization's logo
+         * @description Sets the logo of the organization this call is scoped to, replacing the one it had. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Its owner only, signed in.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/gif": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description The new logo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrganizationLogo"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Only the organization's owner can change its logo. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the organization's logo
+         * @description Removes the logo of the organization this call is scoped to, so its initials are drawn again. Its owner only, signed in. Answers 204 whether or not it had one.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Only the organization's owner can change its logo. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/org/rules": {
         parameters: {
             query?: never;
@@ -4362,6 +4523,87 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v2/organization-logos/{organizationId}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an organization's logo
+         * @description The logo image, for an `<img>`. Needs no credential: the random key in the path, which changes on every upload, is what fences it. Take the URL from `/v2/me`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/gif": string;
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such logo. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/organizations": {
         parameters: {
             query?: never;
@@ -4635,13 +4877,13 @@ export interface paths {
         };
         /**
          * Read usage
-         * @description Counts of the requests agents made on the vaults you can use, over the last 4 or 30 days.
+         * @description Counts of the requests agents made on the vaults you can use, over the last 4, 14 or 30 days.
          */
         get: {
             parameters: {
                 query?: {
-                    /** @description How many days to count, today included: 4 or 30. */
-                    days?: "4" | "30";
+                    /** @description How many days to count, today included: 4, 14 or 30. */
+                    days?: "4" | "14" | "30";
                     /** @description Only requests on this vault. */
                     vault?: string;
                     /** @description Only requests this agent made. */
@@ -4726,6 +4968,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/vault-logos/{vaultId}/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a vault's image
+         * @description The image, for an `<img>`. Needs no credential: the random key in the path, which changes on every upload, is what fences it. Take the URL from the vault's `logoUrl`.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    vaultId: string;
+                    key: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The image. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/gif": string;
+                        "image/jpeg": string;
+                        "image/png": string;
+                        "image/webp": string;
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such image. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/vaults": {
         parameters: {
             query?: never;
@@ -4735,7 +5058,7 @@ export interface paths {
         };
         /**
          * List vaults
-         * @description The vaults you can use in this organization, newest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it.
+         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it, and `personal` to your personal vault or to the others.
          */
         get: {
             parameters: {
@@ -4744,8 +5067,10 @@ export interface paths {
                     limit?: number;
                     /** @description The nextCursor of the previous page. Opaque. */
                     cursor?: string;
-                    /** @description Only vaults whose name contains this, any case. */
+                    /** @description Only vaults whose name contains this, or that hold an item whose name contains this, any case. */
                     q?: string;
+                    /** @description true: only your personal vault. false: only vaults that are not personal. */
+                    personal?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -4934,7 +5259,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["VaultDetail"];
+                        "application/json": components["schemas"]["Vault"];
                     };
                 };
                 /** @description Bad request. */
@@ -5325,7 +5650,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This vault is from before 3.0 and has not been moved yet. Agents already connected keep working. Make a new vault to connect a new agent. */
+                /** @description This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -5414,6 +5739,312 @@ export interface paths {
                     };
                 };
                 /** @description No such vault that you can use, or its token is off. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/connect-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a vault's one-use connect tokens
+         * @description The vault's one-use connect tokens that still work: not used, not expired, not turned off. Newest first. Never a token itself.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of one-use connect tokens. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["OneUseConnectToken"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault that you can use. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a one-use connect token
+         * @description Makes a connect token that connects one agent to this vault and then stops, and returns it once. It also stops by itself after expiresInMinutes. The vault's standing connect token is not changed. Give the token to the place the new agent runs in: the agent's own access is made there.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOneUseConnectToken"];
+                };
+            };
+            responses: {
+                /** @description The new token, with the token itself shown once. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedOneUseConnectToken"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault that you can use. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent. Or the vault has 100 one-use connect tokens waiting already. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a connect token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/connect-tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Turn a one-use connect token off
+         * @description The token stops working at once. An agent it already connected stays connected. The vault's standing connect token is not changed.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                    /** @description The one-use connect token's id, from its create or list. */
+                    tokenId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Turned off. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault that you can use, or no such one-use connect token waiting on it. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -5650,6 +6281,187 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/vaults/{id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a vault's image
+         * @description Sets the image drawn for a vault, replacing the one it had: on a vault you may manage, or on your personal vault. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Signed in only.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "image/gif": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description The new image. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaultLogo"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot change this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove a vault's image
+         * @description Removes a vault's image, so its lock or initials are drawn again. Who may is as for setting one. Answers 204 whether or not it had one.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Removed. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot change this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/vaults/{id}/sources": {
         parameters: {
             query?: never;
@@ -5792,12 +6604,23 @@ export interface components {
         Agent: {
             /** @description ISO 8601. */
             createdAt: string;
+            createdBy: components["schemas"]["AgentCreatedBy"];
             /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
             expiresAt: string | null;
             id: string;
+            /**
+             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
             /** @description ISO 8601. The agent's newest request through the gateway in the last 30 days. null: none in that time. */
             lastSeenAt: string | null;
             name: string;
+            /**
+             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
             /** @description What the agent runs on. null: not known yet. */
             runtime: string | null;
             /**
@@ -5805,6 +6628,7 @@ export interface components {
              * @enum {string}
              */
             status: "active" | "expired";
+            vault: components["schemas"]["AgentVault"];
             vaultId: string;
         };
         AgentCheck: {
@@ -5839,6 +6663,31 @@ export interface components {
             decision: "unknown";
             reason: string;
         };
+        /** @description Who made the agent. null: an agent from before 3.0. */
+        AgentCreatedBy: {
+            /** @description The API key's name: for key, and for connect when a key made the token. null otherwise. */
+            keyName: string | null;
+            /** @description The member's name, else their email. For connect: the person who made the token. null: not known. */
+            person: string | null;
+            /**
+             * @description key: an API key. session: a person in the dashboard. connect: a connect token. signup: a sign-up the agent started.
+             * @enum {string}
+             */
+            via: "key" | "session" | "connect" | "signup";
+            /** @description For key, when that key is your own. null otherwise, so another person's key id is never told. */
+            yourKey: {
+                /**
+                 * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
+                 * @example claude
+                 */
+                agentKind: string | null;
+                id: string;
+                /** @description true: the key still works, not revoked and not expired. Its holder can connect the agent again until you revoke it (DELETE /v2/keys/{id}). */
+                live: boolean;
+                /** @description true: the key was made by `onecli login`. */
+                login: boolean;
+            } | null;
+        } | null;
         /** @description Where the agent reaches the gateway. Build the proxy URL from this and decide nothing yourself. */
         AgentGateway: {
             /**
@@ -5880,6 +6729,8 @@ export interface components {
             gateway: components["schemas"]["AgentGateway"];
             id: string;
             name: string;
+            /** @description The agent's provider: a short lowercase label. It never decides access. null: not known. */
+            provider: string | null;
             /** @description What the agent runs on. null: not known. */
             runtime: string | null;
             /** @description The one vault this agent draws from. */
@@ -5896,6 +6747,15 @@ export interface components {
             name: string | null;
             /** @description What the agent runs on. */
             runtime: string;
+        };
+        /** @description The agent's vault: its vaultId, with the name the vault list shows. */
+        AgentVault: {
+            id: string;
+            /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
+            logoUrl: string | null;
+            name: string;
+            /** @description Whether it is your personal vault. Nobody sees another person's. */
+            personal: boolean;
         };
         App: {
             /** @description Whether the organization lets this vault connect the app. Always true without ?vault=, and in an organization that limits no app. */
@@ -6010,7 +6870,17 @@ export interface components {
             expiresAt: string | null;
             gateway: components["schemas"]["AgentGateway"];
             id: string;
+            /**
+             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
             name: string;
+            /**
+             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
             /** @description What the agent runs on. null: not known yet. */
             runtime: string | null;
             vaultId: string;
@@ -6046,19 +6916,31 @@ export interface components {
              * @description ISO 8601, at least 5 minutes and at most 90 days ahead. Unset: no expiry.
              */
             expiresAt?: string;
-            /** @description 1 to 64 characters. Unset: the server picks one from the runtime and 4 hex characters. */
+            /** @description The machine's host name. With no name, the agent is named after it (with 4 hex characters added when that name is taken on the vault). */
+            host?: string;
+            /**
+             * @description Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.
+             * @example claude
+             */
+            kind?: string;
+            /** @description 1 to 64 characters. Unset: the server names the agent after host, or from the runtime and 4 hex characters. With a one-use connect token that fixes a name, the token's is used. */
             name?: string;
+            /**
+             * @description The agent's provider: a short lowercase label that never decides access. With a one-use connect token that fixes a provider, the token's is used.
+             * @example boat
+             */
+            provider?: string;
             /**
              * @description Used only when the OneCLI-Agent-Credential header names an agent on another vault. true: disconnect that agent and connect a new one here.
              * @default false
              */
             replace: boolean;
             /**
-             * @description What the agent runs on. Default: linux.
+             * @description What the agent runs on: docker for a container, else the machine's system. Default: linux.
              * @default linux
              * @enum {string}
              */
-            runtime: "docker" | "linux";
+            runtime: "docker" | "linux" | "macos" | "windows";
             /** @description The vault to connect to. Required with a key or a session. Not taken with a connect token, whose vault is fixed. */
             vaultId?: string;
         };
@@ -6074,6 +6956,20 @@ export interface components {
              */
             permissions: ("manage" | "approve")[];
         };
+        CreateOneUseConnectToken: {
+            /**
+             * @description How long the token works. 1 to 60. Default: 15.
+             * @default 15
+             */
+            expiresInMinutes: number;
+            /** @description The name the agent gets, 1 to 64 characters. It wins over a name the connecting place sends. Unset: that place names the agent. */
+            name?: string;
+            /**
+             * @description The provider the agent gets: a short lowercase label that never decides access. It wins over one the connecting place sends.
+             * @example boat
+             */
+            provider?: string;
+        };
         CreatedAgent: {
             /** @description ISO 8601. */
             createdAt: string;
@@ -6086,7 +6982,17 @@ export interface components {
             expiresAt: string | null;
             gateway: components["schemas"]["AgentGateway"];
             id: string;
+            /**
+             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
             name: string;
+            /**
+             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
             /** @description What the agent runs on. null: not known yet. */
             runtime: string | null;
             vaultId: string;
@@ -6104,6 +7010,13 @@ export interface components {
              * @example oc_key_exampleexampl_example
              */
             key: string;
+        };
+        CreatedOneUseConnectToken: components["schemas"]["OneUseConnectToken"] & {
+            /**
+             * @description The connect token itself (oc_connect_...). Shown here once. It connects one agent and then stops.
+             * @example oc_connect_exampleexampl_example
+             */
+            connectToken: string;
         };
         CreatedOrganization: {
             organization: components["schemas"]["Organization"];
@@ -6192,7 +7105,8 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "llm_key";
-            name: string;
+            /** @description Left out, the API names the key by its kind: "Anthropic API key" for an API key, "Claude account" or "ChatGPT account" for a subscription's credential, or "Anthropic API key 2" and so on when that name is taken. A name you send must be free. */
+            name?: string;
             /** @enum {string} */
             provider: "anthropic" | "openai";
             /** @description The key itself. Stored encrypted. No answer ever carries it back. */
@@ -6269,12 +7183,27 @@ export interface components {
             expiresAt: string | null;
             gateway: components["schemas"]["AgentGateway"];
             id: string;
+            /**
+             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
             name: string;
+            /**
+             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
             /** @description What the agent runs on. null: not known yet. */
             runtime: string | null;
             vaultId: string;
         };
         Key: {
+            /**
+             * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
+             * @example claude
+             */
+            agentKind: string | null;
             /** @description ISO 8601. */
             createdAt: string;
             /** @enum {string} */
@@ -6305,6 +7234,8 @@ export interface components {
         };
         MeOrganization: {
             id: string;
+            /** @description The organization's logo, an image URL that needs no credential. Null when it has none. */
+            logoUrl: string | null;
             name: string;
             /** @enum {string} */
             role: "owner" | "admin" | "member";
@@ -6314,6 +7245,22 @@ export interface components {
             email: string;
             id: string;
             name: string | null;
+        };
+        OneUseConnectToken: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. When the token stops by itself. */
+            expiresAt: string;
+            /** @description The token's id. Use it to turn the token off. */
+            id: string;
+            /** @description The name the agent gets. null: the connecting place names it. */
+            name: string | null;
+            /**
+             * @description The provider the agent gets: a short lowercase label. null: the connecting place may send one.
+             * @example boat
+             */
+            provider: string | null;
+            vaultId: string;
         };
         OrgApp: {
             /** @description Whether the organization saved settings for this app. */
@@ -6494,7 +7441,7 @@ export interface components {
             /** @enum {string} */
             type: "group";
         } | {
-            /** @description A vault's id. */
+            /** @description A vault's id. Never a personal vault. */
             id: string;
             /** @enum {string} */
             type: "vault";
@@ -6552,6 +7499,10 @@ export interface components {
             name: string;
             slug: string;
         };
+        OrganizationLogo: {
+            /** @description The logo's URL, which needs no credential. It changes on every upload. */
+            logoUrl: string;
+        };
         OrganizationName: {
             name: string;
         };
@@ -6593,14 +7544,19 @@ export interface components {
             status: string;
         };
         StartAgentSignup: {
+            /**
+             * @description Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.
+             * @example claude
+             */
+            kind?: string;
             /** @description 1 to 64 characters. Unset: the server picks one from the runtime and 4 hex characters. */
             name?: string;
             /**
-             * @description What the agent runs on. Default: linux.
+             * @description What the agent runs on: docker for a container, else the machine's system. Default: linux.
              * @default linux
              * @enum {string}
              */
-            runtime: "docker" | "linux";
+            runtime: "docker" | "linux" | "macos" | "windows";
         };
         StartedAgentSignup: {
             /** @description ISO 8601. The sign-up ends then, approved or not. */
@@ -6621,16 +7577,22 @@ export interface components {
         ToolPermission: {
             /** @enum {string} */
             class: "read" | "write";
+            /** @description What the tool does, from the app's catalog. Empty when the catalog has none. */
+            description: string;
             /**
              * @description allow: always allowed. ask: needs approval. never: refused. null: not set on this vault yet (until the move to vaults, an agent's own access still decides).
              * @enum {string|null}
              */
             level: "allow" | "ask" | "never" | null;
+            /** @description Human label from the app's catalog, e.g. "Search messages". The tool id when the catalog has none. */
+            name: string;
             tool: string;
         };
         Usage: {
             byAgent: {
                 agentId: string;
+                /** @description null: the agent was removed since. */
+                agentName: string | null;
                 count: number;
             }[];
             /** @description One entry per day, oldest first, today last. A day with no request is there with 0. */
@@ -6663,7 +7625,7 @@ export interface components {
                 count: number;
                 vaultId: string;
             }[];
-            /** @description 4 or 30. */
+            /** @description 4, 14 or 30. */
             days: number;
             /** @description More counts by name, when the server has any to add. Empty otherwise. */
             extra: {
@@ -6679,14 +7641,28 @@ export interface components {
             itemCount: number;
             /** @description ISO 8601. The newest use of any item in the vault that is not deleted. null: never used. */
             lastUsedAt: string | null;
+            /** @description The URL of the vault's image, drawn in place of its lock or initials. It needs no credential, and changes on every upload. null: it has none. */
+            logoUrl: string | null;
+            /** @description How many people can use the vault, counting past the 5 listed. */
+            memberCount: number;
+            /** @description The first few people who can use the vault, oldest access first: the people it is shared with and the members of groups it is shared with. At most 5. A personal vault lists its person only. */
+            members: components["schemas"]["VaultMember"][];
             name: string;
-            /** @description Whether the vault is one person's own. Never null today: the field stays nullable so the answer's shape does not change. */
-            private: boolean | null;
+            /** @description Whether the vault is your personal vault: only you and your agents use it. It cannot be renamed, deleted or shared, and it goes when you leave the organization. Nobody sees another person's personal vault. */
+            personal: boolean;
             slug: string | null;
         };
-        VaultDetail: components["schemas"]["Vault"] & {
-            /** @description Agents connected before 3.0. They keep their own access, and the vault's permissions apply only to agents connected later. */
-            legacyAgentCount: number;
+        VaultLogo: {
+            /** @description The image's URL, which needs no credential. It changes on every upload. */
+            logoUrl: string;
+        };
+        VaultMember: {
+            email: string;
+            id: string;
+            /** @description Avatar URL. */
+            image: string | null;
+            /** @description The person's name, or their email when they have none. */
+            name: string;
         };
         VaultName: {
             name: string;

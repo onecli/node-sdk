@@ -1,4 +1,6 @@
 import { OneCLIApiError, OneCLIError, OneCLIRequestError } from "./errors.js";
+import { checkMaxRetries, shouldRetry, waitMs } from "./retry.js";
+import type { Outcome } from "./retry.js";
 import type { ApiErrorBody } from "./v2/types.js";
 
 declare const __SDK_VERSION__: string;
@@ -14,10 +16,40 @@ export const CLIENT_VALUE = `node-sdk/${SDK_VERSION}`;
 export const DEFAULT_URL = "https://api.onecli.sh";
 export const DEFAULT_TIMEOUT = 10_000;
 
+/** The header that lets the server run a POST once however often it is sent. */
+export const IDEMPOTENCY_HEADER = "Idempotency-Key";
+/** The server's rule for a key: 1 to 255 visible characters, no space. */
+const IDEMPOTENCY_KEY_RE = /^[\x21-\x7e]{1,255}$/;
+/** Set by the server on the stored answer of an earlier try. */
+const REPLAYED_HEADER = "idempotent-replayed";
+
 /** The largest answer body the SDK reads, so a broken server cannot exhaust memory. */
 const MAX_BODY = 4 << 20;
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+/** Options every call takes as its last argument. */
+export interface RequestOptions {
+  /** Stops the call at once: the try that is running, the waits and the later tries. */
+  signal?: AbortSignal;
+  /** Milliseconds one try may take. Default: the client's `timeout`. */
+  timeout?: number;
+  /** Tries after the first one. Default: the client's `maxRetries`. 0: one try only. */
+  maxRetries?: number;
+}
+
+/** What `onResponse` is told about one answer. Never a header, a body or a query. */
+export interface ResponseInfo {
+  method: Method;
+  /** The path of the call, without its query. */
+  path: string;
+  status: number;
+  /** The X-Request-Id of the answer, to quote when asking for help. */
+  requestId: string | null;
+  /** 1 for the first try. */
+  attempt: number;
+  durationMs: number;
+}
 
 export interface HttpRequest {
   method: Method;
@@ -27,7 +59,54 @@ export interface HttpRequest {
   headers?: Record<string, string>;
   /** Send no Authorization header (public calls). */
   anonymous?: boolean;
+  /**
+   * A POST whose route takes an Idempotency-Key. The SDK sends one, so the
+   * call can be tried again without doing its work twice.
+   */
+  keyed?: boolean;
+  options?: RequestOptions;
 }
+
+export interface HttpSettings {
+  timeout: number;
+  maxRetries: number;
+  onResponse?: (info: ResponseInfo) => void;
+}
+
+/** What the retry loop needs from the world. Tests pass their own. */
+export interface HttpClock {
+  now: () => number;
+  /** Resolves after `ms`. Rejects as soon as `signal` aborts. */
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  random: () => number;
+}
+
+const realSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("aborted"));
+      return;
+    }
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(new Error("aborted"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+const realClock: HttpClock = { now: () => Date.now(), sleep: realSleep, random: () => Math.random() };
+
+/** Refuse a timeout that is not a whole number of milliseconds above 0. */
+export const checkTimeout = (timeout: number): number => {
+  if (!Number.isInteger(timeout) || timeout <= 0) {
+    throw new OneCLIError("The timeout must be a whole number of milliseconds above 0.");
+  }
+  return timeout;
+};
 
 /** Remove a trailing slash and refuse a URL that is not plain http(s). */
 export const normalizeBaseUrl = (raw: string): string => {
@@ -49,6 +128,24 @@ export const normalizeBaseUrl = (raw: string): string => {
   return raw.replace(/\/+$/, "");
 };
 
+interface Answer {
+  res: Response;
+  url: string;
+  text: string;
+}
+
+/** How one try ended. `stop`: an error that no later try can change. */
+type Try =
+  | { kind: "answer"; res: Response; text: string }
+  | { kind: "no_answer"; error: OneCLIError }
+  | { kind: "stop"; error: OneCLIError };
+
+interface Wire {
+  method: Method;
+  headers: Record<string, string>;
+  body: string | undefined;
+}
+
 /**
  * The transport shared by both parts. It holds the bearer in a private field,
  * so the credential never shows in `JSON.stringify`, `util.inspect` or an
@@ -56,16 +153,22 @@ export const normalizeBaseUrl = (raw: string): string => {
  */
 export class Http {
   readonly #bearer: string;
+  readonly #onResponse: ((info: ResponseInfo) => void) | undefined;
+  readonly #clock: HttpClock;
   readonly baseUrl: string;
   readonly timeout: number;
+  readonly maxRetries: number;
 
-  constructor(baseUrl: string, bearer: string, timeout: number) {
+  constructor(baseUrl: string, bearer: string, settings: HttpSettings, clock: HttpClock = realClock) {
     this.baseUrl = normalizeBaseUrl(baseUrl);
     this.#bearer = bearer;
-    if (!Number.isInteger(timeout) || timeout <= 0) {
-      throw new OneCLIError("The timeout must be a whole number of milliseconds above 0.");
+    this.timeout = checkTimeout(settings.timeout);
+    this.maxRetries = checkMaxRetries(settings.maxRetries);
+    if (settings.onResponse !== undefined && typeof settings.onResponse !== "function") {
+      throw new OneCLIError("onResponse must be a function.");
     }
-    this.timeout = timeout;
+    this.#onResponse = settings.onResponse;
+    this.#clock = clock;
   }
 
   /** Whether a bearer is set. */
@@ -92,42 +195,22 @@ export class Http {
     return h;
   };
 
-  /** Send one call and return the raw response, or throw on a network failure. */
-  raw = async (req: HttpRequest): Promise<{ res: Response; url: string; text: string }> => {
+  /**
+   * Send one call once and return the raw response, or throw when no answer
+   * came. Never tried again: the kept /v1 call uses this.
+   */
+  raw = async (req: HttpRequest): Promise<Answer> => {
     const url = this.url(req.path, req.query);
-    const headers = this.headers(req.headers, req.anonymous);
-    let body: string | undefined;
-    if (req.body !== undefined) {
-      headers["Content-Type"] = "application/json";
-      body = JSON.stringify(req.body);
-    }
-    let res: Response;
-    try {
-      res = await fetch(url, {
-        method: req.method,
-        headers,
-        body,
-        redirect: "error",
-        signal: AbortSignal.timeout(this.timeout),
-      });
-    } catch (error) {
-      const timedOut = error instanceof Error && error.name === "TimeoutError";
-      throw new OneCLIError(
-        timedOut
-          ? `The request to ${safeOrigin(url)} timed out.`
-          : `Could not reach ${safeOrigin(url)}.`,
-      );
-    }
-    const text = await readCapped(res).catch((error: unknown) => {
-      if (error instanceof OneCLIError) throw error;
-      throw new OneCLIError(`Reading the answer from ${safeOrigin(url)} failed.`);
-    });
-    return { res, url, text };
+    const started = this.#clock.now();
+    const result = await this.#once(url, this.#wire(req), this.timeout, req.options?.signal);
+    if (result.kind !== "answer") throw result.error;
+    this.#tell(req, result.res, 1, started);
+    return { res: result.res, url, text: result.text };
   };
 
-  /** A /v2 call: JSON in, JSON out, the v2 error shape on failure. */
+  /** A /v2 call: JSON in, JSON out, the v2 error shape on failure. Tried again when that is safe. */
   json = async <T>(req: HttpRequest): Promise<T> => {
-    const { res, url, text } = await this.raw(req);
+    const { res, url, text } = await this.#send(req);
     if (!res.ok) throw apiError(res, url, text);
     if (res.status === 204 || text === "") return undefined as T;
     try {
@@ -139,7 +222,134 @@ export class Http {
       });
     }
   };
+
+  #wire = (req: HttpRequest): Wire => {
+    const headers = this.headers(req.headers, req.anonymous);
+    let body: string | undefined;
+    if (req.body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(req.body);
+    }
+    return { method: req.method, headers, body };
+  };
+
+  /**
+   * The retry loop. One deadline is set at the start, `timeout` for each try
+   * the call may make, and the waits between tries come out of it: a call
+   * never takes longer than `timeout x (maxRetries + 1)`.
+   */
+  #send = async (req: HttpRequest): Promise<Answer> => {
+    const timeout = checkTimeout(req.options?.timeout ?? this.timeout);
+    const maxRetries = checkMaxRetries(req.options?.maxRetries ?? this.maxRetries);
+    const signal = req.options?.signal;
+    const url = this.url(req.path, req.query);
+    const wire = this.#wire(req);
+
+    // A key the caller gave. An empty or broken one is refused here: sent as
+    // it is, the call would fail in a way that says nothing about the key,
+    // and left out, two calls the caller meant as one would both run.
+    const given: unknown = wire.headers[IDEMPOTENCY_HEADER];
+    if (given !== undefined && (typeof given !== "string" || !IDEMPOTENCY_KEY_RE.test(given))) {
+      throw new OneCLIError("idempotencyKey must be 1 to 255 letters, digits or signs, with no space.");
+    }
+
+    // One key for every try of this call. A key the caller gave wins.
+    if (req.keyed && req.method === "POST" && maxRetries > 0 && wire.headers[IDEMPOTENCY_HEADER] === undefined) {
+      wire.headers[IDEMPOTENCY_HEADER] = globalThis.crypto.randomUUID();
+    }
+    const keyed = req.method === "POST" && wire.headers[IDEMPOTENCY_HEADER] !== undefined;
+
+    const deadline = this.#clock.now() + timeout * (maxRetries + 1);
+    for (let attempt = 1; ; attempt += 1) {
+      const started = this.#clock.now();
+      const result = await this.#once(url, wire, Math.max(1, Math.min(timeout, deadline - started)), signal);
+      if (result.kind === "stop") throw result.error;
+      if (result.kind === "answer") this.#tell(req, result.res, attempt, started);
+
+      const outcome: Outcome =
+        result.kind === "answer"
+          ? { kind: "status", status: result.res.status, replayed: result.res.headers.get(REPLAYED_HEADER) === "true" }
+          : { kind: "no_answer" };
+      if (attempt <= maxRetries && shouldRetry({ method: req.method, keyed, attempt, outcome })) {
+        const wait = waitMs(attempt, result.kind === "answer" ? retryAfterOf(result.res) : null, this.#clock.random);
+        if (this.#clock.now() + wait < deadline) {
+          try {
+            await this.#clock.sleep(wait, signal);
+          } catch (error) {
+            if (signal?.aborted) throw cancelled(url);
+            throw error;
+          }
+          continue;
+        }
+      }
+      if (result.kind === "answer") return { res: result.res, url, text: result.text };
+      throw result.error;
+    }
+  };
+
+  /** One try: send, and read the whole body. */
+  #once = async (url: string, wire: Wire, timeoutMs: number, signal: AbortSignal | undefined): Promise<Try> => {
+    if (signal?.aborted) return { kind: "stop", error: cancelled(url) };
+    const timer = AbortSignal.timeout(timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: wire.method,
+        headers: wire.headers,
+        body: wire.body,
+        redirect: "error",
+        signal: signal ? AbortSignal.any([signal, timer]) : timer,
+      });
+    } catch {
+      if (signal?.aborted) return { kind: "stop", error: cancelled(url) };
+      return {
+        kind: "no_answer",
+        error: new OneCLIError(
+          timer.aborted ? `The request to ${safeOrigin(url)} timed out.` : `Could not reach ${safeOrigin(url)}.`,
+        ),
+      };
+    }
+    try {
+      return { kind: "answer", res, text: await readCapped(res) };
+    } catch (error) {
+      if (signal?.aborted) return { kind: "stop", error: cancelled(url) };
+      if (error instanceof OneCLIError) return { kind: "stop", error };
+      return {
+        kind: "no_answer",
+        error: new OneCLIError(
+          timer.aborted
+            ? `The request to ${safeOrigin(url)} timed out.`
+            : `Reading the answer from ${safeOrigin(url)} failed.`,
+        ),
+      };
+    }
+  };
+
+  /** Tell `onResponse` about one answer. What it throws is dropped: a logger must not fail a call. */
+  #tell = (req: HttpRequest, res: Response, attempt: number, started: number): void => {
+    if (!this.#onResponse) return;
+    try {
+      this.#onResponse({
+        method: req.method,
+        path: req.path,
+        status: res.status,
+        requestId: res.headers.get("x-request-id"),
+        attempt,
+        durationMs: Math.max(0, this.#clock.now() - started),
+      });
+    } catch {
+      // Dropped on purpose.
+    }
+  };
 }
+
+const cancelled = (url: string): OneCLIError =>
+  new OneCLIError(`The request to ${safeOrigin(url)} was cancelled.`);
+
+const retryAfterOf = (res: Response): number | null => {
+  const seconds = Number(res.headers.get("retry-after"));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+};
 
 const safeOrigin = (url: string): string => {
   try {
@@ -189,14 +399,13 @@ export const apiError = (res: Response, url: string, text: string): OneCLIApiErr
   } catch {
     // Not JSON: keep the status line.
   }
-  const retry = Number(res.headers.get("retry-after"));
   return new OneCLIApiError(message, {
     url,
     statusCode: res.status,
     code,
     details,
     requestId,
-    retryAfter: Number.isFinite(retry) && retry > 0 ? retry : null,
+    retryAfter: retryAfterOf(res),
   });
 };
 

@@ -2,6 +2,8 @@
   "name": "@onecli-sh/sdk",
   "version": "4.0.0",
   "description": "Official Node.js SDK for OneCLI: manage vaults, items and agents, and let an agent see what it can use.",
+  "type": "commonjs",
+  "sideEffects": false,
   "main": "./lib/index.js",
   "module": "./lib/index.mjs",
   "types": "./lib/index.d.ts",
@@ -19,7 +21,8 @@
         "types": "./lib/index.d.ts",
         "default": "./lib/index.js"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "lib"
@@ -32,7 +35,10 @@
     "prepublishOnly": "pnpm run build",
     "gen:types": "openapi-typescript openapi/v2.json -o src/v2/openapi.ts",
     "sync:spec": "bash scripts/sync-spec.sh",
-    "test:live": "vitest run -c vitest.live.config.ts"
+    "test:live": "vitest run -c vitest.live.config.ts",
+    "check:publint": "publint",
+    "check:types": "attw --pack .",
+    "check:package": "bash scripts/check-package.sh"
   },
   "keywords": [
     "onecli",
@@ -54,13 +60,15 @@
   "homepage": "https://onecli.sh",
   "packageManager": "pnpm@10.30.1",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@types/node": "^22.5.1",
     "openapi-typescript": "^7.13.0",
+    "publint": "^0.3.25",
     "tsup": "^8.2.4",
     "typescript": "^5.5.4",
-    "vitest": "^4.0.18"
+    "vitest": "^5.1.2"
   }
 }
