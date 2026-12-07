@@ -10,6 +10,7 @@ import {
   OneCLI,
   OneCLIApiError,
   OneCLIError,
+  SandboxAgent,
   type CreatedAgent,
   type Item,
   type Vault,
@@ -170,6 +171,20 @@ run("live: owner and agent parts", () => {
     // The setup command gives the script these two, so the files land where the environment points.
     expect(script).toContain("ONECLI_HOME");
     expect(script).toContain("ONECLI_PROFILE");
+  });
+
+  it("a credential you hold gives the same sandbox settings as the agent that was made", async () => {
+    if (!sandboxAgent) throw new Error("setup failed");
+    const held = await OneCLI.agent({ credential: sandboxAgent.credential, url }).sandbox();
+    expect(held).toBeInstanceOf(SandboxAgent);
+    expect(held).not.toBeInstanceOf(ConnectedAgent);
+    expect(held.id).toBe(sandboxAgent.id);
+    expect(held.vaultId).toBe(sandboxAgent.vaultId);
+    expect(held.env).toEqual(sandboxAgent.env);
+    expect(held.allowHosts).toEqual(sandboxAgent.allowHosts);
+    expect(held.setupCommand).toBe(sandboxAgent.setupCommand);
+    expect(held.baseUrl("httpbin.org")).toBe(sandboxAgent.baseUrl("httpbin.org"));
+    expect(JSON.stringify(held)).not.toContain(sandboxAgent.credential);
   });
 
   it("the gateway takes the address form with the agent's credential, and refuses it without", async () => {

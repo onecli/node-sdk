@@ -43,9 +43,11 @@ The SDK has an **owner part** and an **agent part**. The key you hold picks the 
 | Part | Made with | Key | Can |
 | --- | --- | --- | --- |
 | Owner | `new OneCLI({ key })` | a managing key (`oc_key_...`) | manage vaults, items, agents and approvals |
-| Agent | `OneCLI.agent()` | the agent's credential (`oc_agent_...`) | see its own vault's items, check a call, ask for an item |
+| Agent | `OneCLI.agent()` | the agent's credential (`oc_agent_...`) | see its own vault's items, check a call, ask for an item, set up a sandbox |
 
 A key of the wrong kind throws at once, before any network call, and the message names the right part. The server checks every call anyway: an agent credential never reaches an owner call.
+
+No key at all? [`OneCLI.signUp()`](#an-agent-that-signs-up-with-no-key) asks a person to connect your agent, and they pick its vault.
 
 ## Owner part
 
@@ -158,6 +160,47 @@ These show in the dashboard and in the activity list. None of them decides what 
 - The client must be able to send `Authorization: Bearer`. One that can only send its key in another header, such as `x-api-key`, cannot use this.
 - A host with no item in the agent's vault answers 403. The body's error is `credential_not_found`, with a `secret_url` for adding the item, and `parseGatewayError(body)` reads it. The `X-OneCLI-Decision` header says `no_credential`.
 
+## An agent that signs up, with no key
+
+Your code holds no managing key here. It asks to be connected, and a person approves it in the dashboard and picks the vault. It is what `onecli connect` does with no token.
+
+```typescript
+import { OneCLI } from "@onecli-sh/sdk";
+
+const signup = await OneCLI.signUp({ name: "research-bot", runtime: "linux", kind: "claude" });
+console.log(`Open ${signup.verificationUrl} and type ${signup.userCode}`);
+
+const agent = await signup.wait(); // polls until your person decides
+await saveCredential(agent.credential); // shown once: keep it now, somewhere safe
+
+const sandbox = await Sandbox.create({ env: agent.env, allowedHosts: agent.allowHosts });
+await sandbox.exec(agent.setupCommand);
+```
+
+- Your person opens `verificationUrl`, signs in, types `userCode`, picks a vault and approves. What the agent may use is their choice.
+- A sign-up lasts 15 minutes (`expiresAt`). `wait()` polls every `interval` seconds, as the server asks, slows down when the server says so, and stops by itself after the sign-up ends.
+- `wait()` throws `OneCLIApiError` with `code` `access_denied` when your person says no, and `expired_token` when the sign-up is over: start a new one. When the server no longer has the sign-up (a computer that slept past its end), it throws a `OneCLIError` that says so, with the server's answer as `cause`. After any other error, call `wait()` again. `wait({ signal })` stops it.
+- The answer is a `SandboxAgent`: `env`, `setupCommand`, `allowHosts`, `baseUrl(host)` and `credential`, as [above](#an-agent-for-a-sandbox). It has no `disconnect()`: your person disconnects it in the dashboard, or a managing key does with `agents.disconnect(agent.id)`.
+- `signUp` is sent once, and again only when the server was too busy to start it (429): a second try could start a second sign-up. The server limits how many sign-ups one address can start, and its 429 says when to try again.
+- Neither `console.log` nor `JSON.stringify` shows the poll token of a sign-up or the credential of the agent.
+- Two `wait()` calls at once make one poll and share its answer or its error, and the first call's `signal` stops both. The Python SDK's second call tries again itself after a failure.
+- Next time, start from the saved credential, as below.
+
+## A credential you already hold
+
+For an agent credential you have already, from a sign-up, `agents.create` or `onecli connect`:
+
+```typescript
+const agent = await OneCLI.agent({ credential: savedCredential }).sandbox();
+
+const sandbox = await Sandbox.create({ env: agent.env, allowedHosts: agent.allowHosts });
+await sandbox.exec(agent.setupCommand);
+```
+
+- One call, `GET /v2/agents/me`. Everything the server sent is checked before `sandbox()` answers, so a bad answer fails here and not when the sandbox starts.
+- The answer is a `SandboxAgent`, the same as `wait()` gives. For the certificate files in another folder, pass `sandbox({ home: "/an/absolute/path" })`.
+- An agent that has ended (disconnected, or its lifetime ran out) fails with 401 `unauthenticated`. Make a new one or sign up again.
+
 ## Owner calls
 
 | Call | Route |
@@ -234,9 +277,11 @@ const verdict = await me.check("POST", "https://api.stripe.com/v1/charges"); // 
 
 const ask = await me.request("github");                  // onecli request
 console.log(ask.message, ask.url);                       // a link for the agent's person: GitHub's connect step in the vault
+
+const settings = await me.sandbox();                      // env, setupCommand and allowHosts, for a sandbox you start
 ```
 
-The agent part has these four calls and nothing else. It sees the items of its own vault, never a value.
+The agent part has these five calls and nothing else. It sees the items of its own vault, never a value. `sandbox()` is described in [A credential you already hold](#a-credential-you-already-hold).
 
 ## Environment variables
 
@@ -245,7 +290,7 @@ The agent part has these four calls and nothing else. It sees the items of its o
 | `ONECLI_API_KEY` | owner part, when `key` is not given |
 | `ONECLI_AGENT_CREDENTIAL` | agent part, when `credential` is not given |
 | `ONECLI_URL` | both (default `https://api.onecli.sh`) |
-| `ONECLI_API_HOST` | agent part, when `url` and `ONECLI_URL` are not given |
+| `ONECLI_API_HOST` | agent part, `OneCLI.connect` and `OneCLI.signUp`, when `url` and `ONECLI_URL` are not given |
 | `ONECLI_PROJECT_ID` | the kept `/v1` call, as the vault id a managing key needs |
 
 ## Errors
@@ -253,6 +298,12 @@ The agent part has these four calls and nothing else. It sees the items of its o
 A failed call throws `OneCLIApiError` (a `OneCLIRequestError`) with `statusCode`, `code` (for example `not_found`), `reason`, `details`, `requestId` and `retryAfter`. A network failure or a wrong key throws `OneCLIError`. Messages never contain a key, a credential or a proxy address with a credential in it.
 
 Every call sends `OneCLI-Client: node-sdk/<version>`.
+
+## What changed in 4.2
+
+- `OneCLI.signUp()` starts an agent sign-up with no key, and `wait()` answers the agent once a person approves it. See [An agent that signs up](#an-agent-that-signs-up-with-no-key).
+- `OneCLI.agent({ credential }).sandbox()` gives a sandbox's settings for a credential you already hold. See [A credential you already hold](#a-credential-you-already-hold).
+- Both answer a `SandboxAgent`. `ConnectedAgent`, which `agents.create` answers, now extends it and is otherwise unchanged.
 
 ## What changed in 4.1
 

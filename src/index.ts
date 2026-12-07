@@ -1,8 +1,11 @@
 export { OneCLI, OneCLIAgent } from "./client.js";
-export type { OneCLIOptions, OneCLIAgentOptions, TransportOptions } from "./client.js";
+export type { OneCLIOptions, OneCLIAgentOptions, SandboxOptions, TransportOptions } from "./client.js";
 export { Vaults, ConnectTokens, OneUseConnectTokens, Items, Agents, Approvals, Keys, OrgRules, Activities } from "./owner.js";
 export type { CreateAgentOptions, DeleteItemOptions, IdempotentOptions, VersionOptions } from "./owner.js";
 export { ConnectedAgent } from "./connected-agent.js";
+export { SandboxAgent } from "./sandbox-agent.js";
+export { AgentSignup } from "./signup.js";
+export type { AgentSignupWaitOptions } from "./signup.js";
 export type { RequestOptions, ResponseInfo } from "./http.js";
 export { LegacyV1 } from "./legacy.js";
 export type { LegacyRequestOptions } from "./legacy.js";

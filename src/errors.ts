@@ -16,8 +16,8 @@ export const redact = (text: string): string =>
   text.replace(URL_USERINFO_RE, "$1[redacted]@").replace(SECRET_RE, "[redacted]");
 
 export class OneCLIError extends Error {
-  constructor(message: string) {
-    super(redact(message));
+  constructor(message: string, options?: ErrorOptions) {
+    super(redact(message), options);
     this.name = "OneCLIError";
   }
 }
