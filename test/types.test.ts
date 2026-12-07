@@ -91,7 +91,7 @@ export const signUpShapes = async (
   signal: AbortSignal,
 ): Promise<void> => {
   // A sign-up says what the agent is. The person picks the vault.
-  const words: StartAgentSignupInput = { name: "bot", runtime: "linux", kind: "rakazo", home: "/tmp/x" };
+  const words: StartAgentSignupInput = { name: "bot", runtime: "linux", kind: "claude", home: "/tmp/x" };
   const none: StartAgentSignupInput = {};
   // @ts-expect-error the person who approves picks the vault, not the sign-up
   const withVault: StartAgentSignupInput = { vaultId: "v1" };

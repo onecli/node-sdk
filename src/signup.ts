@@ -134,8 +134,9 @@ export class AgentSignup {
    * Throws `OneCLIApiError` when the server ends the sign-up: `code` is
    * `access_denied` (your person said no) or `expired_token` (it is over).
    * After any other error, call `wait()` again while the sign-up lasts. A
-   * `wait()` while another runs answers the same promise, and after the
-   * agent came, `wait()` answers it again with no call.
+   * `wait()` while another runs answers the same promise: its answer, its
+   * error, and the first call's `signal`. After the agent came, `wait()`
+   * answers it again with no call.
    */
   wait(options: AgentSignupWaitOptions = {}): Promise<SandboxAgent> {
     if (this.#agent) return Promise.resolve(this.#agent);

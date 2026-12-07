@@ -183,6 +183,7 @@ await sandbox.exec(agent.setupCommand);
 - The answer is a `SandboxAgent`: `env`, `setupCommand`, `allowHosts`, `baseUrl(host)` and `credential`, as [above](#an-agent-for-a-sandbox). It has no `disconnect()`: your person disconnects it in the dashboard, or a managing key does with `agents.disconnect(agent.id)`.
 - `signUp` is sent once, and again only when the server was too busy to start it (429): a second try could start a second sign-up. The server limits how many sign-ups one address can start, and its 429 says when to try again.
 - Neither `console.log` nor `JSON.stringify` shows the poll token of a sign-up or the credential of the agent.
+- Two `wait()` calls at once make one poll and share its answer or its error, and the first call's `signal` stops both. The Python SDK's second call tries again itself after a failure.
 - Next time, start from the saved credential, as below.
 
 ## A credential you already hold

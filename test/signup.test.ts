@@ -28,7 +28,7 @@ const collected = {
   vaultId: "vlt_1",
   runtime: "linux",
   provider: null,
-  kind: "rakazo",
+  kind: "claude",
   createdAt: ahead(0),
   expiresAt: null,
   gateway: { address: "gw.test:443", scheme: "https" },
@@ -59,7 +59,7 @@ const pollTimes = (times: number[]): Answer => (call) => {
   return call.path.endsWith("/token") ? pending() : jsonAnswer(201, started);
 };
 
-const signUp = (): Promise<AgentSignup> => OneCLI.signUp({ name: "research-bot", runtime: "linux", kind: "rakazo" }, { url: URL_ });
+const signUp = (): Promise<AgentSignup> => OneCLI.signUp({ name: "research-bot", runtime: "linux", kind: "claude" }, { url: URL_ });
 
 beforeEach(() => {
   for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_CREDENTIAL", "ONECLI_API_HOST"]) vi.stubEnv(v, "");
@@ -85,7 +85,7 @@ describe("OneCLI.signUp", () => {
       interval: 5,
     });
     expect(calls.map(line)).toEqual(["POST /v2/agent-signups"]);
-    expect(calls[0]?.body).toEqual({ name: "research-bot", runtime: "linux", kind: "rakazo" });
+    expect(calls[0]?.body).toEqual({ name: "research-bot", runtime: "linux", kind: "claude" });
     expect(calls[0]?.headers.authorization).toBeUndefined();
     // The server refuses a key on this call.
     expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
@@ -383,6 +383,19 @@ describe("wait", () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started)));
     const signup = await signUp();
     await expect(signup.wait({ signal: AbortSignal.abort() })).rejects.toThrow("cancelled");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("stops a second wait too when the first one's signal aborts", async () => {
+    const calls = recordFetch(inOrder(jsonAnswer(201, started), jsonAnswer(200, collected)));
+    const signup = await signUp();
+    const controller = new AbortController();
+    const first = caught(signup.wait({ signal: controller.signal }));
+    const second = caught(signup.wait());
+    await vi.advanceTimersByTimeAsync(1000);
+    controller.abort();
+    expect(String(await first)).toContain("cancelled");
+    expect(String(await second)).toContain("cancelled");
     expect(calls).toHaveLength(1);
   });
 });
