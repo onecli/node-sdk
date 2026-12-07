@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.2.0](https://github.com/onecli/node-sdk/compare/v4.1.0...v4.2.0) (2026-12-07)
+
+
+### Features
+
+* **agents:** sign up with no key, and a sandbox for a credential you hold ([#67](https://github.com/onecli/node-sdk/issues/67)) ([14b11fd](https://github.com/onecli/node-sdk/commit/14b11fd7b825e3a68db0c45c7846b3a2926aac39))
+
 ## [4.1.0](https://github.com/onecli/node-sdk/compare/v4.0.0...v4.1.0) (2026-12-03)
 
 
