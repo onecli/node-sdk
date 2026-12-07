@@ -15,13 +15,51 @@ const KEY = ["oc", "key", "speccoverage0123456789"].join("_");
 const CRED = ["oc", "agent", "speccoverage0123456789"].join("_");
 const CONNECT = ["oc", "connect", "speccoverage0123456789"].join("_");
 
-/** One body that every SDK method can read: a page, an agent's own vault, the app's address. */
+/**
+ * One body that every SDK method can read: a page, an agent with its own
+ * vault and gateway, the app's address.
+ */
 const BODY = {
   data: [],
   nextCursor: null,
   truncated: false,
+  id: "a1",
+  name: "box",
   vault: { id: "v1", name: "Prod" },
+  gateway: { address: "gateway.test:443", scheme: "https" },
   origins: { external: "https://app.test" },
+};
+
+/** A started sign-up, and the agent its poll collects. */
+const STARTED = {
+  id: "s1",
+  userCode: "BCDF-GHJK",
+  verificationUrl: "https://app.test/connect",
+  pollToken: ["oc", "poll", "speccoverage0123456789"].join("_"),
+  expiresAt: "2099-01-01T00:00:00.000Z",
+  interval: 5,
+};
+const COLLECTED = { ...BODY, vaultId: "v1", credential: CRED };
+
+/** Start a sign-up and poll it once, with the poll's wait skipped. */
+const signUpAndWait = async (): Promise<void> => {
+  const signup = await OneCLI.signUp({ name: "box", runtime: "linux", kind: "claude" }, { url: URL_ });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const agent = signup.wait();
+    await vi.advanceTimersByTimeAsync(signup.interval * 1000);
+    await agent;
+  } finally {
+    vi.useRealTimers();
+  }
+};
+
+/** The answer each call gets. */
+const answerFor = (call: RecordedCall): Response => {
+  if (call.path === "/v2/vaults" && call.query.q === "Prod") return jsonAnswer(200, FOUND);
+  if (call.path === "/v2/agent-signups") return jsonAnswer(201, STARTED);
+  if (call.path === "/v2/agent-signups/s1/token") return jsonAnswer(200, COLLECTED);
+  return jsonAnswer(200, BODY);
 };
 
 /** The answer to a search for the vault named Prod, which `vaults.getByName` needs. */
@@ -105,6 +143,7 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
 /** Every public method of the agent part. */
 const AGENT_CALLS: Record<string, (me: OneCLIAgent) => Promise<unknown>> = {
   status: (me) => me.status(),
+  sandbox: (me) => me.sandbox({ home: "/tmp/box" }),
   items: (me) => me.items({ limit: 5, cursor: "c1" }),
   iterateItems: (me) => drain(me.iterateItems()),
   check: (me) => me.check("GET", "https://api.example.com/x"),
@@ -122,8 +161,6 @@ const NOT_WALKED = new Set(["toJSON", "v1"]);
  * reason. The reasons come from what the spec says about the operation.
  */
 const NOT_COVERED: Record<string, string> = {
-  "POST /v2/agent-signups": "agent sign-up: an agent with no credential starts it. No SDK call yet.",
-  "POST /v2/agent-signups/{id}/token": "agent sign-up: the poll of the agent that started it. No SDK call yet.",
   "POST /v2/agent-signups/verify": "agent sign-up: a signed-in person looks the code up in the dashboard.",
   "POST /v2/agent-signups/{id}/approve": "agent sign-up: a signed-in person approves it in the dashboard.",
   "POST /v2/agent-signups/{id}/deny": "agent sign-up: a signed-in person denies it in the dashboard.",
@@ -261,13 +298,13 @@ describe("the SDK and openapi/v2.json", () => {
     for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_CREDENTIAL", "ONECLI_API_HOST", "ONECLI_PROJECT_ID"]) {
       vi.stubEnv(v, "");
     }
-    calls = recordFetch((call) =>
-      jsonAnswer(200, call.path === "/v2/vaults" && call.query.q === "Prod" ? FOUND : BODY),
-    );
+    calls = recordFetch(answerFor);
     const oc = owner();
     for (const call of Object.values(OWNER_CALLS)) await call(oc);
-    // The one static call: an agent connects with a vault's connect token.
+    // The static calls: an agent connects with a vault's connect token, and
+    // an agent with no credential signs up and is approved.
     await OneCLI.connect(CONNECT, { name: "box" }, { url: URL_ });
+    await signUpAndWait();
     const me = agent();
     for (const call of Object.values(AGENT_CALLS)) await call(me);
   });
@@ -281,7 +318,7 @@ describe("the SDK and openapi/v2.json", () => {
     expect(Object.keys(OWNER_CALLS).sort()).toEqual(methodNames(owner()));
     expect(Object.keys(AGENT_CALLS).sort()).toEqual(methodNames(agent()));
     // One call or more for each method.
-    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(OWNER_CALLS).length + Object.keys(AGENT_CALLS).length + 1);
+    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(OWNER_CALLS).length + Object.keys(AGENT_CALLS).length + 3);
   });
 
   it("sends every /v2 call to an operation of the spec", () => {

@@ -145,6 +145,17 @@ export type CreateAgentInput = AgentLabels &
      */
     home?: string;
   };
+/**
+ * What an agent sign-up says about the agent. These are words only: the
+ * person who approves the sign-up picks the vault.
+ */
+export type StartAgentSignupInput = Pick<AgentLabels, "name" | "runtime" | "kind"> & {
+  /**
+   * The folder in the sandbox where the setup command puts the certificate
+   * files. Default `/tmp/onecli`. An absolute path.
+   */
+  home?: string;
+};
 /** An agent the place already held, answered with no credential. */
 export type KeptAgent = S["KeptAgent"];
 /** Options for a place that may already hold an agent's credential. */

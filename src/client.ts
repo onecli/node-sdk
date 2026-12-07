@@ -1,3 +1,4 @@
+import { checkHome, DEFAULT_AGENT_HOME } from "./agent-env.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import {
   DEFAULT_TIMEOUT,
@@ -11,6 +12,8 @@ import { assertAgentCredential, assertConnectToken, assertOwnerKey } from "./key
 import { LegacyV1 } from "./legacy.js";
 import { Activities, Agents, Approvals, createAgent, Items, Keys, OrgRules, paginate, Vaults } from "./owner.js";
 import { DEFAULT_MAX_RETRIES } from "./retry.js";
+import { SandboxAgent } from "./sandbox-agent.js";
+import { type AgentSignup, startSignup } from "./signup.js";
 import type {
   AgentCheck,
   AgentCheckUnknown,
@@ -23,6 +26,7 @@ import type {
   Health,
   Page,
   PageOptions,
+  StartAgentSignupInput,
 } from "./v2/types.js";
 
 /** Options both parts take for how their calls are sent. */
@@ -71,6 +75,15 @@ export interface OneCLIAgentOptions extends TransportOptions {
   url?: string;
 }
 
+/** Options of `OneCLIAgent#sandbox`. */
+export interface SandboxOptions extends RequestOptions {
+  /**
+   * The folder in the sandbox where the setup command puts the certificate
+   * files. Default `/tmp/onecli`. An absolute path.
+   */
+  home?: string;
+}
+
 const settingsOf = (options: TransportOptions): HttpSettings => ({
   timeout: options.timeout ?? DEFAULT_TIMEOUT,
   maxRetries: options.maxRetries ?? DEFAULT_MAX_RETRIES,
@@ -94,17 +107,50 @@ const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
  */
 export class OneCLIAgent {
   readonly #http: Http;
+  readonly #credential: string;
 
   constructor(options: OneCLIAgentOptions = {}) {
     const credential = options.credential ?? env("ONECLI_AGENT_CREDENTIAL") ?? "";
     assertAgentCredential(credential);
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
     this.#http = new Http(url, credential, settingsOf(options));
+    this.#credential = credential;
   }
 
   /** Which agent this is, its vault, and where its gateway is (`onecli status`). */
   status = (options?: RequestOptions): Promise<AgentSelf> =>
     this.#http.json({ method: "GET", path: "/v2/agents/me", options });
+
+  /**
+   * This agent, ready for a sandbox: `env`, `setupCommand`, `allowHosts`
+   * and `baseUrl`, the same as `agents.create` gives a new agent. For a
+   * credential you already hold, from a sign-up or stored earlier. One call
+   * (`GET /v2/agents/me`), and everything the server sent is checked before
+   * it answers.
+   */
+  sandbox = async (options: SandboxOptions = {}): Promise<SandboxAgent> => {
+    const { home, ...request } = options;
+    const sandboxHome = checkHome(home ?? DEFAULT_AGENT_HOME);
+    const self = await this.status(request);
+    const agent = new SandboxAgent(
+      {
+        id: self.id,
+        name: self.name,
+        // An answer with no vault is caught by the env check below.
+        vaultId: self.vault?.id ?? "",
+        runtime: self.runtime,
+        provider: self.provider,
+        expiresAt: self.expiresAt,
+        gateway: self.gateway,
+        credential: this.#credential,
+      },
+      { apiUrl: this.#http.baseUrl, home: sandboxHome },
+    );
+    // The credential is yours already, so nothing is lost by checking now:
+    // a bad answer fails here, not when the sandbox starts.
+    void agent.env;
+    return agent;
+  };
 
   /** One page of what this agent can use (`onecli items`). Never a value. */
   items = (page: PageOptions = {}, options?: RequestOptions): Promise<Page<AgentItem>> =>
@@ -247,6 +293,26 @@ export class OneCLI {
     const http = new Http(url, connectToken, settingsOf(options));
     const { heldCredential, replace, ...rest } = input;
     return createAgent(http, rest, { heldCredential, replace });
+  };
+
+  /**
+   * Start an agent sign-up, with no key: the way `onecli connect` with no
+   * token does. Show your person `verificationUrl` and `userCode`. They sign
+   * in, type the code, pick a vault and approve, and `wait()` answers the
+   * agent with its credential, once. Nothing here decides what the agent may
+   * use: the person picks the vault.
+   *
+   * Sent once, or again only when the server was too busy to start it (429):
+   * a second try could start a second sign-up.
+   */
+  static signUp = async (
+    input: StartAgentSignupInput = {},
+    options: Omit<OneCLIAgentOptions, "credential"> = {},
+  ): Promise<AgentSignup> => {
+    const sandboxHome = checkHome(input.home ?? DEFAULT_AGENT_HOME);
+    const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
+    const labels = { name: input.name, runtime: input.runtime, kind: input.kind };
+    return startSignup(new Http(url, "", settingsOf(options)), labels, sandboxHome);
   };
 
   /** Whether the API is up, and its version. Needs no key. */

@@ -98,7 +98,7 @@ const realSleep = (ms: number, signal?: AbortSignal): Promise<void> =>
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 
-const realClock: HttpClock = { now: () => Date.now(), sleep: realSleep, random: () => Math.random() };
+export const realClock: HttpClock = { now: () => Date.now(), sleep: realSleep, random: () => Math.random() };
 
 /** Refuse a timeout that is not a whole number of milliseconds above 0. */
 export const checkTimeout = (timeout: number): number => {

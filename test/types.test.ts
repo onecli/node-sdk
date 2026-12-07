@@ -3,13 +3,17 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  AgentSignup,
   ConnectedAgent,
   CreateAgentInput,
   CreatedAgent,
   Item,
   KeptAgent,
   OneCLI,
+  OneCLIAgent,
   Page,
+  SandboxAgent,
+  StartAgentSignupInput,
   Vault,
   VaultDetail,
 } from "../src/index.js";
@@ -80,6 +84,31 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
   void onecli.vaults.get("v1", { retries: 2 });
 };
 
+export const signUpShapes = async (
+  signUp: typeof OneCLI.signUp,
+  me: OneCLIAgent,
+  signup: AgentSignup,
+  signal: AbortSignal,
+): Promise<void> => {
+  // A sign-up says what the agent is. The person picks the vault.
+  const words: StartAgentSignupInput = { name: "bot", runtime: "linux", kind: "rakazo", home: "/tmp/x" };
+  const none: StartAgentSignupInput = {};
+  // @ts-expect-error the person who approves picks the vault, not the sign-up
+  const withVault: StartAgentSignupInput = { vaultId: "v1" };
+  // @ts-expect-error runtime is one of the four the server knows
+  const oddRuntime: StartAgentSignupInput = { runtime: "plan9" };
+  void [words, none, withVault, oddRuntime];
+
+  expectTypeOf(signUp(words, { url: "https://api.test", timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<AgentSignup>();
+  expectTypeOf(signUp()).resolves.toEqualTypeOf<AgentSignup>();
+  // @ts-expect-error a sign-up takes no credential: it is how an agent gets one
+  void signUp({}, { credential: "x" });
+  expectTypeOf(signup.wait({ signal })).resolves.toEqualTypeOf<SandboxAgent>();
+  expectTypeOf(signup.wait()).resolves.toEqualTypeOf<SandboxAgent>();
+  expectTypeOf(me.sandbox({ home: "/tmp/x", signal, timeout: 5000, maxRetries: 1 })).resolves.toEqualTypeOf<SandboxAgent>();
+  expectTypeOf(me.sandbox()).resolves.toEqualTypeOf<SandboxAgent>();
+};
+
 describe("the types", () => {
   it("keep code written for 4.0 compiling", () => {
     // The new agent has every field of the old answer.
@@ -95,5 +124,19 @@ describe("the types", () => {
     expectTypeOf<ConnectedAgent["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
     expectTypeOf<ConnectedAgent["disconnect"]>().toEqualTypeOf<() => Promise<void>>();
     expectTypeOf<ConnectedAgent>().toExtend<AsyncDisposable>();
+  });
+
+  it("give the agent a sandbox answers the same members, and no way to disconnect", () => {
+    expectTypeOf<ConnectedAgent>().toExtend<SandboxAgent>();
+    expectTypeOf<SandboxAgent["env"]>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<SandboxAgent["setupCommand"]>().toEqualTypeOf<string>();
+    expectTypeOf<SandboxAgent["allowHosts"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<SandboxAgent["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
+    expectTypeOf<SandboxAgent["credential"]>().toEqualTypeOf<string>();
+    expectTypeOf<SandboxAgent["expiresAt"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<SandboxAgent>().not.toHaveProperty("disconnect");
+    expectTypeOf<AgentSignup>().not.toHaveProperty("pollToken");
+    expectTypeOf<AgentSignup["userCode"]>().toEqualTypeOf<string>();
+    expectTypeOf<AgentSignup["interval"]>().toEqualTypeOf<number>();
   });
 });
