@@ -40,6 +40,8 @@ const PRINTABLE_RE = /^[\x21-\x7e]{1,2048}$/;
 
 const ENDED =
   "The sign-up ended before anyone approved it. Start a new one with OneCLI.signUp().";
+/** For a 401: the poll sends the id and token the server gave, so the server no longer has the sign-up. */
+const GONE = "This sign-up is over, and the server no longer has it. Start a new one with OneCLI.signUp().";
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -133,6 +135,8 @@ export class AgentSignup {
    *
    * Throws `OneCLIApiError` when the server ends the sign-up: `code` is
    * `access_denied` (your person said no) or `expired_token` (it is over).
+   * Throws `OneCLIError` when the sign-up is over and the server no longer
+   * has it, with the server's answer as `cause`.
    * After any other error, call `wait()` again while the sign-up lasts. A
    * `wait()` while another runs answers the same promise: its answer, its
    * error, and the first call's `signal`. After the agent came, `wait()`
@@ -169,6 +173,10 @@ export class AgentSignup {
           this.#pollEveryMs = Math.max(this.#pollEveryMs + SLOW_DOWN_SECONDS * 1000, retryAfterMs);
         } else if (error.statusCode === 429) {
           this.#pollEveryMs = Math.max(this.#pollEveryMs, retryAfterMs);
+        } else if (error.statusCode === 401) {
+          // "No such sign-up": the server deletes one some time after it
+          // ends, which a computer that slept through the end wakes up to.
+          throw new OneCLIError(GONE, { cause: error });
         } else if (error.code !== "authorization_pending") {
           throw error;
         }

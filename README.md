@@ -179,7 +179,7 @@ await sandbox.exec(agent.setupCommand);
 
 - Your person opens `verificationUrl`, signs in, types `userCode`, picks a vault and approves. What the agent may use is their choice.
 - A sign-up lasts 15 minutes (`expiresAt`). `wait()` polls every `interval` seconds, as the server asks, slows down when the server says so, and stops by itself after the sign-up ends.
-- `wait()` throws `OneCLIApiError` with `code` `access_denied` when your person says no, and `expired_token` when the sign-up is over: start a new one. After any other error, call `wait()` again. `wait({ signal })` stops it.
+- `wait()` throws `OneCLIApiError` with `code` `access_denied` when your person says no, and `expired_token` when the sign-up is over: start a new one. When the server no longer has the sign-up (a computer that slept past its end), it throws a `OneCLIError` that says so, with the server's answer as `cause`. After any other error, call `wait()` again. `wait({ signal })` stops it.
 - The answer is a `SandboxAgent`: `env`, `setupCommand`, `allowHosts`, `baseUrl(host)` and `credential`, as [above](#an-agent-for-a-sandbox). It has no `disconnect()`: your person disconnects it in the dashboard, or a managing key does with `agents.disconnect(agent.id)`.
 - `signUp` is sent once, and again only when the server was too busy to start it (429): a second try could start a second sign-up. The server limits how many sign-ups one address can start, and its 429 says when to try again.
 - Neither `console.log` nor `JSON.stringify` shows the poll token of a sign-up or the credential of the agent.

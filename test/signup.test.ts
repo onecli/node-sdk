@@ -286,7 +286,6 @@ describe("wait", () => {
   it.each([
     ["access_denied", 400],
     ["expired_token", 400],
-    ["unauthenticated", 401],
     ["internal", 500],
   ])("stops at %s with the server's error", async (code, status) => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started), apiError(status, code)));
@@ -296,6 +295,20 @@ describe("wait", () => {
     const error = await waited;
     expect(error).toBeInstanceOf(OneCLIApiError);
     expect(error).toMatchObject({ code, statusCode: status });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("says the sign-up is over when the server no longer has it (401), keeping the answer as the cause", async () => {
+    // A computer that slept past the end wakes up to this: the server deleted the sign-up.
+    const calls = recordFetch(inOrder(jsonAnswer(201, started), apiError(401, "unauthenticated")));
+    const signup = await signUp();
+    const waited = caught(signup.wait());
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await waited;
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(error).not.toBeInstanceOf(OneCLIApiError);
+    expect(String(error)).toContain("the server no longer has it");
+    expect(error).toMatchObject({ cause: { code: "unauthenticated", statusCode: 401 } });
     expect(calls).toHaveLength(2);
   });
 
