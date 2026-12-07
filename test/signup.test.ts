@@ -314,6 +314,21 @@ describe("wait", () => {
     expect(times).toHaveLength(1 + (15 * 60 + 5) / 5);
   });
 
+  it("stops after 15 minutes and one interval when the end time is not a date", async () => {
+    const times: number[] = [];
+    recordFetch((call) => {
+      if (!call.path.endsWith("/token")) return jsonAnswer(201, { ...started, expiresAt: "soon" });
+      times.push((Date.now() - NOW) / 1000);
+      return pending();
+    });
+    const signup = await OneCLI.signUp({}, { url: URL_ });
+    const waited = caught(signup.wait());
+    await vi.advanceTimersByTimeAsync(16 * 60 * 1000);
+    expect(await waited).toBeInstanceOf(OneCLIError);
+    expect(times.at(-1)).toBe(15 * 60 + 5);
+    expect(times).toHaveLength((15 * 60 + 5) / 5);
+  });
+
   it("shares one poll between two waits, and answers the same agent again with no call", async () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started), jsonAnswer(200, collected)));
     const signup = await signUp();
