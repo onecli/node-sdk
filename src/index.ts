@@ -1,54 +1,74 @@
-export { OneCLI, OneCLIAgent } from "./client.js";
-export type { OneCLIOptions, OneCLIAgentOptions, SandboxOptions, TransportOptions } from "./client.js";
-export { Vaults, ConnectTokens, OneUseConnectTokens, Items, Agents, Approvals, Keys, OrgRules, Activities } from "./owner.js";
-export type { CreateAgentOptions, DeleteItemOptions, IdempotentOptions, VersionOptions } from "./owner.js";
-export { ConnectedAgent } from "./connected-agent.js";
-export { SandboxAgent } from "./sandbox-agent.js";
-export { AgentSignup } from "./signup.js";
-export type { AgentSignupWaitOptions } from "./signup.js";
+export { OneCLI, OneCLIAgentSession } from "./client.js";
+export type {
+  AccessRequestWaitOptions,
+  OneCLIOptions,
+  OneCLIAgentSessionOptions,
+  SandboxOptions,
+  TransportOptions,
+} from "./client.js";
+import type * as owner from "./owner.js";
+
+// The groups of the owner part are made by `new OneCLI()` only, so each is
+// exported as a type: to name one, not to construct one. An alias, because a
+// class that is re-exported as a type still reads as a value in the built
+// declaration file.
+export type AccessRequests = owner.AccessRequests;
+export type Activities = owner.Activities;
+export type AgentSessions = owner.AgentSessions;
+export type Approvals = owner.Approvals;
+export type Keys = owner.Keys;
+export type OrgRules = owner.OrgRules;
+export type Services = owner.Services;
+export type Vaults = owner.Vaults;
+export type { DeleteServiceOptions, IdempotentOptions, VersionOptions } from "./owner.js";
+export { AgentSession } from "./agent-session.js";
+export { SandboxSession } from "./sandbox-session.js";
+export { AgentSessionRequest } from "./agent-session-request.js";
+export type { AgentSessionRequestWaitOptions } from "./agent-session-request.js";
 export type { RequestOptions, ResponseInfo } from "./http.js";
-export { LegacyV1 } from "./legacy.js";
-export type { LegacyRequestOptions } from "./legacy.js";
 export { OneCLIError, OneCLIRequestError, OneCLIApiError } from "./errors.js";
 export { CLIENT_HEADER, SDK_VERSION } from "./http.js";
-export { AGENT_PREFIX, MANAGING_PREFIX, CONNECT_PREFIX } from "./keys.js";
+export { TOKEN_PREFIXES } from "./token-prefixes.js";
 
 export type * from "./v2/types.js";
 
-export {
-  CONNECTION_ID_HEADER,
-  CONNECTIONS_HEADER,
-  parseGatewayError,
-} from "./gateway/types.js";
+export { SERVICE_ID_HEADER, SERVICES_HEADER, parseGatewayError } from "./gateway/types.js";
 export type {
-  AccessRestrictedError,
-  AppNotConnectedError,
+  AppUnavailableError,
   ApprovalStoreUnavailableError,
   BadGatewayError,
   BlockedByDefaultPolicyError,
   BlockedByPolicyError,
   CleartextRefusedError,
-  ConnectionHostMismatchError,
-  ConnectionNeedsReconnectError,
-  ConnectionNotFoundError,
-  CredentialNotFoundError,
+  CommitTrailerFailedError,
   CredentialUnavailableError,
+  CreditsExhaustedError,
   DestinationLookupTimeoutError,
   DestinationNotAllowedError,
-  GatewayConnectionChoice,
   GatewayError,
   GatewayRestartingError,
+  GatewayServiceChoice,
   GithubOrgAccessRequiredError,
   InvalidProxyTargetError,
   ManualApprovalDeniedError,
+  ApprovalNoLongerValidError,
   MethodOverrideRefusedError,
-  MultipleConnectionsError,
-  MultipleProvidersError,
+  MultipleServicesError,
+  NoServiceError,
+  NotInSessionError,
+  PermissionNeverError,
+  PermissionNotSetError,
   ProxyNotServedError,
   RateLimitedError,
   ResolutionFailedError,
+  ResourceAccessDeniedError,
+  ServiceHostMismatchError,
+  ServiceNeedsReconnectError,
+  ServiceNotFoundError,
   ThrottledError,
   UnauthenticatedError,
+  SessionOverError,
+  SessionPausedError,
   UpstreamTimeoutError,
   UpstreamUnreachableError,
   UseTlsError,

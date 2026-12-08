@@ -1,72 +1,112 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  CONNECTION_ID_HEADER,
-  CONNECTIONS_HEADER,
-  parseGatewayError,
-} from "../../src/gateway/types.js";
+import { SERVICE_ID_HEADER, SERVICES_HEADER, parseGatewayError } from "../../src/gateway/types.js";
 
 // parseGatewayError narrows a parsed proxied-response body. The negative arms
 // matter as much as the positive ones: a management-API envelope and an
 // ordinary provider error must NOT be mistaken for a gateway error.
 
 const CHOICE = {
-  id: "conn_1",
+  id: "svc_1",
   label: "Work",
   provider: "gmail",
   display_name: "Gmail",
 };
 
+// Bodies with the fields the gateway's response.rs writes (dashboard
+// https://app.onecli.sh, vault v1, session s1).
+const DASH = "https://app.onecli.sh";
+
 describe("parseGatewayError", () => {
-  it("narrows multiple_connections and keeps the retry fields", () => {
+  it("narrows multiple_services and keeps the retry fields", () => {
     const body = {
-      error: "multiple_connections",
-      message: "Multiple Google Mail accounts are connected.",
-      connections: [CHOICE],
-      header: "x-onecli-connection-id",
-      example: "x-onecli-connection-id: conn_1",
+      error: "multiple_services",
+      message: "More than one service of this agent session serves this request.",
+      services: [CHOICE, { ...CHOICE, id: "svc_2", provider: "google-calendar" }],
+      header: "x-onecli-service-id",
+      example: "x-onecli-service-id: svc_1",
     };
     const parsed = parseGatewayError(body);
-    expect(parsed?.error).toBe("multiple_connections");
-    if (parsed?.error === "multiple_connections") {
-      expect(parsed.connections[0]?.id).toBe("conn_1");
-      expect(parsed.header).toBe(CONNECTION_ID_HEADER);
+    expect(parsed?.error).toBe("multiple_services");
+    if (parsed?.error === "multiple_services") {
+      expect(parsed.services[0]?.id).toBe("svc_1");
+      // One code for one app and for several: each choice names its app.
+      expect(parsed.services.map((choice) => choice.provider)).toEqual(["gmail", "google-calendar"]);
+      expect(parsed.header).toBe(SERVICE_ID_HEADER);
     }
   });
 
-  it("narrows multiple_providers the same way", () => {
+  it("narrows service_not_found (the stale-id case, no example field)", () => {
     const parsed = parseGatewayError({
-      error: "multiple_providers",
-      message: "Accounts from more than one app match this request.",
-      connections: [CHOICE],
-      header: "x-onecli-connection-id",
-      example: "x-onecli-connection-id: conn_1",
+      error: "service_not_found",
+      message: "Service 'svc_9' is not in this agent session, or has been removed.",
+      services: [CHOICE],
+      header: "x-onecli-service-id",
     });
-    expect(parsed?.error).toBe("multiple_providers");
+    expect(parsed?.error).toBe("service_not_found");
   });
 
-  it("narrows connection_not_found (the stale-id case, no example field)", () => {
+  it("narrows not_in_session with the service to ask for and the line that asks", () => {
     const parsed = parseGatewayError({
-      error: "connection_not_found",
-      message: "No available connection matches that id.",
-      connections: [CHOICE],
-      header: "x-onecli-connection-id",
-    });
-    expect(parsed?.error).toBe("connection_not_found");
-  });
-
-  it("narrows access_restricted with its manage_url", () => {
-    const parsed = parseGatewayError({
-      error: "access_restricted",
-      message: "This agent has no grant for the Gmail connection.",
+      error: "not_in_session",
+      message: "The vault has a Gmail service, but this agent session does not include it.",
       provider: "gmail",
-      manage_url: "https://app.onecli.sh/connections/apps/gmail",
+      service_id: "svc_1",
+      request_command: "onecli request svc_1",
+      manage_url: `${DASH}/v/v1?session=s1`,
     });
-    if (parsed?.error === "access_restricted") {
-      expect(parsed.manage_url).toContain("/connections/apps/gmail");
+    if (parsed?.error === "not_in_session") {
+      expect(parsed.service_id).toBe("svc_1");
+      expect(parsed.request_command).toBe("onecli request svc_1");
+      expect(parsed.manage_url).toContain("?session=s1");
     } else {
-      expect.unreachable("expected access_restricted");
+      expect.unreachable("expected not_in_session");
     }
+  });
+
+  it("narrows no_service for a known app: the app, the line that asks, the link that adds it", () => {
+    const parsed = parseGatewayError({
+      error: "no_service",
+      message: "Resend is not in this agent session's vault.",
+      provider: "resend",
+      hostname: "api.resend.com",
+      request_command: "onecli request resend",
+      connect_url: `${DASH}/v/v1?add=resend`,
+    });
+    if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
+    expect(parsed.request_command).toBe("onecli request resend");
+    expect(parsed.provider).toBe("resend");
+    expect(parsed.connect_url).toBe(`${DASH}/v/v1?add=resend`);
+    expect(parsed.secret_url).toBeUndefined();
+  });
+
+  it("narrows no_service for any other host: the host, the line that asks, the new key link", () => {
+    const parsed = parseGatewayError({
+      error: "no_service",
+      message: "Nothing in this agent session's vault serves api.example.com.",
+      hostname: "api.example.com",
+      path: "/v1/charges",
+      request_command: "onecli request api.example.com",
+      secret_url: `${DASH}/v/v1?add=api%2Eexample%2Ecom`,
+    });
+    if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
+    expect(parsed.hostname).toBe("api.example.com");
+    expect(parsed.request_command).toBe("onecli request api.example.com");
+    expect(parsed.secret_url).toContain("?add=");
+    expect(parsed.provider).toBeUndefined();
+  });
+
+  it.each([
+    "multiple_connections",
+    "multiple_providers",
+    "connection_not_found",
+    "connection_host_mismatch",
+    "connection_needs_reconnect",
+    "access_restricted",
+    "credential_not_found",
+    "app_not_connected",
+  ])("no longer knows the old code %s", (error) => {
+    expect(parseGatewayError({ error, message: "An old gateway's words." })).toBeNull();
   });
 
   it("narrows both policy blocks (rule_name only on the named one)", () => {
@@ -76,7 +116,7 @@ describe("parseGatewayError", () => {
       rule_name: "No deletes",
       method: "DELETE",
       path: "/gmail/v1/users/me/messages/abc",
-      dashboard_url: "https://app.onecli.sh/agents",
+      dashboard_url: `${DASH}/v/v1?session=s1`,
     });
     expect(named?.error).toBe("blocked_by_policy");
 
@@ -86,20 +126,9 @@ describe("parseGatewayError", () => {
       method: "POST",
       host: "api.stripe.com",
       path: "/v1/charges",
-      dashboard_url: "https://app.onecli.sh/agents",
+      dashboard_url: `${DASH}/v/v1?session=s1`,
     });
     expect(unnamed?.error).toBe("blocked_by_default_policy");
-  });
-
-  it("narrows credential_not_found", () => {
-    const parsed = parseGatewayError({
-      error: "credential_not_found",
-      message: "No credential exists for this host.",
-      hostname: "api.stripe.com",
-      path: "/v1/charges",
-      secret_url: "https://app.onecli.sh/secrets/new?hostname=api.stripe.com",
-    });
-    expect(parsed?.error).toBe("credential_not_found");
   });
 
   it("rejects the management-API error envelope", () => {
@@ -123,63 +152,80 @@ describe("parseGatewayError", () => {
   });
 
   it("exports the two protocol header names", () => {
-    expect(CONNECTION_ID_HEADER).toBe("x-onecli-connection-id");
-    expect(CONNECTIONS_HEADER).toBe("x-onecli-connections");
+    expect(SERVICE_ID_HEADER).toBe("x-onecli-service-id");
+    expect(SERVICES_HEADER).toBe("x-onecli-services");
   });
 });
 
-// Bodies with the fields the gateway's response.rs writes (dashboard
-// https://app.onecli.sh, workspace ws1, agent ag-1).
-const DASH = "https://app.onecli.sh";
-
 describe("parseGatewayError: the rest of the gateway's codes", () => {
+  it("narrows permission_never (a service the vault never gives to agents)", () => {
+    const parsed = parseGatewayError({
+      error: "permission_never",
+      message: `Resend is in this agent session, but this vault is set to never give it to agents, so the call went out without it. Only your person can change that: ${DASH}/v/v1?service=svc_1`,
+      provider: "resend",
+      service_id: "svc_1",
+      manage_url: `${DASH}/v/v1?service=svc_1`,
+    });
+    if (parsed?.error !== "permission_never") {
+      expect.unreachable("expected permission_never");
+    }
+    expect(parsed.service_id).toBe("svc_1");
+  });
+
+  it("narrows permission_not_set (a service of the session with no permission set)", () => {
+    const body: unknown = JSON.parse(
+      JSON.stringify({
+        error: "permission_not_set",
+        message: `Resend is in this agent session, but what agents may do with it is not set. Ask your person to set it: ${DASH}/v/v1?service=svc_1`,
+        provider: "resend",
+        service_id: "svc_1",
+        manage_url: `${DASH}/v/v1?service=svc_1`,
+      }),
+    );
+    const parsed = parseGatewayError(body);
+    if (parsed?.error !== "permission_not_set") {
+      expect.unreachable("expected permission_not_set");
+    }
+    expect(parsed.service_id).toBe("svc_1");
+    expect(parsed.manage_url).toBe(`${DASH}/v/v1?service=svc_1`);
+  });
+
   it("narrows credential_unavailable (an unreadable key on a host with no app)", () => {
-    // credential_unavailable(401, LlmKey, "api.example.com", "/v1/messages", ws1, ag-1)
     const body: unknown = JSON.parse(
       JSON.stringify({
         error: "credential_unavailable",
         message:
-          "This agent has a api.example.com key in OneCLI, but its stored value could not be read, " +
-          `so the request was sent without it. Ask the user to re-enter the key: ${DASH}/w/ws1/agents/ag-1/models`,
+          "This agent session has a api.example.com key in OneCLI, but its stored value could not be read, " +
+          `so the request was sent without it. Ask the user to enter the key again: ${DASH}/v/v1?service=svc_1`,
         provider: "api.example.com",
-        manage_url: `${DASH}/w/ws1/agents/ag-1/models`,
+        service_id: "svc_1",
+        manage_url: `${DASH}/v/v1?service=svc_1`,
       }),
     );
     const parsed = parseGatewayError(body);
     if (parsed?.error !== "credential_unavailable") {
       expect.unreachable("expected credential_unavailable");
     }
-    expect(parsed.manage_url).toBe(`${DASH}/w/ws1/agents/ag-1/models`);
+    expect(parsed.manage_url).toBe(`${DASH}/v/v1?service=svc_1`);
+    expect(parsed.service_id).toBe("svc_1");
     expect(parsed.provider).toBe("api.example.com");
   });
 
   const cases: Record<string, unknown>[] = [
     {
-      error: "connection_host_mismatch",
-      message: "Your Salesforce connection is bound to acme.my.salesforce.com, but this request went to login.salesforce.com.",
+      error: "service_host_mismatch",
+      message: "Your Salesforce service is bound to acme.my.salesforce.com, but this request went to login.salesforce.com.",
       requested_host: "login.salesforce.com",
       provider: "salesforce",
-      connections: [{ ...CHOICE, host: "acme.my.salesforce.com" }],
-      header: "x-onecli-connection-id",
+      services: [{ ...CHOICE, host: "acme.my.salesforce.com" }],
+      header: "x-onecli-service-id",
     },
     {
-      error: "connection_needs_reconnect",
-      message: "The Gmail connection (Work) has expired and must be reconnected.",
+      error: "service_needs_reconnect",
+      message: "The Gmail service (Work) has expired and must be reconnected.",
       provider: "gmail",
-      connection_id: "conn_1",
-      connect_url: `${DASH}/w/ws1/connections/apps/gmail?reconnect=conn_1`,
-    },
-    {
-      error: "app_not_connected",
-      message: "Gmail is not connected in OneCLI.",
-      provider: "gmail",
-      connect_url: `${DASH}/w/ws1/connections?connect=gmail`,
-    },
-    {
-      error: "app_not_connected",
-      message: "No app is connected for this API on api.example.com.",
-      hostname: "api.example.com",
-      connect_url: `${DASH}/w/ws1/connections?request=api%2Eexample%2Ecom`,
+      service_id: "svc_1",
+      connect_url: `${DASH}/v/v1?reconnect=svc_1`,
     },
     {
       error: "github_org_access_required",
@@ -187,23 +233,24 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       provider: "github",
       org: "acme",
       reason: "approval_required",
-      connect_url: `${DASH}/w/ws1/connections/apps/github`,
+      connect_url: `${DASH}/v/v1?add=github&org_access=acme`,
     },
     {
       error: "cleartext_refused",
       message: "OneCLI does not send credentials over plain HTTP.",
       host: "api.example.com",
-      https_url: "https://api.example.com/v1/items",
+      https_url: "https://api.example.com/v1/things",
     },
     {
       error: "method_override_refused",
-      message: "OneCLI refused POST /v1/items.",
+      message: "OneCLI refused POST /v1/things.",
       method: "POST",
-      path: "/v1/items",
+      path: "/v1/things",
       override: "DELETE",
     },
     { error: "rate_limited", message: "This request was rate-limited by an OneCLI policy rule.", limit: 10, window: "minute" },
     { error: "manual_approval_denied", message: "The reviewer declined this approval request.", reason: "declined", approval_id: "apr_1" },
+    { error: "approval_no_longer_valid", message: "This request was approved, but while it waited the agent session lost the service it uses.", approval_id: "apr_1" },
     { error: "gateway_restarting", message: "OneCLI gateway is restarting.", approval_id: "apr_1" },
     { error: "approval_store_unavailable", message: "OneCLI manual approval service is temporarily unavailable." },
     { error: "destination_not_allowed", message: "OneCLI gateway refused to connect to 10.0.0.1.", host: "10.0.0.1" },
@@ -214,9 +261,42 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     { error: "bad_gateway", message: "OneCLI gateway internal error." },
     { error: "invalid_proxy_target", message: "The proxy target must be a plain host[:port]." },
     { error: "proxy_not_served", message: "This port serves the gateway's own routes, not proxy requests." },
-    { error: "use_tls", message: "This gateway takes agent credentials over TLS only. Use the https:// proxy URL." },
-    { error: "unauthenticated", message: "Send the agent credential as Authorization: Bearer oc_agent_..." },
-    { error: "throttled", message: "Too many refused proxy credentials from this address." },
+    { error: "use_tls", message: "This gateway takes agent session tokens over TLS only. Use the https:// proxy URL." },
+    { error: "unauthenticated", message: "Send the agent session's token as Authorization: Bearer oc_agent_..." },
+    { error: "session_over", message: "This agent session has ended or run out. Nothing was sent." },
+    {
+      error: "session_paused",
+      message:
+        "This agent session is paused: the person who started it cannot use its vault now. Nothing was sent. It works again when they can. Tell your person.",
+    },
+    { error: "throttled", message: "Too many refused tokens from this address." },
+    {
+      error: "credits_exhausted",
+      message:
+        "This organization has used its 1,000 credits for this month, so OneCLI sent nothing. Credits refill on 2027-01-01. Tell your person: they can upgrade at https://app.onecli.sh/org/org_1/billing",
+      limit: 1000,
+      refills_on: "2027-01-01",
+      upgrade_url: "https://app.onecli.sh/org/org_1/billing",
+    },
+    // As a gateway with only the shared code answers them, and as the hosted one does.
+    { error: "app_unavailable", message: 'The "github" app is not available to this vault.' },
+    {
+      error: "app_unavailable",
+      message:
+        'The "github" app is not available to this vault. GET api.github.com/user was blocked. Tell your person: an organization admin can make it available on the App Availability page.',
+      provider: "github",
+      method: "GET",
+      host: "api.github.com",
+      path: "/user",
+    },
+    { error: "resource_access_denied", message: "This request is outside the agent session's scope." },
+    {
+      error: "resource_access_denied",
+      message:
+        "The service this agent session uses is restricted to: /reports. The requested resource is outside that scope: use a location inside one of those.",
+      allowed: ["/reports"],
+      detail: "path outside the allowed folders",
+    },
   ];
 
   it.each(cases)("narrows $error", (body) => {
@@ -235,5 +315,35 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     }
     expect(parsed.reason).toBe("expired");
     expect(parsed.approval_id).toBe("apr_2");
+  });
+
+  it("narrows credits_exhausted to the day the credits refill", () => {
+    const parsed = parseGatewayError({
+      error: "credits_exhausted",
+      message: "This organization has used its 1,000 credits for this month.",
+      limit: 1000,
+      refills_on: "2027-01-01",
+      upgrade_url: "https://app.onecli.sh/org/org_1/billing",
+    });
+    if (parsed?.error !== "credits_exhausted") {
+      expect.unreachable("expected credits_exhausted");
+    }
+    expect(parsed.limit).toBe(1000);
+    expect(parsed.refills_on).toBe("2027-01-01");
+    expect(parsed.upgrade_url).toBe("https://app.onecli.sh/org/org_1/billing");
+  });
+
+  it("narrows resource_access_denied to what the session may reach", () => {
+    const parsed = parseGatewayError({
+      error: "resource_access_denied",
+      message: "The service this agent session uses is restricted to: /reports.",
+      allowed: ["/reports"],
+      detail: "path outside the allowed folders",
+    });
+    if (parsed?.error !== "resource_access_denied") {
+      expect.unreachable("expected resource_access_denied");
+    }
+    expect(parsed.allowed).toEqual(["/reports"]);
+    expect(parsed.detail).toBe("path outside the allowed folders");
   });
 });

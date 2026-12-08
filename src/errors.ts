@@ -1,20 +1,31 @@
-import type { ApiErrorDetail } from "./v2/types.js";
+import { REDACTED } from "./printing.js";
+import { TOKEN_CHARS, TOKEN_PREFIXES } from "./token-prefixes.js";
+import type { ApiErrorCode, ApiErrorDetail } from "./v2/types.js";
 
 /**
- * Every token family the server issues, and any user:password in a URL, is
- * replaced before a message is stored on an error. The families: managing
- * key `oc_key_`, agent credential `oc_agent_`, connect token `oc_connect_`,
- * sign-up poll token `oc_poll_`, directory-sync token `oc_scim_`, old keys
- * `oc_` / `oc_org_`, and old agent tokens `aoc_` / `oat_`. `oc_` covers the
- * `oc_*_` families. Six characters at least, so a hint like `oc_key_...`
- * stays readable.
+ * Every token the server takes, and any user:password in a URL, is replaced
+ * before a message is stored on an error. A token is one of two shapes:
+ * a prefix from TOKEN_PREFIXES and one or more token characters, or `oc_`
+ * and six or more of them (the keys with no word after `oc_`, or with
+ * `oc_org_`). It hides too much sooner than too little. A prefix with
+ * nothing after it is not a token, so a hint like `oc_agent_...` stays
+ * readable.
  */
-const SECRET_RE = /(?<![A-Za-z0-9])(?:a?oc|oat)_[A-Za-z0-9_-]{6,}/g;
-const URL_USERINFO_RE = /(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi;
+const CHAR = `[${TOKEN_CHARS}]`;
+const PREFIX = `(?:${Object.values(TOKEN_PREFIXES).join("|")})`;
+const SECRET_RE = new RegExp(`(?<![A-Za-z0-9])(?:${PREFIX}${CHAR}+|(?!${PREFIX}(?!${CHAR}))oc_${CHAR}{6,})`, "g");
+/**
+ * A user:password is what stands between `://` and the next `@`, whatever
+ * stands before the `://`. No scheme is matched: a scheme glued to another
+ * word (`see_postgres://`) or a very long one hides its password too, and a
+ * long text is read once.
+ */
+const URL_USERINFO_RE = /(:\/\/)[^\s/@]*@/g;
 
 export const redact = (text: string): string =>
-  text.replace(URL_USERINFO_RE, "$1[redacted]@").replace(SECRET_RE, "[redacted]");
+  text.replace(URL_USERINFO_RE, `$1${REDACTED}@`).replace(SECRET_RE, REDACTED);
 
+/** Every error this package throws. Its message never holds a key or a token. */
 export class OneCLIError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(redact(message), options);
@@ -22,7 +33,8 @@ export class OneCLIError extends Error {
   }
 }
 
-export class OneCLIRequestError extends Error {
+/** The server answered, and the answer is a failure or cannot be read. */
+export class OneCLIRequestError extends OneCLIError {
   public readonly url: string;
   public readonly statusCode: number;
 
@@ -31,7 +43,7 @@ export class OneCLIRequestError extends Error {
     requestData: { url: string; statusCode: number },
   ) {
     const url = redact(requestData.url);
-    super(`[URL=${url}] [StatusCode=${requestData.statusCode}] ${redact(message)}`);
+    super(`[URL=${url}] [StatusCode=${requestData.statusCode}] ${message}`);
     this.name = "OneCLIRequestError";
     this.url = url;
     this.statusCode = requestData.statusCode;
@@ -40,8 +52,13 @@ export class OneCLIRequestError extends Error {
 
 /** A failed /v2 call, with the server's error shape. */
 export class OneCLIApiError extends OneCLIRequestError {
-  /** The server's error code, for example `not_found` or `forbidden`. */
-  public readonly code: string;
+  /**
+   * The server's error code, for example `not_found` or `forbidden`. Typed
+   * as the codes the API's description names, so an editor offers them, and
+   * as any other string: a newer server may answer a code this version does
+   * not know.
+   */
+  public readonly code: ApiErrorCode | (string & {});
   /** The server's message alone, without the URL and status prefix. */
   public readonly reason: string;
   public readonly details: ApiErrorDetail[];

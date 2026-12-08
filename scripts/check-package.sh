@@ -52,6 +52,18 @@ for types in lib/index.d.ts lib/index.d.mts; do
 done
 echo "types: both type files name the esnext.disposable lib"
 
+# The doc comments must ship: they are what a caller reads in an editor. A
+# build that strips them (removeComments) still passes every other check, so
+# one known line is looked for here. The file is written out first: `grep -q`
+# stops at the first match, and under pipefail the tar it cut off would fail
+# the check on Linux.
+doc_line='/** Every error this package throws.'
+for types in lib/index.d.ts lib/index.d.mts; do
+  tar -xzOf "$tarball" "package/$types" > "$tmp/types-file"
+  grep -qF -- "$doc_line" "$tmp/types-file" || fail "$types lacks its doc comments (looked for: $doc_line)"
+done
+echo "types: both type files carry their doc comments"
+
 # The versions of the type checker and the Node types this repo itself uses.
 ts_version=$(node -p 'require("typescript/package.json").version')
 node_types_version=$(node -p 'require("@types/node/package.json").version')
@@ -74,12 +86,12 @@ install "$tmp/no-node-types"
   node -e '
     const sdk = require("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("require: OneCLI is not a function");
-    if (typeof sdk.ConnectedAgent !== "function") throw new Error("require: ConnectedAgent is not a function");
+    if (typeof sdk.AgentSession !== "function") throw new Error("require: AgentSession is not a function");
   '
   node --input-type=module -e '
     const sdk = await import("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("import: OneCLI is not a function");
-    if (typeof sdk.ConnectedAgent !== "function") throw new Error("import: ConnectedAgent is not a function");
+    if (typeof sdk.AgentSession !== "function") throw new Error("import: AgentSession is not a function");
   '
   # Tools read a package's version this way. An exports map hides the file unless it lists it.
   node -e '
@@ -87,42 +99,61 @@ install "$tmp/no-node-types"
     if (pkg.name !== "@onecli-sh/sdk" || typeof pkg.version !== "string") throw new Error("require: package.json is not readable");
   '
 )
-echo "load: require and import both give OneCLI and ConnectedAgent, and package.json can be read"
+echo "load: require and import both give OneCLI and AgentSession, and package.json can be read"
+
+# The type files and the code must agree on what is a value. A name the types
+# export as a value and the code lacks type-checks and is undefined when run.
+(
+  cd "$tmp/with-node-types"
+  node -e '
+    const fs = require("fs");
+    const sdk = require("@onecli-sh/sdk");
+    const have = Object.keys(sdk).sort().join(" ");
+    for (const file of ["index.d.ts", "index.d.mts"]) {
+      const text = fs.readFileSync("node_modules/@onecli-sh/sdk/lib/" + file, "utf8");
+      const lists = [...text.matchAll(/^export \{([^}]*)\};?$/gm)].map((m) => m[1]);
+      if (lists.length !== 1) throw new Error(file + ": expected one export list, found " + lists.length);
+      const values = lists[0].split(",").map((n) => n.trim()).filter((n) => n !== "" && !n.startsWith("type "));
+      const want = values.sort().join(" ");
+      if (want !== have) throw new Error(file + " exports these values: " + want + "\nthe code exports: " + have);
+    }
+  '
+) || fail "the type files and the code export different values"
+echo "exports: the type files and the code export the same values"
 
 # 5. Type-check a consumer file, with the library's own types checked too.
 consumer() {
   cat << 'EOF'
-import { ConnectedAgent, OneCLI, OneCLIAgent, OneCLIApiError } from "@onecli-sh/sdk";
-import type { CreatedAgent, CreatedOneUseConnectToken, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
+import { AgentSession, OneCLI, OneCLIAgentSession, OneCLIApiError } from "@onecli-sh/sdk";
+import type { AccessRequest, AgentSessionDetails, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
-declare const credential: string;
+declare const token: string;
 declare const options: RequestOptions;
 
 export const run = async (): Promise<string[]> => {
   const onecli = new OneCLI({ key, maxRetries: 2, onResponse: (info) => void info.requestId });
   const page: Page<Vault> = await onecli.vaults.list({ limit: 1 }, options);
-  const token: CreatedOneUseConnectToken = await onecli.vaults.connectTokens.create("v1");
-  // Code written for 4.0 typed the answer as CreatedAgent. It must still fit.
-  const agent: CreatedAgent = await onecli.agents.create({ vaultId: "v1" });
-  const me: OneCLIAgent = OneCLI.agent({ credential });
+  const read: AgentSessionDetails = await onecli.agentSessions.get("s1");
+  const me: OneCLIAgentSession = OneCLI.agentSession({ token });
   const self = await me.status();
+  const asked: AccessRequest = await me.request({ service: "github" });
   try {
     await onecli.health();
   } catch (error) {
     if (error instanceof OneCLIApiError) return [error.code];
     throw error;
   }
-  return [...page.data.map((vault) => vault.name), token.id, agent.id, self.vault.id];
+  return [...page.data.map((vault) => vault.name), read.id, self.vault.id, asked.url];
 };
 
 // The sandbox flow, in a project whose own lib is plain ES2022.
 export const sandbox = async (): Promise<string[]> => {
   const onecli = new OneCLI({ key });
-  await using agent = await onecli.agents.create({ vaultName: "Production", ttlSeconds: 900 });
-  const same: ConnectedAgent = agent;
+  await using session = await onecli.agentSessions.create({ vaultName: "Production", services: "all", ttlSeconds: 900 });
+  const same: AgentSession = session;
   const env: Record<string, string> = same.env;
-  return [agent.setupCommand, ...agent.allowHosts, agent.baseUrl("api.example.com"), String(Object.keys(env).length)];
+  return [session.setupCommand, ...session.allowHosts, session.baseUrl("api.example.com"), String(Object.keys(env).length)];
 };
 EOF
 }

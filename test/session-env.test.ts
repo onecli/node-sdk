@@ -2,41 +2,41 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   allowHostsFor,
-  buildAgentEnv,
+  buildSessionEnv,
   checkHome,
-  DEFAULT_AGENT_HOME,
+  DEFAULT_HOME,
   gatewayBaseUrl,
   SETUP_COMMAND,
-  type AgentEnvInput,
-} from "../src/agent-env.js";
+  type SessionEnvInput,
+} from "../src/session-env.js";
 import { OneCLIError } from "../src/errors.js";
-import type { AgentGateway } from "../src/v2/types.js";
+import type { SessionGateway } from "../src/v2/types.js";
 
 // Made from parts, so no key-shaped text is in this file.
-const CRED = ["oc", "agent", "envtest0123456789_AbC"].join("_");
-const PLACEHOLDER = "<credential>";
+const TOKEN = ["oc", "agent", "envtest0123456789_AbC"].join("_");
+const PLACEHOLDER = "<token>";
 
 interface FixtureCase {
   name: string;
-  input: Omit<AgentEnvInput, "credential">;
+  input: Omit<SessionEnvInput, "token">;
   env: Record<string, string>;
   allowHosts: string[];
 }
 
 const fixture: { cases: FixtureCase[] } = JSON.parse(
-  readFileSync(new URL("./fixtures/agent-env.json", import.meta.url), "utf8"),
+  readFileSync(new URL("./fixtures/session-env.json", import.meta.url), "utf8"),
 );
 
-const withCredential = (env: Record<string, string>): Record<string, string> =>
-  Object.fromEntries(Object.entries(env).map(([name, value]) => [name, value.replaceAll(PLACEHOLDER, CRED)]));
+const withToken = (env: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(env).map(([name, value]) => [name, value.replaceAll(PLACEHOLDER, TOKEN)]));
 
-const HOSTED: AgentEnvInput = {
-  credential: CRED,
-  agentId: "agt_0123",
+const HOSTED: SessionEnvInput = {
+  token: TOKEN,
+  sessionId: "agt_0123",
   vaultId: "vlt_4567",
   gateway: { address: "gateway.onecli.sh:443", scheme: "https" },
   apiUrl: "https://api.onecli.sh",
-  home: DEFAULT_AGENT_HOME,
+  home: DEFAULT_HOME,
 };
 
 /** A value that did not come through the type checker, as a server or plain JavaScript could send it. */
@@ -48,61 +48,61 @@ describe("the sandbox's environment", () => {
   });
 
   it.each(fixture.cases)("is exactly the fixture's: $name", ({ input, env, allowHosts }) => {
-    expect(buildAgentEnv({ ...input, credential: CRED })).toEqual(withCredential(env));
+    expect(buildSessionEnv({ ...input, token: TOKEN })).toEqual(withToken(env));
     expect(allowHostsFor(input.apiUrl, input.gateway)).toEqual(allowHosts);
   });
 
   it("has 21 names, and every value is plain: no space, quote, dollar sign or backtick", () => {
     for (const { input } of fixture.cases) {
-      const env = buildAgentEnv({ ...input, credential: CRED });
+      const env = buildSessionEnv({ ...input, token: TOKEN });
       expect(Object.keys(env)).toHaveLength(21);
       for (const value of Object.values(env)) expect(value).toMatch(/^[A-Za-z0-9_.:/@,[\]-]+$/);
     }
   });
 
-  it("carries the credential in the proxy settings and one name of its own, and nowhere else", () => {
-    const env = buildAgentEnv(HOSTED);
+  it("carries the token in the proxy settings and one name of its own, and nowhere else", () => {
+    const env = buildSessionEnv(HOSTED);
     const holders = Object.entries(env)
-      .filter(([, value]) => value.includes(CRED))
+      .filter(([, value]) => value.includes(TOKEN))
       .map(([name]) => name)
       .sort();
-    expect(holders).toEqual(["HTTPS_PROXY", "HTTP_PROXY", "ONECLI_AGENT_CREDENTIAL", "http_proxy", "https_proxy"]);
+    expect(holders).toEqual(["HTTPS_PROXY", "HTTP_PROXY", "ONECLI_AGENT_TOKEN", "http_proxy", "https_proxy"]);
   });
 
   it("lets a call to the API or to the gateway's own address skip the proxy", () => {
     // The address form is a call to the gateway. Through the proxy as well, it
     // fails from Node's http and https modules behind an allow list by name.
-    const env = buildAgentEnv(HOSTED);
+    const env = buildSessionEnv(HOSTED);
     expect(env.NO_PROXY).toBe("localhost,127.0.0.1,api.onecli.sh,gateway.onecli.sh");
     expect(env.no_proxy).toBe(env.NO_PROXY);
   });
 
   it("names in NO_PROXY every host of the allow list that is not an IPv6 address, once", () => {
     for (const { input } of fixture.cases) {
-      const skipped = buildAgentEnv({ ...input, credential: CRED }).NO_PROXY?.split(",") ?? [];
+      const skipped = buildSessionEnv({ ...input, token: TOKEN }).NO_PROXY?.split(",") ?? [];
       expect(new Set(skipped).size).toBe(skipped.length);
       for (const host of allowHostsFor(input.apiUrl, input.gateway)) {
         if (!host.includes(":")) expect(skipped).toContain(host);
       }
-      // Names only: a port or a credential here would be read as part of a host name.
+      // Names only: a port or a token here would be read as part of a host name.
       for (const entry of skipped) expect(entry).toMatch(/^[A-Za-z0-9.-]+$/);
     }
   });
 
   it.each([
-    ["no credential", { credential: "" }],
-    ["a managing key", { credential: ["oc", "key", "abc"].join("_") }],
-    ["a credential with a shell character", { credential: `${CRED};id` }],
-    ["a credential with a space", { credential: `${CRED} x` }],
-    ["a credential with a quote", { credential: `${CRED}'` }],
-    ["a credential with a line break", { credential: `${CRED}\nX=1` }],
-    ["a credential that ends in a line break", { credential: `${CRED}\n` }],
-    ["an agent id with a space", { agentId: "agt 1" }],
-    ["an agent id with a command", { agentId: "$(id)" }],
+    ["no token", { token: "" }],
+    ["a managing key", { token: ["oc", "key", "abc"].join("_") }],
+    ["a token with a shell character", { token: `${TOKEN};id` }],
+    ["a token with a space", { token: `${TOKEN} x` }],
+    ["a token with a quote", { token: `${TOKEN}'` }],
+    ["a token with a line break", { token: `${TOKEN}\nX=1` }],
+    ["a token that ends in a line break", { token: `${TOKEN}\n` }],
+    ["a session id with a space", { sessionId: "agt 1" }],
+    ["a session id with a command", { sessionId: "$(id)" }],
     ["an empty vault id", { vaultId: "" }],
     ["a vault id with a slash", { vaultId: "v/1" }],
   ])("refuses %s", (_, change) => {
-    expect(() => buildAgentEnv({ ...HOSTED, ...change })).toThrow(OneCLIError);
+    expect(() => buildSessionEnv({ ...HOSTED, ...change })).toThrow(OneCLIError);
   });
 
   it.each<[string, unknown]>([
@@ -116,8 +116,8 @@ describe("the sandbox's environment", () => {
     ["an address with a command", { address: "$(id):443", scheme: "https" }],
     ["an address that is a full URL", { address: "https://gw.example:443", scheme: "https" }],
   ])("refuses a server answer with %s", (_, gateway) => {
-    const input = { ...HOSTED, gateway: loose<AgentGateway>(gateway ?? null) };
-    expect(() => buildAgentEnv(input)).toThrow(OneCLIError);
+    const input = { ...HOSTED, gateway: loose<SessionGateway>(gateway ?? null) };
+    expect(() => buildSessionEnv(input)).toThrow(OneCLIError);
     expect(() => allowHostsFor(HOSTED.apiUrl, input.gateway)).toThrow(OneCLIError);
     expect(() => gatewayBaseUrl(input.gateway, "api.example.com")).toThrow(OneCLIError);
   });
@@ -134,15 +134,15 @@ describe("the sandbox's environment", () => {
     "https://[fd00::5",
     "",
   ])("refuses the API address %s", (apiUrl) => {
-    expect(() => buildAgentEnv({ ...HOSTED, apiUrl })).toThrow(OneCLIError);
+    expect(() => buildSessionEnv({ ...HOSTED, apiUrl })).toThrow(OneCLIError);
     expect(() => allowHostsFor(apiUrl, HOSTED.gateway)).toThrow(OneCLIError);
   });
 
-  it("never puts the credential into an error", () => {
+  it("never puts the token into an error", () => {
     const tries = [
-      () => buildAgentEnv({ ...HOSTED, credential: `${CRED};id` }),
-      () => buildAgentEnv({ ...HOSTED, apiUrl: `https://x:${CRED}@api.onecli.sh` }),
-      () => buildAgentEnv({ ...HOSTED, home: `/tmp/${CRED} x` }),
+      () => buildSessionEnv({ ...HOSTED, token: `${TOKEN};id` }),
+      () => buildSessionEnv({ ...HOSTED, apiUrl: `https://x:${TOKEN}@api.onecli.sh` }),
+      () => buildSessionEnv({ ...HOSTED, home: `/tmp/${TOKEN} x` }),
     ];
     for (const run of tries) {
       let message = "no error";
@@ -152,14 +152,14 @@ describe("the sandbox's environment", () => {
         message = error instanceof Error ? error.message : String(error);
       }
       expect(message).not.toBe("no error");
-      expect(message).not.toContain(CRED);
+      expect(message).not.toContain(TOKEN);
     }
   });
 });
 
 describe("home, the folder for the certificate files", () => {
   it("is /tmp/onecli unless the caller says otherwise", () => {
-    expect(DEFAULT_AGENT_HOME).toBe("/tmp/onecli");
+    expect(DEFAULT_HOME).toBe("/tmp/onecli");
   });
 
   it.each([
@@ -202,14 +202,15 @@ describe("the setup command", () => {
   it("is this exact line", () => {
     expect(SETUP_COMMAND).toBe(
       `s=$(env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl --noproxy '*' -fsSL "$ONECLI_API_HOST/v1/install/connect")` +
-        ` && printf %s "$s" | sh -s -- --credential "$ONECLI_AGENT_CREDENTIAL"`,
+        ` && printf %s "$s" | sh`,
     );
   });
 
-  it("holds no secret and no address: it reads both from the environment", () => {
+  it("holds no secret and no address, and gives the script no argument: the script reads the token from the environment", () => {
     expect(SETUP_COMMAND).not.toContain("oc_");
     expect(SETUP_COMMAND).not.toContain("http");
-    expect(SETUP_COMMAND).toContain('"$ONECLI_AGENT_CREDENTIAL"');
+    expect(SETUP_COMMAND).not.toContain("ONECLI_AGENT_TOKEN");
+    expect(SETUP_COMMAND).toMatch(/\| sh$/);
     expect(SETUP_COMMAND).toContain('"$ONECLI_API_HOST/');
   });
 
@@ -219,22 +220,22 @@ describe("the setup command", () => {
 });
 
 describe("the hosts a sandbox must reach", () => {
-  it("are host names only: no scheme, no port, no credential", () => {
+  it("are host names only: no scheme, no port, no token", () => {
     for (const { input } of fixture.cases) {
       for (const host of allowHostsFor(input.apiUrl, input.gateway)) {
         expect(host).toMatch(/^[A-Za-z0-9.:-]+$/);
         expect(host).not.toContain("//");
-        expect(host).not.toContain(CRED);
+        expect(host).not.toContain(TOKEN);
       }
     }
   });
 });
 
 describe("the address form", () => {
-  const https: AgentGateway = { address: "gateway.onecli.sh:443", scheme: "https" };
-  const local: AgentGateway = { address: "localhost:10255", scheme: "http" };
+  const https: SessionGateway = { address: "gateway.onecli.sh:443", scheme: "https" };
+  const local: SessionGateway = { address: "localhost:10255", scheme: "http" };
 
-  it.each<[AgentGateway, string, string]>([
+  it.each<[SessionGateway, string, string]>([
     [https, "api.example.com", "https://gateway.onecli.sh/r/api.example.com"],
     [https, "API.Example.com", "https://gateway.onecli.sh/r/api.example.com"],
     [https, "  api.example.com ", "https://gateway.onecli.sh/r/api.example.com"],

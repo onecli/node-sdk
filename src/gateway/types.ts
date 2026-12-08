@@ -5,124 +5,144 @@
 // Agent requests reach providers through the gateway, so these bodies arrive
 // on ordinary fetch responses inside agent code. Most carry
 // `x-should-retry: false`: an unchanged retry will not succeed, and the fix is
-// the one the body names (add the connection header, attach the credential,
+// the one the body names (add the service header, run the request command,
 // open the URL).
 
-/** One connectable account, as listed in disambiguation responses and the
- * `x-onecli-connections` response header. */
-export interface GatewayConnectionChoice {
+/** One service of the session, as listed in disambiguation responses and the
+ * `x-onecli-services` response header. */
+export interface GatewayServiceChoice {
   id: string;
   label: string | null;
+  /** The service's app, such as `github`. */
   provider: string;
   display_name: string | null;
-  /** The host the account's credential is bound to. Only for providers that bind one. */
+  /** The host the service's credential is bound to. Only for apps that bind one. */
   host?: string;
 }
 
-/** Request header naming which account a proxied request should use. */
-export const CONNECTION_ID_HEADER = "x-onecli-connection-id";
+/** Request header naming which service a proxied request should use. */
+export const SERVICE_ID_HEADER = "x-onecli-service-id";
 
-/** Response header advertising the available accounts (a JSON array of
- * {@link GatewayConnectionChoice}) on successfully forwarded responses. */
-export const CONNECTIONS_HEADER = "x-onecli-connections";
+/** Response header advertising the services that could serve the request (a
+ * JSON array of {@link GatewayServiceChoice}) on successfully forwarded responses. */
+export const SERVICES_HEADER = "x-onecli-services";
 
 /**
- * 409: two or more accounts of the same app could serve the request. Retry
- * the identical request with {@link CONNECTION_ID_HEADER} set to one of the
- * listed `connections[].id`.
+ * 409: two or more services of the session could serve the request, of one
+ * app or of several (each choice names its app in `provider`). Retry the
+ * identical request with {@link SERVICE_ID_HEADER} set to one of the listed
+ * `services[].id`.
  */
-export interface MultipleConnectionsError {
-  error: "multiple_connections";
+export interface MultipleServicesError {
+  error: "multiple_services";
   message: string;
-  connections: GatewayConnectionChoice[];
+  services: GatewayServiceChoice[];
   header: string;
   example: string;
 }
 
-/** 409: accounts of different apps both match the request. Same retry
- * protocol as {@link MultipleConnectionsError}. */
-export interface MultipleProvidersError {
-  error: "multiple_providers";
+/** 404: the id sent in {@link SERVICE_ID_HEADER} names no service of the
+ * session. It is stale or removed. Pick again from `services`. An empty list
+ * means the session has no service for this host: send the request without
+ * the header. */
+export interface ServiceNotFoundError {
+  error: "service_not_found";
   message: string;
-  connections: GatewayConnectionChoice[];
-  header: string;
-  example: string;
-}
-
-/** 404: the id sent in {@link CONNECTION_ID_HEADER} names no available
- * connection (stale or removed). Pick again from `connections`. */
-export interface ConnectionNotFoundError {
-  error: "connection_not_found";
-  message: string;
-  connections: GatewayConnectionChoice[];
+  services: GatewayServiceChoice[];
   header: string;
 }
 
-/** 421: the request went to a host none of the agent's accounts is bound to.
- * Send it to the bound host instead. */
-export interface ConnectionHostMismatchError {
-  error: "connection_host_mismatch";
+/** 421: the request went to a host none of the session's services is bound
+ * to. Send it to the bound host instead. */
+export interface ServiceHostMismatchError {
+  error: "service_host_mismatch";
   message: string;
   requested_host: string;
   provider: string;
-  connections: GatewayConnectionChoice[];
+  services: GatewayServiceChoice[];
   header: string;
 }
 
-/** 401: the provider rejected the connection's saved login. `connect_url`
+/** 401: the provider rejected the service's saved login. `connect_url`
  * reconnects it. */
-export interface ConnectionNeedsReconnectError {
-  error: "connection_needs_reconnect";
+export interface ServiceNeedsReconnectError {
+  error: "service_needs_reconnect";
   message: string;
   provider: string;
-  connection_id: string;
+  service_id: string;
   connect_url: string;
 }
 
 /**
- * 401/403 (the upstream status is kept): a credential for this host exists,
- * but the agent cannot use it. `manage_url` opens the page that turns it on
- * for the agent. `connect_url` is set for apps, to connect another account.
+ * 401/403 (the upstream status is kept): the vault has a service for this
+ * host, and the session was not given it. Run `request_command`
+ * (`onecli request <service id>`) to ask a person for it, or from code,
+ * `OneCLI.agentSession().request({ service: service_id })`. `manage_url`
+ * opens the session's page.
  */
-export interface AccessRestrictedError {
-  error: "access_restricted";
+export interface NotInSessionError {
+  error: "not_in_session";
   message: string;
   provider: string;
+  service_id: string;
+  request_command: string;
   manage_url: string;
-  connect_url?: string;
 }
 
-/** 401/403 (the upstream status is kept): the agent holds a credential for
- * this host, but its stored value could not be read, so the request went out
+/** 401/403 (the upstream status is kept): the session lists a service for
+ * this host, but the vault has set no permission for it, so the request went
+ * out without its credential. Asking for the service again changes nothing:
+ * a person sets what agents may do with it at `manage_url`. */
+export interface PermissionNotSetError {
+  error: "permission_not_set";
+  message: string;
+  provider: string;
+  service_id: string;
+  manage_url: string;
+}
+
+/** 401/403 (the upstream status is kept): the session lists a service for
+ * this host, but the vault is set to never give it to agents, so the request
+ * went out without its credential. Only a person can change that, at
+ * `manage_url`. */
+export interface PermissionNeverError {
+  error: "permission_never";
+  message: string;
+  provider: string;
+  service_id: string;
+  manage_url: string;
+}
+
+/** 401/403 (the upstream status is kept): the session has a key for this
+ * host, but its stored value could not be read, so the request went out
  * without it. `manage_url` is where the value is entered again. */
 export interface CredentialUnavailableError {
   error: "credential_unavailable";
   message: string;
   provider: string;
+  service_id: string;
   manage_url: string;
 }
 
-/** 401/403 (the upstream status is kept): no credential exists for the host.
- * `secret_url` is a pre-built create link. */
-export interface CredentialNotFoundError {
-  error: "credential_not_found";
+/**
+ * 401/403 (the upstream status is kept): the vault has nothing for this
+ * host. Run `request_command` (`onecli request <app or host>`) to ask a
+ * person for it. For a known app, `provider` names it and `connect_url`
+ * adds it. For any other host, `path` is set and `secret_url` opens the new
+ * key form.
+ */
+export interface NoServiceError {
+  error: "no_service";
   message: string;
   hostname: string;
-  path: string;
-  secret_url: string;
-}
-
-/** 401/403 (the upstream status is kept): no app is connected for this host.
- * `provider` is set for a known app, `hostname` for an unknown one. */
-export interface AppNotConnectedError {
-  error: "app_not_connected";
-  message: string;
+  request_command: string;
   provider?: string;
-  hostname?: string;
-  connect_url: string;
+  connect_url?: string;
+  path?: string;
+  secret_url?: string;
 }
 
-/** 403: a GitHub organization refused the connection's token. */
+/** 403: a GitHub organization refused the service's token. */
 export interface GithubOrgAccessRequiredError {
   error: "github_org_access_required";
   message: string;
@@ -170,7 +190,9 @@ export interface MethodOverrideRefusedError {
   override: string;
 }
 
-/** 429: a policy rule's rate limit was reached. Retry-After says when to retry. */
+/** 429: a policy rule's rate limit was reached. Retry-After says when to
+ * retry. The limit is counted for the vault, across its sessions, not for one
+ * session. */
 export interface RateLimitedError {
   error: "rate_limited";
   message: string;
@@ -186,6 +208,16 @@ export interface ManualApprovalDeniedError {
   approval_id: string;
 }
 
+/** 403: the request was approved, but while it waited the session lost the
+ * service it uses, or the vault's permissions changed to refuse it. Nothing
+ * was sent. Do not send it again on your own: run `onecli check` to see what
+ * the call would do now, and tell your person. */
+export interface ApprovalNoLongerValidError {
+  error: "approval_no_longer_valid";
+  message: string;
+  approval_id: string;
+}
+
 /** 503: the gateway restarted while the request waited for approval. */
 export interface GatewayRestartingError {
   error: "gateway_restarting";
@@ -198,6 +230,13 @@ export interface ApprovalStoreUnavailableError {
   error: "approval_store_unavailable";
   message: string;
   approval_id?: string;
+}
+
+/** 502: a commit's body could not be read to add the agent's trailer (it is
+ * over the size the gateway buffers), so nothing was sent. */
+export interface CommitTrailerFailedError {
+  error: "commit_trailer_failed";
+  message: string;
 }
 
 /** 403: the destination resolves to a private, loopback or link-local address. */
@@ -251,35 +290,87 @@ export interface ProxyNotServedError {
   message: string;
 }
 
-/** 401/407: the agent credential was sent in plain text to a gateway that
+/** 401/407: the session's token was sent in plain text to a gateway that
  * takes it over TLS only. Use the https proxy URL. */
 export interface UseTlsError {
   error: "use_tls";
   message: string;
 }
 
-/** 401: no agent credential, or one that did not check out. */
+/** 401/407: no session token, or one that did not check out. A new
+ * connection of a paused, ended or expired session reads the same. */
 export interface UnauthenticatedError {
   error: "unauthenticated";
   message: string;
 }
 
-/** 429: too many refused credentials from this address. Retry-After says when. */
+/** 401: a call inside a connection that was accepted, whose session has
+ * since ended or run out. Nothing was sent, and the gateway closes the
+ * connection. Do not retry with this token: start a new session. */
+export interface SessionOverError {
+  error: "session_over";
+  message: string;
+}
+
+/** 401: a call that waited for approval, or one on a connection that was
+ * open when the session was paused. Nothing was sent, and the gateway
+ * closes the connection. Do not start a new session: the same token works
+ * again when the person who started it can use the vault again. */
+export interface SessionPausedError {
+  error: "session_paused";
+  message: string;
+}
+
+/** 429: too many refused tokens from this address. Retry-After says when. */
 export interface ThrottledError {
   error: "throttled";
   message: string;
 }
 
+/** 429: the organization has used its credits for this period. Nothing was
+ * sent. `refills_on` is the day they refill, and a person can upgrade at
+ * `upgrade_url`. */
+export interface CreditsExhaustedError {
+  error: "credits_exhausted";
+  message: string;
+  /** The period's credits. */
+  limit: number;
+  /** The first day of the next period. */
+  refills_on: string;
+  upgrade_url: string;
+}
+
+/** 403: the organization does not allow this app. Only an admin can change
+ * that. Some gateways also say which call was blocked. */
+export interface AppUnavailableError {
+  error: "app_unavailable";
+  message: string;
+  provider?: string;
+  method?: string;
+  host?: string;
+  path?: string;
+}
+
+/** 403: the call is outside what the session may reach on this service.
+ * `allowed` lists what it may reach, when the gateway says. */
+export interface ResourceAccessDeniedError {
+  error: "resource_access_denied";
+  message: string;
+  allowed?: string[];
+  /** The cause, in a few words. */
+  detail?: string;
+}
+
 export type GatewayError =
-  | MultipleConnectionsError
-  | MultipleProvidersError
-  | ConnectionNotFoundError
-  | ConnectionHostMismatchError
-  | ConnectionNeedsReconnectError
-  | AccessRestrictedError
+  | MultipleServicesError
+  | ServiceNotFoundError
+  | ServiceHostMismatchError
+  | ServiceNeedsReconnectError
+  | NotInSessionError
+  | PermissionNotSetError
+  | PermissionNeverError
   | CredentialUnavailableError
-  | CredentialNotFoundError
-  | AppNotConnectedError
+  | NoServiceError
   | GithubOrgAccessRequiredError
   | CleartextRefusedError
   | BlockedByPolicyError
@@ -287,8 +378,10 @@ export type GatewayError =
   | MethodOverrideRefusedError
   | RateLimitedError
   | ManualApprovalDeniedError
+  | ApprovalNoLongerValidError
   | GatewayRestartingError
   | ApprovalStoreUnavailableError
+  | CommitTrailerFailedError
   | DestinationNotAllowedError
   | DestinationLookupTimeoutError
   | UpstreamUnreachableError
@@ -299,20 +392,25 @@ export type GatewayError =
   | ProxyNotServedError
   | UseTlsError
   | UnauthenticatedError
-  | ThrottledError;
+  | SessionOverError
+  | SessionPausedError
+  | ThrottledError
+  | CreditsExhaustedError
+  | AppUnavailableError
+  | ResourceAccessDeniedError;
 
 /** Every `error` code above. A new member of GatewayError fails to compile
  * until it is listed here. */
-const GATEWAY_ERROR_CODES = {
-  multiple_connections: true,
-  multiple_providers: true,
-  connection_not_found: true,
-  connection_host_mismatch: true,
-  connection_needs_reconnect: true,
-  access_restricted: true,
+export const GATEWAY_ERROR_CODES = {
+  multiple_services: true,
+  service_not_found: true,
+  service_host_mismatch: true,
+  service_needs_reconnect: true,
+  not_in_session: true,
+  permission_not_set: true,
+  permission_never: true,
   credential_unavailable: true,
-  credential_not_found: true,
-  app_not_connected: true,
+  no_service: true,
   github_org_access_required: true,
   cleartext_refused: true,
   blocked_by_policy: true,
@@ -320,8 +418,10 @@ const GATEWAY_ERROR_CODES = {
   method_override_refused: true,
   rate_limited: true,
   manual_approval_denied: true,
+  approval_no_longer_valid: true,
   gateway_restarting: true,
   approval_store_unavailable: true,
+  commit_trailer_failed: true,
   destination_not_allowed: true,
   destination_lookup_timeout: true,
   upstream_unreachable: true,
@@ -332,7 +432,12 @@ const GATEWAY_ERROR_CODES = {
   proxy_not_served: true,
   use_tls: true,
   unauthenticated: true,
+  session_over: true,
+  session_paused: true,
   throttled: true,
+  credits_exhausted: true,
+  app_unavailable: true,
+  resource_access_denied: true,
 } satisfies Record<GatewayError["error"], true>;
 
 /**
@@ -346,8 +451,8 @@ const GATEWAY_ERROR_CODES = {
  * const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me");
  * if (!res.ok) {
  *   const err = parseGatewayError(await res.json().catch(() => null));
- *   if (err?.error === "multiple_connections") {
- *     // retry with { [CONNECTION_ID_HEADER]: err.connections[0].id }
+ *   if (err?.error === "multiple_services") {
+ *     // retry with { [SERVICE_ID_HEADER]: err.services[0].id }
  *   }
  * }
  * ```

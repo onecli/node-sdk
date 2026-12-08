@@ -1,26 +1,28 @@
 /**
- * An agent sign-up: a place with no credential asks to be connected, and a
- * person approves it with a code and picks the vault. `OneCLI.signUp`
- * starts one, and `wait()` polls until the person has decided, the way
- * `onecli connect` with no token does.
+ * An agent session request: a place with no token asks for a session, and a
+ * person approves it with a code and picks the vault, the services and the
+ * end. `OneCLI.requestSession` starts one, and `wait()` polls until the
+ * person has decided, the way `onecli connect` with no token does.
  */
+import { AgentSession } from "./agent-session.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import { type Http, realClock, type RequestOptions, seg } from "./http.js";
-import { SandboxAgent } from "./sandbox-agent.js";
+import { INSPECT } from "./printing.js";
+import { endOwnSession } from "./sandbox-session.js";
 import type { components } from "./v2/openapi.js";
-import type { CreatedAgent, StartAgentSignupInput } from "./v2/types.js";
+import type { RequestSessionInput, StartedAgentSession } from "./v2/types.js";
 
 /** The server's answer. Its poll token never leaves this file. */
-type Started = components["schemas"]["StartedAgentSignup"];
+type Started = components["schemas"]["StartedAgentSessionRequest"];
 
 /** Options of `wait()`. */
-export interface AgentSignupWaitOptions {
+export interface AgentSessionRequestWaitOptions {
   /** Stops the wait at once, during a poll or between two. */
   signal?: AbortSignal;
 }
 
-/** What the sign-up needs from the client that started it. */
-export interface AgentSignupContext {
+/** What the request needs from the client that started it. */
+export interface AgentSessionRequestContext {
   http: Http;
   /** The folder in the sandbox for the certificate files, already checked. */
   home: string;
@@ -30,7 +32,7 @@ export interface AgentSignupContext {
 const DEFAULT_INTERVAL_SECONDS = 5;
 /** How much longer to wait after `slow_down`, when the server sends no Retry-After. */
 const SLOW_DOWN_SECONDS = 5;
-/** How long a sign-up lasts, when the server's `expiresAt` cannot be read. */
+/** How long a request lasts, when the server's `expiresAt` cannot be read. */
 const DEFAULT_LIFETIME_MS = 15 * 60_000;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 /** The code a person types: letters, digits and dashes only, so it is safe to print. */
@@ -39,9 +41,16 @@ const USER_CODE_RE = /^[A-Za-z0-9-]{1,32}$/;
 const PRINTABLE_RE = /^[\x21-\x7e]{1,2048}$/;
 
 const ENDED =
-  "The sign-up ended before anyone approved it. Start a new one with OneCLI.signUp().";
-/** For a 401: the poll sends the id and token the server gave, so the server no longer has the sign-up. */
-const GONE = "This sign-up is over, and the server no longer has it. Start a new one with OneCLI.signUp().";
+  "The agent session request ended before anyone approved it. Start a new one with OneCLI.requestSession().";
+/** For a 401: the poll sends the id and token the server gave, so the server no longer has the request. */
+const GONE =
+  "This agent session request is over, and the server no longer has it. Start a new one with OneCLI.requestSession().";
+/** For a request whose answer never came. */
+const LOST_REQUEST =
+  "The call may have run: a request may have started. No session starts from it unless a person approves it, and it ends by itself after 15 minutes.";
+/** For a poll whose answer never came: the token is given once, in that answer. */
+const LOST_POLL =
+  'The call may have run: the session may have started, with its token in the answer that was lost. Call wait() again. If the session started, a person finds it with agentSessions.list({ q: name, status: "live" }) and ends it with agentSessions.end(id).';
 
 const isText = (value: unknown): value is string => typeof value === "string" && value !== "";
 
@@ -61,25 +70,27 @@ const pause = async (ms: number, signal: AbortSignal | undefined): Promise<void>
   try {
     await realClock.sleep(ms, signal);
   } catch {
-    throw new OneCLIError("The wait for the sign-up was cancelled.");
+    throw new OneCLIError("The wait for the agent session request was cancelled.");
   }
 };
 
 /**
- * A started sign-up. Show your person `verificationUrl` and `userCode`
- * together: they sign in there, type the code, pick a vault and approve.
- * Then `wait()` answers the agent with its credential.
+ * A started agent session request. Show your person `verificationUrl` and
+ * `userCode` together: they sign in there, check that the page shows the
+ * code (or type it, if they opened the page without the link), pick a vault
+ * and its services, and approve. Then `wait()` answers the session with its
+ * token.
  *
- * The poll token that proves this is your sign-up never shows in
+ * The poll token that proves this is your request never shows in
  * `console.log` or `JSON.stringify`.
  */
-export class AgentSignup {
+export class AgentSessionRequest {
   readonly id: string;
-  /** The code your person types. 8 letters in two groups of four. */
+  /** The code your person checks on the page, or types there. 8 letters in two groups of four. */
   readonly userCode: string;
-  /** Where your person signs in and types the code. */
+  /** Where your person signs in and checks the code. */
   readonly verificationUrl: string;
-  /** ISO 8601. The sign-up ends then, approved or not. */
+  /** ISO 8601. The request ends then, approved or not. */
   readonly expiresAt: string;
   /** Seconds between two polls, as the server asked. */
   readonly interval: number;
@@ -91,11 +102,11 @@ export class AgentSignup {
   readonly #deadline: number;
   /** Time between two polls. It only grows, and the next `wait()` keeps it. */
   #pollEveryMs: number;
-  #agent: SandboxAgent | undefined;
-  #waiting: Promise<SandboxAgent> | undefined;
+  #session: AgentSession | undefined;
+  #waiting: Promise<AgentSession> | undefined;
 
-  /** Made by `OneCLI.signUp`. */
-  constructor(started: Started, context: AgentSignupContext) {
+  /** Made by `OneCLI.requestSession`. */
+  constructor(started: Started, context: AgentSessionRequestContext) {
     const answer: Partial<Record<keyof Started, unknown>> = started;
     if (
       !isText(answer.id) ||
@@ -106,7 +117,7 @@ export class AgentSignup {
       !isLink(answer.verificationUrl) ||
       !isText(answer.expiresAt)
     ) {
-      throw new OneCLIError("The server's sign-up answer is not safe to use.");
+      throw new OneCLIError("The server's agent session request answer is not safe to use.");
     }
     this.id = answer.id;
     this.userCode = answer.userCode;
@@ -120,52 +131,61 @@ export class AgentSignup {
     this.#http = context.http;
     this.#home = context.home;
     this.#pollEveryMs = this.interval * 1000;
-    // The server says when the sign-up is over. One more interval leaves room
+    // The server says when the request is over. One more interval leaves room
     // for the poll that hears it, so this stop is only a guard.
     const ends = Date.parse(answer.expiresAt);
     this.#deadline = (Number.isNaN(ends) ? Date.now() + DEFAULT_LIFETIME_MS : ends) + this.#pollEveryMs;
   }
 
   /**
-   * Poll until your person decides, and answer the agent with its credential.
+   * Poll until your person decides, and answer the session with its token.
    *
-   * The credential is shown once: store `agent.credential` before anything
-   * else. The answer cannot disconnect the agent: your person does that in
-   * the dashboard, or a managing key with `agents.disconnect(agent.id)`.
+   * The token is shown once: store `session.token` before anything else.
+   * `session.end()` ends the session with its own token.
    *
-   * Throws `OneCLIApiError` when the server ends the sign-up: `code` is
+   * Throws `OneCLIApiError` when the server ends the request: `code` is
    * `access_denied` (your person said no) or `expired_token` (it is over).
-   * Throws `OneCLIError` when the sign-up is over and the server no longer
+   * Throws `OneCLIError` when the request is over and the server no longer
    * has it, with the server's answer as `cause`.
-   * After any other error, call `wait()` again while the sign-up lasts. A
+   * After any other error, call `wait()` again while the request lasts. A
    * `wait()` while another runs answers the same promise: its answer, its
-   * error, and the first call's `signal`. After the agent came, `wait()`
+   * error, and the first call's `signal`. After the session came, `wait()`
    * answers it again with no call.
+   *
+   * A poll sends no Idempotency-Key, and one whose answer was lost is not
+   * sent again by itself: the next poll asks.
    */
-  wait(options: AgentSignupWaitOptions = {}): Promise<SandboxAgent> {
-    if (this.#agent) return Promise.resolve(this.#agent);
+  wait(options: AgentSessionRequestWaitOptions = {}): Promise<AgentSession> {
+    if (this.#session) return Promise.resolve(this.#session);
     this.#waiting ??= this.#poll(options.signal).finally(() => {
       this.#waiting = undefined;
     });
     return this.#waiting;
   }
 
-  async #poll(signal: AbortSignal | undefined): Promise<SandboxAgent> {
+  async #poll(signal: AbortSignal | undefined): Promise<AgentSession> {
     const request: RequestOptions = signal ? { signal } : {};
     for (;;) {
       // The first poll waits too: your person needs the time, and the server
       // answers slow_down to a poll that comes too soon.
       await pause(Math.max(0, Math.min(this.#pollEveryMs, this.#deadline - Date.now())), signal);
       try {
-        const collected = await this.#http.json<CreatedAgent>({
+        const collected = await this.#http.json<StartedAgentSession>({
           method: "POST",
-          path: `/v2/agent-signups/${seg(this.id)}/token`,
+          path: `/v2/agent-session-requests/${seg(this.id)}/token`,
           body: { pollToken: this.#pollToken },
           anonymous: true,
+          ifLost: LOST_POLL,
           options: request,
         });
-        this.#agent = new SandboxAgent(collected, { apiUrl: this.#http.baseUrl, home: this.#home });
-        return this.#agent;
+        // The session ends itself with its own token: no key is here.
+        const own = this.#http.withBearer(typeof collected.token === "string" ? collected.token : "");
+        this.#session = new AgentSession(collected, {
+          apiUrl: this.#http.baseUrl,
+          home: this.#home,
+          end: () => endOwnSession(own),
+        });
+        return this.#session;
       } catch (error) {
         if (!(error instanceof OneCLIApiError)) throw error;
         const retryAfterMs = (error.retryAfter ?? 0) * 1000;
@@ -174,7 +194,7 @@ export class AgentSignup {
         } else if (error.statusCode === 429) {
           this.#pollEveryMs = Math.max(this.#pollEveryMs, retryAfterMs);
         } else if (error.statusCode === 401) {
-          // "No such sign-up": the server deletes one some time after it
+          // "No such request": the server deletes one some time after it
           // ends, which a computer that slept through the end wakes up to.
           throw new OneCLIError(GONE, { cause: error });
         } else if (error.code !== "authorization_pending") {
@@ -196,29 +216,30 @@ export class AgentSignup {
   }
 
   toString(): string {
-    return `AgentSignup(${this.id})`;
+    return `AgentSessionRequest(${this.id})`;
   }
 
-  [Symbol.for("nodejs.util.inspect.custom")](): object {
+  [INSPECT](): object {
     return this.toJSON();
   }
 }
 
 /**
- * POST /v2/agent-signups, with no credential. Sent once, or again only on
- * 429: the server takes no Idempotency-Key here, and a second send could
- * start a second sign-up.
+ * POST /v2/agent-session-requests, with no token. Sent once, or again only
+ * on 429: the server takes no Idempotency-Key here, and a second send could
+ * start a second request.
  */
-export const startSignup = async (
+export const startSessionRequest = async (
   http: Http,
-  labels: Omit<StartAgentSignupInput, "home">,
+  labels: Omit<RequestSessionInput, "home">,
   home: string,
-): Promise<AgentSignup> => {
+): Promise<AgentSessionRequest> => {
   const started = await http.json<Started>({
     method: "POST",
-    path: "/v2/agent-signups",
+    path: "/v2/agent-session-requests",
     body: labels,
     anonymous: true,
+    ifLost: LOST_REQUEST,
   });
-  return new AgentSignup(started, { http, home });
+  return new AgentSessionRequest(started, { http, home });
 };

@@ -1,22 +1,13 @@
 /**
- * How long an agent made by `agents.create` lives. One hour unless the caller
- * says otherwise, and forever only when `noExpiry: true` is written.
+ * How long an agent session runs. The server counts the time: the SDK sends
+ * `expiresIn`, `expiresAt` or `noExpiry` as given, and nothing at all when
+ * none is given, which the server reads as one hour.
  */
 import { OneCLIError } from "./errors.js";
 
-/** The lifetime of an agent when none is given. */
-export const DEFAULT_TTL_SECONDS = 60 * 60;
-/** The server's limits: 5 minutes to 90 days ahead. */
+/** The server's limits: 5 minutes to 90 days. */
 export const MIN_TTL_SECONDS = 5 * 60;
 export const MAX_TTL_SECONDS = 90 * 24 * 60 * 60;
-
-/**
- * The server has no `ttlSeconds`: it takes a moment in time and refuses one
- * that is under 5 minutes or over 90 days ahead of its own clock. The request
- * takes a moment to arrive, so a short lifetime is sent a little long and the
- * longest one a little short.
- */
-const CUSHION_MS = 15_000;
 
 export interface LifetimeInput {
   ttlSeconds?: number;
@@ -24,29 +15,32 @@ export interface LifetimeInput {
   noExpiry?: boolean;
 }
 
+/** The part of a request body that says when the session ends. */
+export type LifetimeBody = { expiresIn: number } | { expiresAt: string } | { noExpiry: true } | Record<string, never>;
+
 /**
- * The `expiresAt` to send, or undefined for an agent that never expires.
- * Throws on a bad value, before any call is made.
+ * The lifetime to send. An empty object when none was given. Throws on a bad
+ * value, before any call is made.
  */
-export const resolveExpiry = (input: LifetimeInput, now: number = Date.now()): string | undefined => {
-  if (input.noExpiry !== undefined && typeof input.noExpiry !== "boolean") {
+export const lifetimeBody = (input: LifetimeInput): LifetimeBody => {
+  if (input.noExpiry !== undefined && input.noExpiry !== true) {
     throw new OneCLIError("noExpiry must be true, or left out.");
   }
   const given = [input.ttlSeconds !== undefined, input.expiresAt !== undefined, input.noExpiry === true];
   if (given.filter(Boolean).length > 1) {
     throw new OneCLIError("Give only one of ttlSeconds, expiresAt and noExpiry.");
   }
-  if (input.noExpiry === true) return undefined;
-  if (input.expiresAt !== undefined) return isoOf(input.expiresAt);
+  if (input.noExpiry === true) return { noExpiry: true };
+  if (input.expiresAt !== undefined) return { expiresAt: isoOf(input.expiresAt) };
+  if (input.ttlSeconds === undefined) return {};
 
-  const ttl = input.ttlSeconds ?? DEFAULT_TTL_SECONDS;
+  const ttl = input.ttlSeconds;
   if (!Number.isInteger(ttl) || ttl < MIN_TTL_SECONDS || ttl > MAX_TTL_SECONDS) {
     throw new OneCLIError(
-      `ttlSeconds must be a whole number from ${MIN_TTL_SECONDS} (5 minutes) to ${MAX_TTL_SECONDS} (90 days). For an agent that never expires, write noExpiry: true.`,
+      `ttlSeconds must be a whole number from ${MIN_TTL_SECONDS} (5 minutes) to ${MAX_TTL_SECONDS} (90 days). For a session that runs until someone ends it, write noExpiry: true.`,
     );
   }
-  const ahead = Math.min(ttl * 1000 + CUSHION_MS, MAX_TTL_SECONDS * 1000 - CUSHION_MS);
-  return new Date(now + ahead).toISOString();
+  return { expiresIn: ttl };
 };
 
 const isoOf = (value: Date | string): string => {
