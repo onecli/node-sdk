@@ -154,7 +154,7 @@ interface Wire {
 }
 
 /**
- * The transport shared by both parts. It holds the bearer in a private field,
+ * The transport shared by every part. It holds the bearer in a private field,
  * so the key or token never shows in `JSON.stringify`, `util.inspect` or an
  * error message.
  */

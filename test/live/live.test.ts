@@ -7,17 +7,23 @@
 // without it), and ONECLI_LIVE_KEY_OTHER, a managing key of another
 // organization, to prove it cannot see what this test makes.
 //
-// It makes one vault, two API key services and two agent sessions, and ends
-// or deletes them all in afterAll. Run: pnpm test:live
+// It makes one vault, two API key services, two agent sessions and one
+// identity with one auth key, and ends or deletes them all. Run: pnpm test:live
+//
+// The identity part has a block of its own, skipped unless ONECLI_LIVE_URL
+// and ONECLI_LIVE_AUTH_KEY are set: an auth key of a vault's identity. It
+// starts one session with no service and ends it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   AgentSession,
+  CreatedAuthKey,
   OneCLI,
   OneCLIApiError,
   OneCLIError,
   SandboxSession,
   type AccessRequest,
   type ListAgentSessionsOptions,
+  type OneCLIIdentity,
   type Service,
   type Vault,
 } from "../../src/index.js";
@@ -26,7 +32,17 @@ const url = process.env.ONECLI_LIVE_URL;
 const key = process.env.ONECLI_LIVE_KEY;
 const approveKey = process.env.ONECLI_LIVE_KEY_APPROVE;
 const otherKey = process.env.ONECLI_LIVE_KEY_OTHER;
+const liveAuthKey = process.env.ONECLI_LIVE_AUTH_KEY;
 const run = url && key ? describe : describe.skip;
+const runIdentity = url && liveAuthKey ? describe : describe.skip;
+
+/** A managing call sent by hand with any bearer: the SDK's identity part has no such call. */
+const makeVaultWith = (bearer: string): Promise<Response> =>
+  fetch(`${url}/v2/vaults`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: "sdk-live-never-made" }),
+  });
 
 const statusOf = async (p: Promise<unknown>): Promise<number> => {
   try {
@@ -403,6 +419,66 @@ run("live: the owner part and a session's own part", () => {
     expect(walkedRequests.sort()).toEqual(all);
   });
 
+  it("makes an identity and an auth key, starts a session with it, and a revoked key answers 401", async () => {
+    if (!vault || !given) throw new Error("setup failed");
+    const made = await oc.identities.create(vault.id, { name: `${tag}-identity`, description: "Made by the SDK's live test." });
+    try {
+      expect(made).toMatchObject({ kind: "vault", vaultId: vault.id, owner: null, paused: false, authKeyCount: 0 });
+      expect((await oc.identities.list(vault.id)).data.map((i) => i.id)).toEqual([made.id]);
+      expect((await oc.identities.list(vault.id, { kind: "computer" })).data.map((i) => i.id)).not.toContain(made.id);
+
+      const authKey = await oc.authKeys.create(made.id, { name: `${tag}-key`, expiresInDays: 1 });
+      expect(authKey).toBeInstanceOf(CreatedAuthKey);
+      expect(JSON.stringify(authKey)).not.toContain(authKey.key);
+      // The list never shows the key itself.
+      const listed = (await oc.authKeys.list(made.id)).data;
+      expect(listed.map((k) => k.id)).toEqual([authKey.id]);
+      expect(JSON.stringify(listed)).not.toContain(authKey.key);
+      // A second key of the same name is refused while the first one lives.
+      const taken: unknown = await oc.authKeys.create(made.id, { name: `${tag}-key` }).catch((e: unknown) => e);
+      expect(taken).toMatchObject({ statusCode: 409, details: [{ issue: "name_taken" }] });
+
+      // The owner part refuses the auth key before any call.
+      expect(() => new OneCLI({ key: authKey.key, url })).toThrow(/OneCLI\.identity\(\)/);
+
+      const identity = OneCLI.identity({ authKey: authKey.key, url });
+      const me = await identity.me();
+      expect(me.identity).toMatchObject({ id: made.id, kind: "vault", vaultId: vault.id, canChange: false });
+      expect(me.authKey).toMatchObject({ id: authKey.id, expiresAt: authKey.expiresAt });
+      // It reaches its one vault, and sees names, never a value.
+      expect((await identity.vaults.list()).data.map((v) => v.id)).toEqual([vault.id]);
+      expect(JSON.stringify((await identity.services.list(vault.id)).data)).not.toContain(`live-test-value-${tag}`);
+      // A managing call answers 403 and says why.
+      const refused = await makeVaultWith(authKey.key);
+      expect(refused.status).toBe(403);
+      expect(JSON.stringify(await refused.json())).toContain("identity_not_allowed");
+
+      // No vault named: the identity has one.
+      const started = await identity.agentSessions.create({ services: [given.id], name: `${tag}-by-identity`, ttlSeconds: 600 });
+      try {
+        expect(started.vaultId).toBe(vault.id);
+        expect(started.startedBy).toMatchObject({ via: "identity", person: null, identity: { id: made.id, kind: "vault" } });
+        // It lists only what it started, and the owner finds those by the identity.
+        expect((await identity.agentSessions.list()).data.map((s) => s.id)).toEqual([started.id]);
+        expect((await oc.agentSessions.list({ identity: made.id })).data.map((s) => s.id)).toEqual([started.id]);
+        if (session) expect(await statusOf(identity.agentSessions.get(session.id))).toBe(404);
+
+        // Revoked: the key answers 401 at once, and the session it started keeps running.
+        await oc.authKeys.revoke(made.id, authKey.id);
+        expect(await statusOf(identity.me())).toBe(401);
+        expect((await oc.agentSessions.get(started.id)).status).toBe("live");
+        expect((await oc.authKeys.list(made.id)).data).toEqual([]);
+      } finally {
+        await oc.agentSessions.end(started.id).catch(() => undefined);
+      }
+    } finally {
+      // Deleting the identity revokes its keys and ends its sessions.
+      await oc.identities.delete(made.id).catch(() => undefined);
+      expect(await statusOf(oc.identities.get(made.id))).toBe(404);
+      cleanup.push(`identity ${made.id}: 404`);
+    }
+  });
+
   (otherKey ? it : it.skip)("another organization's key cannot see what this test made", async () => {
     if (!vault || !given || !session) throw new Error("setup failed");
     const other = new OneCLI({ key: otherKey, url });
@@ -411,5 +487,45 @@ run("live: the owner part and a session's own part", () => {
     expect(await statusOf(other.agentSessions.get(session.id))).toBe(404);
     expect(await statusOf(other.agentSessions.end(session.id))).toBe(404);
     expect(await statusOf(other.agentSessions.create({ vaultId: vault.id, services: "all" }))).toBe(404);
+  });
+});
+
+runIdentity("live: the identity part, with an auth key of a vault's identity", () => {
+  // Made in beforeAll: with no auth key the part throws, and a skipped block still reads its body.
+  let identity: OneCLIIdentity;
+  beforeAll(() => {
+    identity = OneCLI.identity({ authKey: liveAuthKey, url });
+  });
+
+  it("me answers the identity, its organization and the calling auth key", async () => {
+    const me = await identity.me();
+    expect(me.identity).toMatchObject({ kind: "vault", paused: false, canChange: false });
+    expect(typeof me.identity.vaultId).toBe("string");
+    expect(typeof me.organization.id).toBe("string");
+    expect(Date.parse(me.authKey.expiresAt)).toBeGreaterThan(Date.now());
+    expect(JSON.stringify(me)).not.toContain(liveAuthKey);
+  });
+
+  it("starts a session on its own vault with no vault named, and ends it", async () => {
+    const { identity: self } = await identity.me();
+    expect((await identity.vaults.list()).data.map((v) => v.id)).toEqual([self.vaultId]);
+    // No service: the session proves the start, and can reach nothing.
+    const session = await identity.agentSessions.create({ services: [], name: `sdk-live-${Date.now().toString(36)}` });
+    try {
+      expect(session).toBeInstanceOf(AgentSession);
+      expect(session.vaultId).toBe(self.vaultId);
+      expect(session.startedBy).toMatchObject({ via: "identity", identity: { id: self.id } });
+      expect((await identity.agentSessions.get(session.id)).status).toBe("live");
+    } finally {
+      await session.end();
+    }
+    expect((await identity.agentSessions.get(session.id)).status).toBe("ended");
+  });
+
+  it("a managing call answers 403, and the owner part refuses the auth key before any call", async () => {
+    const refused = await makeVaultWith(liveAuthKey ?? "");
+    expect(refused.status).toBe(403);
+    expect(JSON.stringify(await refused.json())).toContain("identity_not_allowed");
+    expect(() => new OneCLI({ key: liveAuthKey, url })).toThrow(/OneCLI\.identity\(\)/);
   });
 });
