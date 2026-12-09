@@ -72,7 +72,7 @@ await sandbox.exec(session.setupCommand);
 
 The session is the same `AgentSession` the owner part answers: see [An agent session for a sandbox](#an-agent-session-for-a-sandbox). The sandbox gets `session.env`, which holds the session's token only. **The auth key never goes into the sandbox.**
 
-- **Which vault.** A vault's identity has one vault, so `vaultId` and `vaultName` can be left out. A computer (the identity `onecli login` makes for a person's computer) reaches every vault its person can use, so it names one. A vault the identity does not reach answers 404.
+- **Which vault.** A vault's identity has one vault, so `vaultId` and `vaultName` can be left out. A computer (the identity `onecli login` makes for a person's computer) reaches every vault its person can use, so it names one. A vault the identity does not reach answers 404. An empty `vaultId` or `vaultName` is refused: leave both out to mean the identity's own vault.
 - **Its own sessions only.** `identity.agentSessions.list()` shows the sessions this identity started, and another one's session answers 404.
 - **No tie to the key.** An auth key always ends (90 days unless set, 365 at most). Its end or its revoke does not end the sessions it started: they belong to the identity.
 - **Paused or deleted.** A person can pause an identity: its auth keys answer 403 (`error.details[0].issue` is `identity_paused`) and its sessions are paused, until it is turned on again. Deleting it revokes its auth keys and ends its sessions. An auth key that ran out, was revoked or belongs to a deleted identity answers 401. A call an identity may not make answers 403 with `identity_not_allowed`.
@@ -193,7 +193,7 @@ await onecli.agentSessions.extend(session.id, { ttlSeconds: 2 * 3600 }); // a ne
 
 Give at most one of the three. Set the lifetime above your longest run: when it ends, the sandbox's calls start to fail. The server counts the time. A session started with a key never ends after the key does: its end is moved in to the key's, and `expiresAt` in the answer says when. Revoking the key ends the sessions it started.
 
-A session is `live`, `paused`, `expired` (its end date passed) or `ended` (someone ended it). A `paused` one is not over, but its token does not work now, because what started it can no longer use the vault: a person who was taken off it, or an identity that is paused. `startedBy` says which (`startedBy.identity.paused`). It works again by itself when the starter can use the vault again, and until then it can still be renamed, changed and ended. One that is paused or over fails the same way everywhere, from the next call on:
+A session is `live`, `paused`, `expired` (its end date passed) or `ended` (someone ended it, its key was revoked, or its identity was deleted). A `paused` one is not over, but its token does not work now, because what started it can no longer use the vault: a person who was taken off it, or an identity that is paused. `startedBy` says which (`startedBy.identity.paused`). It works again by itself when the starter can use the vault again, and until then it can still be renamed, changed and ended. One that is paused or over fails the same way everywhere, from the next call on:
 
 - Through the proxy, the gateway refuses the tunnel with 407. `curl` exits with code 56 (`CONNECT tunnel failed, response 407`), and Node `fetch` throws `TypeError: Request was cancelled` (Node 24 when this was written).
 - `session.baseUrl(host)` and the API answer 401. To the session's own token the API says why in `error.code`: `session_over` (it ended or ran out: start a new one) or `session_paused` (do not start a new one: the same token works again when what started it can use the vault again). `end()` on a paused session throws that 401, because the session is not over. A person, a key or the identity that started it ends it with `agentSessions.end(id)`.
@@ -441,7 +441,7 @@ A call that failed is tried again only when that cannot do its work twice.
 
 **Do not write a retry of your own around `agentSessions.create`.** It shows a token once, so the server cannot give the first answer again. When it fails with no answer (a timeout, a dropped connection), a session may have started whose token nobody holds. List the live sessions (`agentSessions.list({ vault, q: name, status: "live" })`), end the stray one by its name with `agentSessions.end(id)`, and only then start again. Give each session a `name` you can find it by.
 
-**The same holds for `authKeys.create`.** It shows a key once. When it fails with no answer, a key may have been made that nobody holds: list the identity's auth keys (`authKeys.list(identityId)`), revoke the one with your name with `authKeys.revoke(identityId, keyId)`, and only then make another. Two live auth keys of one identity cannot have the same name (409, `name_taken`).
+**The same holds for `authKeys.create`.** It shows a key once. When it fails with no answer, a key may have been made that nobody holds: list the identity's auth keys (`authKeys.list(identityId)`), revoke the one with your name with `authKeys.revoke(identityId, keyId)`, and only then make another. Two live auth keys of one identity cannot have the same name (409, `name_taken`). The same error comes when the server's answer cannot be read: the key may have been made.
 
 Two live sessions on one vault cannot have the same name. A name that a live session on the vault has answers 409, and `error.details[0].issue` is `"name_taken"`, so starting again while the stray one lives fails that way. The name of a session that ended or ran out is free at once.
 
@@ -461,7 +461,7 @@ await onecli.vaults.list({}, { signal: AbortSignal.timeout(5000), maxRetries: 0 
 - Every method of every part takes `{ signal, timeout, maxRetries }` as its last argument (the two waits take `signal` only). Aborting the signal stops the call at once, during a wait too.
 - `idempotencyKey` on a create makes two calls count as one: `vaults.create({ name }, { idempotencyKey })` with the same key gives the first answer again for 24 hours. A key is 1 to 255 letters, digits or signs, with no space.
 - `onResponse` is called after every try with `{ method, path, status, requestId, attempt, durationMs }`, never a header or a body. `status` is `null` for a try that got no answer, so a retry is never silent. Use it to log request ids. Errors carry `requestId` too.
-- A write that is tried again after a lost answer can fail when its first try did the work: a write with `ifMatch` with a version conflict. Ending a session twice is fine: `end()` counts a session that is already over as done.
+- A `DELETE` that is tried again after a lost answer and then answers 404 counts as done: the first try did the work, and what you deleted or revoked is gone. A 404 on the first try is still an error. Another write that is tried again after a lost answer can fail when its first try did the work: a write with `ifMatch` with a version conflict. Ending a session twice is fine: `end()` counts a session that is already over as done.
 
 ## Environment variables
 

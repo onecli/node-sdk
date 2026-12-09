@@ -3,7 +3,7 @@
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatedAuthKey, OneCLI, OneCLIApiError, OneCLIError } from "../src/index.js";
-import type { OneCLIIdentity } from "../src/index.js";
+import type { OneCLIIdentity, RequestOptions } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
 import { authKey, authKeyOf, errorBody, identity, identitySelf } from "./helpers/session.js";
 
@@ -23,6 +23,12 @@ const owner = (): OneCLI => new OneCLI({ key: KEY, url: URL_ });
 const identityPart = (): OneCLIIdentity => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 
 const caught = async (work: Promise<unknown>): Promise<unknown> => work.then(() => "no error", (e: unknown) => e);
+
+const drain = async (walk: AsyncIterable<unknown>): Promise<void> => {
+  for await (const _ of walk) void _;
+};
+
+const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const MAY_HAVE_RUN =
   "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
@@ -47,12 +53,15 @@ describe("identities", () => {
     const names: string[] = [];
     for await (const one of identities.iterate("vlt_1", { kind: "computer" })) names.push(one.name);
     expect(names).toEqual(["nightly-ci", "nightly-ci"]);
+    for await (const one of identities.iterate("vlt_1", { limit: 2 })) names.push(one.name);
     expect(calls.map(line)).toEqual([
       // No kind sent: the server lists the vault's own identities.
       "GET /v2/vaults/vlt_1/identities?limit=5",
       "GET /v2/vaults/vlt_1/identities?kind=computer&limit=5&cursor=c9",
       "GET /v2/vaults/vlt_1/identities?kind=computer",
       "GET /v2/vaults/vlt_1/identities?kind=computer&cursor=c2",
+      // The page size of a walk is the caller's.
+      "GET /v2/vaults/vlt_1/identities?limit=2",
     ]);
   });
 
@@ -107,9 +116,13 @@ describe("identities", () => {
     await expect(owner().identities.update("idn_2", { paused: true })).rejects.toMatchObject({ statusCode: 403 });
   });
 
-  it("refuses an empty id before any call", () => {
+  it("refuses an empty id before any call", async () => {
     const calls = recordFetch();
     const oc = owner();
+    // The one call that shows a key is refused the same way.
+    await expect(oc.authKeys.create("", { name: "x" })).rejects.toThrow("An id is required.");
+    expect(() => oc.authKeys.revoke("", "ak_1")).toThrow("An id is required.");
+    await expect(drain(oc.authKeys.iterate(""))).rejects.toThrow("An id is required.");
     expect(() => oc.identities.list("")).toThrow("An id is required.");
     expect(() => oc.identities.create("", { name: "x" })).toThrow("An id is required.");
     expect(() => oc.identities.get("")).toThrow("An id is required.");
@@ -214,6 +227,22 @@ describe("authKeys", () => {
     expect(`${String(error)} ${inspect(error, { depth: null })} ${JSON.stringify(error)}`).not.toContain(AUTH_KEY);
   });
 
+  it.each([
+    ["an empty body", (): Response => new Response(null, { status: 201 }), "OneCLI answered with no body."],
+    ["a body that is not JSON", (): Response => new Response("<html>", { status: 201 }), "OneCLI answered with a body that is not JSON."],
+    ["no key", (): Response => jsonAnswer(201, authKey()), "OneCLI answered without the auth key."],
+    ["a key that is no auth key", (): Response => jsonAnswer(201, { ...authKey(), key: KEY }), "OneCLI answered without the auth key."],
+    ["a key that is not text", (): Response => jsonAnswer(201, { ...authKey(), key: 7 }), "OneCLI answered without the auth key."],
+    ["no object", (): Response => jsonAnswer(201, null), "OneCLI answered without the auth key."],
+  ])("create refuses a 2xx answer with %s, and says a key may have been made", async (_, answer, words) => {
+    const calls = recordFetch(answer);
+    const error = await caught(owner().authKeys.create("idn_1", { name: "runner" }));
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(error).toMatchObject({ message: expect.stringMatching(new RegExp(`${escape(`${words} ${MAY_HAVE_RUN}`)}$`)) });
+    expect(`${String(error)} ${inspect(error, { depth: null })}`).not.toContain(KEY);
+    expect(calls).toHaveLength(1);
+  });
+
   it("revoke leaves the sessions running unless told to end them", async () => {
     const calls = recordFetch(() => jsonAnswer(204, null));
     const keys = owner().authKeys;
@@ -286,5 +315,119 @@ describe("the identity part", () => {
       code: "forbidden",
       details: [{ issue: "identity_paused" }],
     });
+  });
+});
+
+// A flag that ends sessions or revokes keys is true, false or left out. A
+// caller with no type checker who passes the text "false" must not get "true".
+describe("an option that destroys", () => {
+  const loose = <T>(value: unknown): T => JSON.parse(JSON.stringify(value));
+
+  it.each([
+    ["endSessions", (v: unknown) => owner().authKeys.revoke("idn_1", "ak_1", loose({ endSessions: v }))],
+    ["revokeAuthKeys", (v: unknown) => owner().keys.revoke("k1", loose({ revokeAuthKeys: v }))],
+    ["destroy", (v: unknown) => owner().services.delete("svc_1", loose({ destroy: v }))],
+  ])("%s takes true or false only, and refuses any other value before any call", async (name, call) => {
+    const calls = recordFetch(() => jsonAnswer(204, null));
+    for (const wrong of ["false", "true", 0, 1, null]) {
+      expect(() => call(wrong)).toThrow(`${name} must be true or false.`);
+    }
+    expect(calls).toEqual([]);
+    await call(true);
+    await call(false);
+    expect(calls.map((c) => c.query)).toEqual([{ [name]: "true" }, {}]);
+  });
+});
+
+// A delete is sent again after a lost answer. When the first try did the
+// work, the second finds nothing: that is the call's success.
+describe("a delete that is sent again", () => {
+  const first = (answers: Array<() => Response>): RecordedCall[] => {
+    let tries = 0;
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    return recordFetch(() => {
+      const answer = answers[tries] ?? answers[answers.length - 1];
+      tries += 1;
+      if (!answer) throw new Error("no answer queued");
+      return answer();
+    });
+  };
+  const lost = (): Response => {
+    throw new TypeError("fetch failed");
+  };
+  const gone = (): Response => jsonAnswer(404, errorBody("not_found"));
+
+  const deletes: Array<[string, (oc: OneCLI) => Promise<void>]> = [
+    ["identities.delete", (oc) => oc.identities.delete("idn_1")],
+    ["authKeys.revoke", (oc) => oc.authKeys.revoke("idn_1", "ak_1", { endSessions: true })],
+    ["keys.revoke", (oc) => oc.keys.revoke("k1", { revokeAuthKeys: true })],
+  ];
+
+  it.each(deletes)("%s is done when the try after a lost answer finds nothing", async (_, call) => {
+    const calls = first([lost, gone]);
+    expect(await call(owner())).toBeUndefined();
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each([502, 503, 504])("is done when the try after a %s finds nothing", async (status) => {
+    const calls = first([() => jsonAnswer(status, errorBody("unavailable")), gone]);
+    expect(await owner().authKeys.revoke("idn_1", "ak_1")).toBeUndefined();
+    expect(calls).toHaveLength(2);
+  });
+
+  it.each(deletes)("%s still fails when its first try finds nothing", async (_, call) => {
+    const calls = first([gone]);
+    await expect(call(owner())).rejects.toMatchObject({ statusCode: 404, code: "not_found" });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("still fails when only the limiter answered before: that try never ran", async () => {
+    const calls = first([() => jsonAnswer(429, errorBody("rate_limited"), { "retry-after": "0" }), gone]);
+    await expect(owner().identities.delete("idn_1")).rejects.toMatchObject({ statusCode: 404 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("a read that is sent again and finds nothing still fails: the rule is for a delete", async () => {
+    const calls = first([lost, gone]);
+    await expect(owner().identities.get("idn_1")).rejects.toMatchObject({ statusCode: 404 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("tells onResponse about every try with its real status", async () => {
+    first([lost, gone]);
+    const seen: Array<number | null> = [];
+    const oc = new OneCLI({ key: KEY, url: URL_, onResponse: (info) => seen.push(info.status) });
+    await oc.identities.delete("idn_1");
+    expect(seen).toEqual([null, 404]);
+  });
+});
+
+// Every new call hands its per-call options to the transport. Each option is
+// proven by what the transport does with it, before anything is sent.
+describe("the per-call options of the new calls", () => {
+  const calls: Array<[string, (options: RequestOptions) => Promise<unknown>]> = [
+    ["identities.list", (o) => owner().identities.list("vlt_1", {}, o)],
+    ["identities.iterate", (o) => drain(owner().identities.iterate("vlt_1", {}, o))],
+    ["identities.create", (o) => owner().identities.create("vlt_1", { name: "ci" }, o)],
+    ["identities.get", (o) => owner().identities.get("idn_1", o)],
+    ["identities.update", (o) => owner().identities.update("idn_1", { paused: true }, o)],
+    ["identities.delete", (o) => owner().identities.delete("idn_1", o)],
+    ["authKeys.list", (o) => owner().authKeys.list("idn_1", {}, o)],
+    ["authKeys.iterate", (o) => drain(owner().authKeys.iterate("idn_1", o))],
+    ["authKeys.create", (o) => owner().authKeys.create("idn_1", { name: "runner" }, o)],
+    ["authKeys.revoke", (o) => owner().authKeys.revoke("idn_1", "ak_1", o)],
+    ["keys.revoke", (o) => owner().keys.revoke("k1", o)],
+    ["the identity part's me", (o) => identityPart().me(o)],
+    ["the identity part's vaults.list", (o) => identityPart().vaults.list({}, o)],
+    ["the identity part's services.list", (o) => identityPart().services.list("vlt_1", {}, o)],
+    ["the identity part's agentSessions.create", (o) => identityPart().agentSessions.create({ services: "all" }, o)],
+  ];
+
+  it.each(calls)("%s passes on signal, timeout and maxRetries", async (_, call) => {
+    const sent = recordFetch();
+    await expect(call({ signal: AbortSignal.abort() })).rejects.toThrow("was cancelled");
+    await expect(call({ timeout: 0 })).rejects.toThrow("The timeout must be a whole number of milliseconds above 0.");
+    await expect(call({ maxRetries: -1 })).rejects.toThrow("maxRetries must be a whole number from 0 to 10.");
+    expect(sent).toEqual([]);
   });
 });

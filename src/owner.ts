@@ -4,6 +4,7 @@ import { CreatedAuthKey } from "./auth-key.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import { type Http, IDEMPOTENCY_HEADER, type RequestOptions, seg } from "./http.js";
 import { lifetimeBody } from "./lifetime.js";
+import { tokenKind } from "./token-prefixes.js";
 import type {
   AccessRequest,
   Activity,
@@ -88,6 +89,18 @@ export interface DeleteServiceOptions extends RequestOptions {
 const idem = (o?: IdempotentOptions): Record<string, string> | undefined =>
   o?.idempotencyKey === undefined ? undefined : { [IDEMPOTENCY_HEADER]: o.idempotencyKey };
 
+/**
+ * The query of an option that destroys something: sent only for `true`. A
+ * value that is not a boolean is refused: a caller with no type checker who
+ * passes the text "false" must not get what `true` does.
+ */
+const destroys = (name: string, value: unknown): Record<string, "true" | undefined> => {
+  if (value !== undefined && typeof value !== "boolean") {
+    throw new OneCLIError(`${name} must be true or false.`);
+  }
+  return { [name]: value ? "true" : undefined };
+};
+
 /** Walk every page of a cursor list. */
 export async function* paginate<T>(
   load: (cursor: string | undefined) => Promise<Page<T>>,
@@ -116,6 +129,10 @@ const LOST_START =
 /** The owner part's rule for the vault of a start. */
 const NEEDS_ONE_VAULT = "agentSessions.create needs a vaultId or a vaultName, and not both.";
 
+/** The identity part's rule for a vault that was given and names nothing. */
+const EMPTY_VAULT =
+  "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the identity's own vault.";
+
 /** For a new auth key whose answer never came: the key may exist with nobody holding it. */
 const LOST_AUTH_KEY =
   "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
@@ -125,6 +142,14 @@ const LOST_AUTH_KEY =
  * vault whose name holds the text, so the exact ones are picked out here.
  * Names are not unique: more than one match is an error that lists the ids.
  */
+/** Whether an answer of `authKeys.create` holds the auth key it was made to show. */
+const holdsAuthKey = (answer: unknown): answer is NewAuthKey =>
+  typeof answer === "object" &&
+  answer !== null &&
+  "key" in answer &&
+  typeof answer.key === "string" &&
+  tokenKind(answer.key) === "authKey";
+
 const vaultByName = async (http: Http, name: string, options?: RequestOptions): Promise<Vault> => {
   const wanted = typeof name === "string" ? name.trim() : "";
   if (wanted === "") throw new OneCLIError("A vault name is required.");
@@ -288,7 +313,7 @@ export class Services extends ServiceReads {
     this.#http.json({
       method: "DELETE",
       path: `/v2/services/${seg(id)}`,
-      query: { destroy: options.destroy ? "true" : undefined },
+      query: destroys("destroy", options.destroy),
       options,
     });
 
@@ -399,7 +424,12 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
           : NEEDS_ONE_VAULT,
       );
     }
-    if (!byId && !byName && !this.#vaultOptional) throw new OneCLIError(NEEDS_ONE_VAULT);
+    if (!byId && !byName) {
+      if (!this.#vaultOptional) throw new OneCLIError(NEEDS_ONE_VAULT);
+      // Only both left out means the identity's own vault. An empty one is
+      // most often a variable that was never set.
+      if (vaultId !== undefined || vaultName !== undefined) throw new OneCLIError(EMPTY_VAULT);
+    }
     // Everything that can be refused here is refused before anything is started.
     const sandboxHome = checkHome(home ?? DEFAULT_HOME);
     const lifetime = lifetimeBody({ ttlSeconds, expiresAt, noExpiry });
@@ -567,7 +597,7 @@ export class Keys {
     this.#http.json({
       method: "DELETE",
       path: `/v2/keys/${seg(id)}`,
-      query: { revokeAuthKeys: options.revokeAuthKeys ? "true" : undefined },
+      query: destroys("revokeAuthKeys", options.revokeAuthKeys),
       options,
     });
 }
@@ -655,20 +685,24 @@ export class AuthKeys {
    * Do not put a retry of your own around it either. When it fails with no
    * answer, a key may have been made that nobody holds: list the identity's
    * auth keys, revoke the one with your name, and only then make another.
+   * The same error comes when the server's answer cannot be read.
    *
    * Two live auth keys of one identity cannot have the same name: 409, and
    * `error.details[0].issue` is `"name_taken"`.
    */
-  create = async (identityId: string, input: AuthKeyInput, options?: RequestOptions): Promise<CreatedAuthKey> =>
-    new CreatedAuthKey(
-      await this.#http.json<NewAuthKey>({
-        method: "POST",
-        path: `/v2/identities/${seg(identityId)}/auth-keys`,
-        body: input,
-        ifLost: LOST_AUTH_KEY,
-        options,
-      }),
-    );
+  create = async (identityId: string, input: AuthKeyInput, options?: RequestOptions): Promise<CreatedAuthKey> => {
+    const created = await this.#http.json<unknown>({
+      method: "POST",
+      path: `/v2/identities/${seg(identityId)}/auth-keys`,
+      body: input,
+      ifLost: LOST_AUTH_KEY,
+      options,
+    });
+    // The call ran, so a key exists. An answer without it is refused here,
+    // not later where `key` is read.
+    if (!holdsAuthKey(created)) throw new OneCLIError(`OneCLI answered without the auth key. ${LOST_AUTH_KEY}`);
+    return new CreatedAuthKey(created);
+  };
 
   /**
    * Turn one auth key off for good. It stops at once. The agent sessions it
@@ -678,7 +712,7 @@ export class AuthKeys {
     this.#http.json({
       method: "DELETE",
       path: `/v2/identities/${seg(identityId)}/auth-keys/${seg(keyId)}`,
-      query: { endSessions: options.endSessions ? "true" : undefined },
+      query: destroys("endSessions", options.endSessions),
       options,
     });
 }

@@ -17,7 +17,8 @@ const AUTH_KEY = ["oc", "auth", "speccoverage0123456789"].join("_");
 
 /**
  * One body that every SDK method can read: a page, a session with its own
- * vault and gateway, an access request that a person already answered.
+ * vault and gateway, an access request that a person already answered, a new
+ * auth key.
  */
 const BODY = {
   data: [],
@@ -30,6 +31,7 @@ const BODY = {
   gateway: { address: "gateway.test:443", scheme: "https" },
   status: "allowed",
   token: TOKEN,
+  key: AUTH_KEY,
 };
 
 /** A started agent session request. Its poll collects BODY, a session with its token. */

@@ -318,6 +318,28 @@ describe("agentSessions.create on the identity part", () => {
     expect(calls).toEqual([]);
   });
 
+  it.each([{ vaultId: "" }, { vaultName: "" }, { vaultId: 7 }, { vaultId: null }, { vaultId: "", vaultName: "" }])(
+    "refuses a vault that is given and names nothing (%j): only both left out means its own vault",
+    async (vault) => {
+      const calls = recordFetch();
+      const error = await caught(identity().agentSessions.create(loose({ ...vault, services: "all" })));
+      expect(error).toBeInstanceOf(OneCLIError);
+      expect(error).toMatchObject({
+        message:
+          "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the identity's own vault.",
+      });
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("a 2xx answer that cannot be read says a session may have started", async () => {
+    const calls = recordFetch(() => new Response("<html>", { status: 201 }));
+    const error = await caught(identity().agentSessions.create({ services: "all" }));
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(String(error)).toContain("OneCLI answered with a body that is not JSON. The call may have run: a session may have started.");
+    expect(calls).toHaveLength(1);
+  });
+
   it("the owner part still refuses a start with no vault, before any call", async () => {
     const calls = recordFetch();
     const error = await caught(owner().agentSessions.create(loose({ services: "all" })));

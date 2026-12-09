@@ -139,6 +139,26 @@ describe("the wrong key fails at once", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  // A caller with no type checker: a secret file read as bytes, a number.
+  it.each([
+    ["key", (value: never) => new OneCLI({ key: value })],
+    ["authKey", (value: never) => OneCLI.identity({ authKey: value })],
+    ["token", (value: never) => OneCLI.agentSession({ token: value })],
+  ])("%s that is not text is refused with the package's own error", (name, make) => {
+    const wrong: Array<[unknown, string]> = [[Buffer.from(AUTH_KEY), "object"], [7, "number"], [true, "boolean"]];
+    for (const [value, kind] of wrong) {
+      let error: unknown;
+      try {
+        make(value as never);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(OneCLIError);
+      expect(error).toMatchObject({ message: `${name} must be a string, not ${kind}.` });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("the session's own part refuses an identity's auth key", () => {
     expect(() => OneCLI.agentSession({ token: AUTH_KEY })).toThrow(/an agent session's token \(oc_agent_\.\.\.\)/);
     expect(fetch).not.toHaveBeenCalled();

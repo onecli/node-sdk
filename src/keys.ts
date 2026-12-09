@@ -3,8 +3,19 @@ import { TOKEN_CHARS, tokenKind } from "./token-prefixes.js";
 
 const TOKEN_RE = new RegExp(`^[${TOKEN_CHARS}]+$`);
 
+/**
+ * A key or token is text. The types say so, a caller with no type checker
+ * may not: a file read as bytes, a number. The value is never in the message.
+ */
+const assertText = (value: unknown, option: string): void => {
+  if (typeof value !== "string") {
+    throw new OneCLIError(`${option} must be a string, not ${typeof value}.`);
+  }
+};
+
 /** The owner part takes a managing key. Fails before any call. */
 export const assertOwnerKey = (key: string): void => {
+  assertText(key, "key");
   const kind = tokenKind(key);
   if (kind === "session") {
     throw new OneCLIError(
@@ -25,6 +36,7 @@ export const assertOwnerKey = (key: string): void => {
 
 /** The session's own part takes a session's token only. Fails before any call. */
 export const assertSessionToken = (token: string): void => {
+  assertText(token, "token");
   if (token.trim() === "") {
     throw new OneCLIError(
       "No agent session token: pass one to OneCLI.agentSession({ token }) or set ONECLI_AGENT_TOKEN.",
@@ -42,6 +54,7 @@ export const assertSessionToken = (token: string): void => {
 
 /** The identity part takes an identity's auth key only. Fails before any call. */
 export const assertAuthKey = (authKey: string): void => {
+  assertText(authKey, "authKey");
   if (authKey.trim() === "") {
     throw new OneCLIError("No auth key: pass one to OneCLI.identity({ authKey }) or set ONECLI_AUTH_KEY.");
   }

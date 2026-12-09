@@ -69,7 +69,7 @@ export type AgentSessionDetails = S["AgentSession"];
  * now, because its starter can no longer use this vault: a person taken off
  * it, or an identity that is paused. It works again by itself when the
  * starter can, and until then it can still be renamed, changed and ended. expired: its end date has passed. ended:
- * someone ended it, or its key was revoked.
+ * someone ended it, its key was revoked, or its identity was deleted.
  */
 export type AgentSessionStatus = S["AgentSession"]["status"];
 /** One thing a session may use: a service of its vault, or a paired password manager. */
