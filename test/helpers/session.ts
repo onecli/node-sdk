@@ -93,9 +93,9 @@ export const authKey = (change: Partial<AuthKey> = {}): AuthKey => ({
   ...change,
 });
 
-/** What `GET /v2/identity` answers. An identity that reads itself may change nothing. */
+/** What `GET /v2/identity` answers. An identity that reads itself may change nothing and is not told who made it. */
 export const identitySelf = (change: Partial<IdentitySelf> = {}): IdentitySelf => ({
-  identity: identity({ canChange: false }),
+  identity: identity({ canChange: false, createdBy: { person: null, keyName: null } }),
   organization: { id: "org_1", name: "Acme", slug: "acme" },
   authKey: { id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z" },
   ...change,
