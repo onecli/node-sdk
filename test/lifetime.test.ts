@@ -1,61 +1,62 @@
 import { describe, expect, it } from "vitest";
 import { OneCLIError } from "../src/errors.js";
-import { DEFAULT_TTL_SECONDS, MAX_TTL_SECONDS, MIN_TTL_SECONDS, resolveExpiry, type LifetimeInput } from "../src/lifetime.js";
+import { lifetimeBody, MAX_TTL_SECONDS, MIN_TTL_SECONDS, type LifetimeInput } from "../src/lifetime.js";
 
-const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
-const at = (ms: number): string => new Date(NOW + ms).toISOString();
-const CUSHION = 15_000;
+/** A value that did not come through the type checker, as plain JavaScript could send it. */
+const loose = (value: unknown): LifetimeInput => JSON.parse(JSON.stringify(value));
 
-describe("an agent's lifetime", () => {
-  it("is one hour when nothing is given", () => {
-    expect(DEFAULT_TTL_SECONDS).toBe(3600);
-    expect(resolveExpiry({}, NOW)).toBe(at(3600_000 + CUSHION));
+describe("an agent session's lifetime", () => {
+  it("sends nothing when nothing is given: the server gives one hour", () => {
+    expect(lifetimeBody({})).toEqual({});
   });
 
-  it("is one hour too when noExpiry is false", () => {
-    expect(resolveExpiry({ noExpiry: false }, NOW)).toBe(at(3600_000 + CUSHION));
+  it("sends ttlSeconds as expiresIn: the server counts the time, not this clock", () => {
+    expect(lifetimeBody({ ttlSeconds: MIN_TTL_SECONDS })).toEqual({ expiresIn: 300 });
+    expect(lifetimeBody({ ttlSeconds: 7200 })).toEqual({ expiresIn: 7200 });
+    expect(lifetimeBody({ ttlSeconds: MAX_TTL_SECONDS })).toEqual({ expiresIn: 7_776_000 });
   });
-
-  it("never expires only when noExpiry: true is written", () => {
-    expect(resolveExpiry({ noExpiry: true }, NOW)).toBeUndefined();
-  });
-
-  it("turns ttlSeconds into a moment, a little long so the shortest one passes the server's check", () => {
-    expect(resolveExpiry({ ttlSeconds: MIN_TTL_SECONDS }, NOW)).toBe(at(300_000 + CUSHION));
-    expect(resolveExpiry({ ttlSeconds: 7200 }, NOW)).toBe(at(7200_000 + CUSHION));
-  });
-
-  it("sends the longest lifetime a little short, so it passes the server's check too", () => {
-    expect(resolveExpiry({ ttlSeconds: MAX_TTL_SECONDS }, NOW)).toBe(at(MAX_TTL_SECONDS * 1000 - CUSHION));
-  });
-
-  it.each([0, -1, 299, 300.5, MAX_TTL_SECONDS + 1, Number.NaN, Number.POSITIVE_INFINITY])(
-    "refuses ttlSeconds %s, and 0 never means forever",
-    (ttlSeconds) => {
-      expect(() => resolveExpiry({ ttlSeconds }, NOW)).toThrow(/ttlSeconds must be a whole number from 300/);
-    },
-  );
 
   it("passes expiresAt on: a Date as ISO 8601, a string as it is", () => {
-    expect(resolveExpiry({ expiresAt: new Date(NOW + 60_000) }, NOW)).toBe(at(60_000));
-    expect(resolveExpiry({ expiresAt: "2026-12-24T00:00:00Z" }, NOW)).toBe("2026-12-24T00:00:00Z");
+    expect(lifetimeBody({ expiresAt: new Date("2026-12-24T00:00:00Z") })).toEqual({
+      expiresAt: "2026-12-24T00:00:00.000Z",
+    });
+    expect(lifetimeBody({ expiresAt: "2026-12-24T00:00:00Z" })).toEqual({ expiresAt: "2026-12-24T00:00:00Z" });
+  });
+
+  it("has no end only when noExpiry: true is written", () => {
+    expect(lifetimeBody({ noExpiry: true })).toEqual({ noExpiry: true });
+  });
+
+  it.each([
+    ["false", { noExpiry: false }],
+    ["the word yes", { noExpiry: "yes" }],
+    ["1", { noExpiry: 1 }],
+  ])("refuses a noExpiry that is not true: %s", (_name, input) => {
+    expect(() => lifetimeBody(loose(input))).toThrow("noExpiry must be true");
   });
 
   it("refuses a date that is not one", () => {
-    expect(() => resolveExpiry({ expiresAt: new Date(Number.NaN) }, NOW)).toThrow("expiresAt is not a valid date.");
-    expect(() => resolveExpiry({ expiresAt: " " }, NOW)).toThrow("expiresAt is empty.");
+    expect(() => lifetimeBody({ expiresAt: new Date("nope") })).toThrow("not a valid date");
+    expect(() => lifetimeBody({ expiresAt: "  " })).toThrow("empty");
+    expect(() => lifetimeBody(loose({ expiresAt: 42 }))).toThrow(OneCLIError);
   });
 
-  it.each<LifetimeInput>([
-    { ttlSeconds: 600, expiresAt: new Date(NOW + 600_000) },
-    { ttlSeconds: 600, noExpiry: true },
-    { expiresAt: "2026-12-24T00:00:00Z", noExpiry: true },
+  it.each([0, 299, MAX_TTL_SECONDS + 1, 600.5, Number.NaN, Number.POSITIVE_INFINITY, -600])(
+    "refuses ttlSeconds %s before any call",
+    (ttlSeconds) => {
+      expect(() => lifetimeBody({ ttlSeconds })).toThrow("ttlSeconds must be a whole number from 300");
+    },
+  );
+
+  it("refuses ttlSeconds that is text", () => {
+    expect(() => lifetimeBody(loose({ ttlSeconds: "600" }))).toThrow(OneCLIError);
+  });
+
+  it.each([
+    [{ ttlSeconds: 600, expiresAt: "2026-12-24T00:00:00Z" }],
+    [{ ttlSeconds: 600, noExpiry: true }],
+    [{ expiresAt: "2026-12-24T00:00:00Z", noExpiry: true }],
   ])("refuses two lifetimes at once: %j", (input) => {
-    expect(() => resolveExpiry(input, NOW)).toThrow("Give only one of ttlSeconds, expiresAt and noExpiry.");
-  });
-
-  it("refuses a noExpiry that is not true or false, such as the word yes", () => {
-    const loose: LifetimeInput = JSON.parse('{"noExpiry":"yes"}');
-    expect(() => resolveExpiry(loose, NOW)).toThrow(OneCLIError);
+    expect(() => lifetimeBody(loose(input))).toThrow("only one of ttlSeconds, expiresAt and noExpiry");
   });
 });

@@ -15,15 +15,22 @@ jobs:
         node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
+      # src/v2/openapi.ts is generated from the pinned openapi/v2.json.
+      # Generating it again must change nothing.
+      - name: Check the generated types match the pinned spec
+        run: pnpm run gen:types && git diff --exit-code -- src/v2/openapi.ts
       - run: pnpm run typecheck
       - run: pnpm run test
       - run: pnpm run build
       - run: pnpm run check:publint
       - run: pnpm run check:types
       - run: pnpm run check:package
+      # The SDK's own API calls must not go through the gateway's proxy.
+      # Run on the built package, through a real stand-in proxy.
+      - run: pnpm run check:proxy

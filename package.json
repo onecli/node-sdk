@@ -1,7 +1,7 @@
 {
   "name": "@onecli-sh/sdk",
   "version": "4.2.0",
-  "description": "Official Node.js SDK for OneCLI: manage vaults, items and agents, and let an agent see what it can use.",
+  "description": "Official Node.js SDK for OneCLI: manage vaults and services, start agent sessions for the services you choose, and let an agent see what it can use and ask for more.",
   "type": "commonjs",
   "sideEffects": false,
   "main": "./lib/index.js",
@@ -38,7 +38,8 @@
     "test:live": "vitest run -c vitest.live.config.ts",
     "check:publint": "publint",
     "check:types": "attw --pack .",
-    "check:package": "bash scripts/check-package.sh"
+    "check:package": "bash scripts/check-package.sh",
+    "check:proxy": "node scripts/check-proxy-rule.mjs"
   },
   "keywords": [
     "onecli",

@@ -3,140 +3,237 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
-  AgentSignup,
-  ConnectedAgent,
-  CreateAgentInput,
-  CreatedAgent,
-  Item,
-  KeptAgent,
+  AccessRequest,
+  AccessRequestAsk,
+  OwnService,
+  AgentSession,
+  AgentSessionDetails,
+  AgentSessionRequest,
+  AgentSessionService,
+  AgentSessionStatus,
+  AgentSessionSummary,
+  ApiErrorCode,
+  ExtendAgentSessionInput,
   OneCLI,
-  OneCLIAgent,
+  OneCLIAgentSession,
+  OneCLIApiError,
   Page,
-  SandboxAgent,
-  StartAgentSignupInput,
+  RequestSessionInput,
+  SandboxSession,
+  Service,
+  ServiceKind,
+  Source,
+  StartAgentSessionInput,
+  StartedAgentSession,
   Vault,
-  VaultDetail,
 } from "../src/index.js";
 
 const soon = new Date(0);
 
 export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void> => {
+  // The services are required: ids, or the word all. Never a default.
+  const some: StartAgentSessionInput = { vaultId: "v1", services: ["s1", "s2"] };
+  const all: StartAgentSessionInput = { vaultId: "v1", services: "all" };
+  const none: StartAgentSessionInput = { vaultId: "v1", services: [] };
+  // @ts-expect-error services is required: leaving it out never means all
+  const noServices: StartAgentSessionInput = { vaultId: "v1" };
+  // @ts-expect-error services is ids or the word all, no other word
+  const oddWord: StartAgentSessionInput = { vaultId: "v1", services: "every" };
+  // @ts-expect-error undefined is not a list of services
+  const undefinedServices: StartAgentSessionInput = { vaultId: "v1", services: undefined };
+  // @ts-expect-error the call itself refuses an input with no services
+  void onecli.agentSessions.create({ vaultName: "Production" });
+
   // One vault, by id or by name.
-  const byId: CreateAgentInput = { vaultId: "v1" };
-  const byName: CreateAgentInput = { vaultName: "Production" };
+  const byName: StartAgentSessionInput = { vaultName: "Production", services: "all" };
   // @ts-expect-error a vault is required
-  const noVault: CreateAgentInput = { name: "bot" };
+  const noVault: StartAgentSessionInput = { name: "bot", services: "all" };
   // @ts-expect-error not both a vaultId and a vaultName
-  const twoVaults: CreateAgentInput = { vaultId: "v1", vaultName: "Production" };
+  const twoVaults: StartAgentSessionInput = { vaultId: "v1", vaultName: "Production", services: "all" };
 
   // At most one lifetime.
-  const hour: CreateAgentInput = { vaultId: "v1" };
-  const ttl: CreateAgentInput = { vaultId: "v1", ttlSeconds: 600 };
-  const until: CreateAgentInput = { vaultId: "v1", expiresAt: soon };
-  const untilText: CreateAgentInput = { vaultId: "v1", expiresAt: "2026-12-24T00:00:00Z" };
-  const forever: CreateAgentInput = { vaultId: "v1", noExpiry: true };
+  const ttl: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSeconds: 600 };
+  const until: StartAgentSessionInput = { vaultId: "v1", services: "all", expiresAt: soon };
+  const untilText: StartAgentSessionInput = { vaultId: "v1", services: "all", expiresAt: "2026-12-24T00:00:00Z" };
+  const forever: StartAgentSessionInput = { vaultId: "v1", services: "all", noExpiry: true };
+  // @ts-expect-error noExpiry is true or left out
+  const notForever: StartAgentSessionInput = { vaultId: "v1", services: "all", noExpiry: false };
   // @ts-expect-error not both ttlSeconds and expiresAt
-  const twoLifetimes: CreateAgentInput = { vaultId: "v1", ttlSeconds: 600, expiresAt: soon };
+  const twoLifetimes: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSeconds: 600, expiresAt: soon };
   // @ts-expect-error not both ttlSeconds and noExpiry
-  const ttlAndForever: CreateAgentInput = { vaultId: "v1", ttlSeconds: 600, noExpiry: true };
+  const ttlAndForever: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSeconds: 600, noExpiry: true };
   // @ts-expect-error not both expiresAt and noExpiry
-  const untilAndForever: CreateAgentInput = { vaultId: "v1", expiresAt: soon, noExpiry: true };
+  const untilAndForever: StartAgentSessionInput = { vaultId: "v1", services: "all", expiresAt: soon, noExpiry: true };
   // @ts-expect-error ttlSeconds is a number
-  const ttlText: CreateAgentInput = { vaultId: "v1", ttlSeconds: "600" };
+  const ttlText: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSeconds: "600" };
 
-  // The words that describe an agent.
-  const labelled: CreateAgentInput = {
+  // The words that describe the agent, and the password managers it may read.
+  const labelled: StartAgentSessionInput = {
     vaultName: "Production",
+    services: ["s1"],
+    sourceIds: ["src1"],
     name: "nightly",
     runtime: "docker",
-    host: "box-7",
     provider: "e2b",
     kind: "claude",
     home: "/home/agent/.onecli",
     ttlSeconds: 900,
   };
-  // @ts-expect-error runtime is one of the four the server knows
-  const oddRuntime: CreateAgentInput = { vaultId: "v1", runtime: "plan9" };
   // @ts-expect-error a field the call does not have
-  const typo: CreateAgentInput = { vaultId: "v1", ttlSecond: 600 };
+  const typo: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSecond: 600 };
+  // @ts-expect-error the server takes no host label any more
+  const withHost: StartAgentSessionInput = { vaultId: "v1", services: "all", host: "box-7" };
 
-  void [byId, byName, noVault, twoVaults, hour, ttl, until, untilText, forever];
-  void [twoLifetimes, ttlAndForever, untilAndForever, ttlText, labelled, oddRuntime, typo];
+  void [some, all, none, noServices, oddWord, undefinedServices, byName, noVault, twoVaults, ttl, until, untilText];
+  void [forever, notForever, twoLifetimes, ttlAndForever, untilAndForever, ttlText, labelled, typo, withHost];
 
-  // With no held credential the answer always has a credential.
-  expectTypeOf(onecli.agents.create(byId)).resolves.toEqualTypeOf<ConnectedAgent>();
-  expectTypeOf(onecli.agents.create(byName, { signal, timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<ConnectedAgent>();
-  // With one, the server may answer the agent the place already holds.
-  expectTypeOf(onecli.agents.create(byId, { heldCredential: "x" })).resolves.toEqualTypeOf<ConnectedAgent | KeptAgent>();
-  expectTypeOf(onecli.agents.create(byId, { heldCredential: "x", replace: true, signal })).resolves.toEqualTypeOf<
-    ConnectedAgent | KeptAgent
-  >();
+  // create answers the session with its token. Every read answers plain data with none.
+  expectTypeOf(onecli.agentSessions.create(some)).resolves.toEqualTypeOf<AgentSession>();
+  expectTypeOf(onecli.agentSessions.create(byName, { signal, timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<AgentSession>();
+  expectTypeOf(onecli.agentSessions.get("s1")).resolves.toEqualTypeOf<AgentSessionDetails>();
+  expectTypeOf(onecli.agentSessions.list({ vault: "v1", q: "nightly", service: "s1", status: "live" })).resolves.toEqualTypeOf<Page<AgentSessionSummary>>();
+  expectTypeOf(onecli.agentSessions.rename("s1", { name: "n" })).resolves.toEqualTypeOf<AgentSessionDetails>();
+  expectTypeOf(onecli.agentSessions.addService("s1", "svc1", { signal })).resolves.toEqualTypeOf<void>();
+  expectTypeOf(onecli.agentSessions.removeService("s1", "svc1")).resolves.toEqualTypeOf<void>();
+  expectTypeOf(onecli.agentSessions.end("s1")).resolves.toEqualTypeOf<void>();
+  // @ts-expect-error the list filter knows live and ended only
+  void onecli.agentSessions.list({ status: "expired" });
+  // @ts-expect-error paused is not a filter: live gives the paused ones too
+  void onecli.agentSessions.list({ status: "paused" });
+
+  // A new end is exactly one of the three.
+  const longer: ExtendAgentSessionInput = { ttlSeconds: 7200 };
+  const untilThen: ExtendAgentSessionInput = { expiresAt: soon };
+  const noEnd: ExtendAgentSessionInput = { noExpiry: true };
+  // @ts-expect-error extend needs a new end
+  const nothing: ExtendAgentSessionInput = {};
+  // @ts-expect-error not two ends
+  const twoEnds: ExtendAgentSessionInput = { ttlSeconds: 7200, noExpiry: true };
+  void [longer, untilThen, noEnd, nothing, twoEnds];
+  expectTypeOf(onecli.agentSessions.extend("s1", longer)).resolves.toEqualTypeOf<AgentSessionDetails>();
+
+  // Access requests, as a person or a key with approve answers them.
+  // @ts-expect-error a state the server does not have
+  void onecli.accessRequests.list({ status: "waiting" });
+  expectTypeOf(onecli.accessRequests.list({ vault: "v1", session: "s1", status: "pending" }, { signal })).resolves.toEqualTypeOf<Page<AccessRequest>>();
+  expectTypeOf(onecli.accessRequests.get("r1")).resolves.toEqualTypeOf<AccessRequest>();
+  expectTypeOf(onecli.accessRequests.allow("r1")).resolves.toEqualTypeOf<AccessRequest>();
+  expectTypeOf(onecli.accessRequests.allow("r1", { serviceId: "svc1" }, { signal })).resolves.toEqualTypeOf<AccessRequest>();
+  expectTypeOf(onecli.accessRequests.deny("r1", { signal })).resolves.toEqualTypeOf<AccessRequest>();
 
   // The per-call options are the last argument of every kind of method.
   expectTypeOf(onecli.vaults.list({ q: "pr" }, { signal })).resolves.toEqualTypeOf<Page<Vault>>();
   expectTypeOf(onecli.vaults.getByName("Production", { timeout: 2000 })).resolves.toEqualTypeOf<Vault>();
   expectTypeOf(onecli.vaults.create({ name: "Prod" }, { idempotencyKey: "k", maxRetries: 3 })).resolves.toEqualTypeOf<Vault>();
-  expectTypeOf(onecli.items.update("i1", { name: "n" }, { ifMatch: 3, signal })).resolves.toEqualTypeOf<Item>();
-  expectTypeOf(onecli.items.delete("i1", { destroy: true, signal })).resolves.toEqualTypeOf<void>();
+  expectTypeOf(onecli.vaults.sources("v1", { limit: 5 }, { signal })).resolves.toEqualTypeOf<Page<Source>>();
+  expectTypeOf(onecli.services.update("i1", { name: "n" }, { ifMatch: 3, signal })).resolves.toEqualTypeOf<Service>();
+  expectTypeOf(onecli.services.delete("i1", { destroy: true, signal })).resolves.toEqualTypeOf<void>();
   // @ts-expect-error setValue needs the version that was read
-  void onecli.items.setValue("i1", "made-up-value", { signal });
+  void onecli.services.setValue("i1", "made-up-value", { signal });
   // @ts-expect-error an option the calls do not have
   void onecli.vaults.get("v1", { retries: 2 });
 };
 
-export const signUpShapes = async (
-  signUp: typeof OneCLI.signUp,
-  me: OneCLIAgent,
-  signup: AgentSignup,
+export const sessionShapes = async (
+  requestSession: typeof OneCLI.requestSession,
+  me: OneCLIAgentSession,
+  request: AgentSessionRequest,
   signal: AbortSignal,
 ): Promise<void> => {
-  // A sign-up says what the agent is. The person picks the vault.
-  const words: StartAgentSignupInput = { name: "bot", runtime: "linux", kind: "claude", home: "/tmp/x" };
-  const none: StartAgentSignupInput = {};
-  // @ts-expect-error the person who approves picks the vault, not the sign-up
-  const withVault: StartAgentSignupInput = { vaultId: "v1" };
-  // @ts-expect-error runtime is one of the four the server knows
-  const oddRuntime: StartAgentSignupInput = { runtime: "plan9" };
-  void [words, none, withVault, oddRuntime];
+  // A request says what the agent is. The person picks the vault and the services.
+  const words: RequestSessionInput = { name: "bot", runtime: "linux", kind: "claude", home: "/tmp/x" };
+  const none: RequestSessionInput = {};
+  // @ts-expect-error the person who approves picks the vault, not the request
+  const withVault: RequestSessionInput = { vaultId: "v1" };
+  // @ts-expect-error the person who approves picks the services, not the request
+  const withServices: RequestSessionInput = { services: "all" };
+  void [words, none, withVault, withServices];
 
-  expectTypeOf(signUp(words, { url: "https://api.test", timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<AgentSignup>();
-  expectTypeOf(signUp()).resolves.toEqualTypeOf<AgentSignup>();
-  // @ts-expect-error a sign-up takes no credential: it is how an agent gets one
-  void signUp({}, { credential: "x" });
-  expectTypeOf(signup.wait({ signal })).resolves.toEqualTypeOf<SandboxAgent>();
-  expectTypeOf(signup.wait()).resolves.toEqualTypeOf<SandboxAgent>();
-  expectTypeOf(me.sandbox({ home: "/tmp/x", signal, timeout: 5000, maxRetries: 1 })).resolves.toEqualTypeOf<SandboxAgent>();
-  expectTypeOf(me.sandbox()).resolves.toEqualTypeOf<SandboxAgent>();
+  expectTypeOf(requestSession(words, { url: "https://api.test", timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<AgentSessionRequest>();
+  expectTypeOf(requestSession()).resolves.toEqualTypeOf<AgentSessionRequest>();
+  // @ts-expect-error a request takes no token: it is how an agent gets one
+  void requestSession({}, { token: "x" });
+  expectTypeOf(request.wait({ signal })).resolves.toEqualTypeOf<AgentSession>();
+  expectTypeOf(request.wait()).resolves.toEqualTypeOf<AgentSession>();
+  expectTypeOf(me.sandbox({ home: "/tmp/x", signal, timeout: 5000, maxRetries: 1 })).resolves.toEqualTypeOf<SandboxSession>();
+  expectTypeOf(me.sandbox()).resolves.toEqualTypeOf<SandboxSession>();
+  expectTypeOf(me.services({ limit: 5 })).resolves.toEqualTypeOf<Page<OwnService>>();
+  expectTypeOf(me.end()).resolves.toEqualTypeOf<void>();
+
+  // A session asks for one more service, or for more time. Never both, never neither.
+  const forService: AccessRequestAsk = { service: "github", reason: "to open the pull request" };
+  const forTime: AccessRequestAsk = { moreSeconds: 3600 };
+  // @ts-expect-error not both a service and more time
+  const both: AccessRequestAsk = { service: "github", moreSeconds: 3600 };
+  // @ts-expect-error one of the two is required
+  const neither: AccessRequestAsk = { reason: "please" };
+  void [forService, forTime, both, neither];
+  expectTypeOf(me.request(forService, { signal })).resolves.toEqualTypeOf<AccessRequest>();
+  expectTypeOf(me.getRequest("r1")).resolves.toEqualTypeOf<AccessRequest>();
+  expectTypeOf(me.waitForRequest("r1", { timeoutSeconds: 60, signal })).resolves.toEqualTypeOf<AccessRequest>();
+  // @ts-expect-error request takes what to ask for, not a bare word
+  void me.request("github");
+  // @ts-expect-error a session can never give itself a service
+  void me.addService;
 };
 
 describe("the types", () => {
-  it("keep code written for 4.0 compiling", () => {
-    // The new agent has every field of the old answer.
-    expectTypeOf<ConnectedAgent>().toExtend<CreatedAgent>();
-    // The old name of a vault read is the same type now.
-    expectTypeOf<VaultDetail>().toEqualTypeOf<Vault>();
+  it("give a started session every field of the server's answer but the token as data", () => {
+    expectTypeOf<AgentSession>().toExtend<Omit<StartedAgentSession, "token" | "services">>();
+    expectTypeOf<AgentSession["services"]>().toEqualTypeOf<readonly AgentSessionService[]>();
+    expectTypeOf<AgentSession["token"]>().toEqualTypeOf<string>();
+    // Plain data that is read later never has a token.
+    expectTypeOf<AgentSessionDetails>().not.toHaveProperty("token");
+    expectTypeOf<AgentSessionSummary>().not.toHaveProperty("token");
+    expectTypeOf<AgentSessionSummary>().not.toHaveProperty("services");
+    // Four states, on the list and on one session alike.
+    expectTypeOf<AgentSessionStatus>().toEqualTypeOf<"live" | "paused" | "expired" | "ended">();
+    expectTypeOf<AgentSessionSummary["status"]>().toEqualTypeOf<AgentSessionStatus>();
   });
 
-  it("give the agent its sandbox members", () => {
-    expectTypeOf<ConnectedAgent["env"]>().toEqualTypeOf<Record<string, string>>();
-    expectTypeOf<ConnectedAgent["setupCommand"]>().toEqualTypeOf<string>();
-    expectTypeOf<ConnectedAgent["allowHosts"]>().toEqualTypeOf<string[]>();
-    expectTypeOf<ConnectedAgent["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
-    expectTypeOf<ConnectedAgent["disconnect"]>().toEqualTypeOf<() => Promise<void>>();
-    expectTypeOf<ConnectedAgent>().toExtend<AsyncDisposable>();
+  it("give the session its sandbox members and its end", () => {
+    expectTypeOf<AgentSession["env"]>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<AgentSession["setupCommand"]>().toEqualTypeOf<string>();
+    expectTypeOf<AgentSession["allowHosts"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<AgentSession["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
+    expectTypeOf<AgentSession["end"]>().toEqualTypeOf<() => Promise<void>>();
+    expectTypeOf<AgentSession>().toExtend<AsyncDisposable>();
+    expectTypeOf<AgentSession>().not.toHaveProperty("credential");
+    expectTypeOf<AgentSession>().not.toHaveProperty("disconnect");
   });
 
-  it("give the agent a sandbox answers the same members, and no way to disconnect", () => {
-    expectTypeOf<ConnectedAgent>().toExtend<SandboxAgent>();
-    expectTypeOf<SandboxAgent["env"]>().toEqualTypeOf<Record<string, string>>();
-    expectTypeOf<SandboxAgent["setupCommand"]>().toEqualTypeOf<string>();
-    expectTypeOf<SandboxAgent["allowHosts"]>().toEqualTypeOf<string[]>();
-    expectTypeOf<SandboxAgent["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
-    expectTypeOf<SandboxAgent["credential"]>().toEqualTypeOf<string>();
-    expectTypeOf<SandboxAgent["expiresAt"]>().toEqualTypeOf<string | null>();
-    expectTypeOf<SandboxAgent>().not.toHaveProperty("disconnect");
-    expectTypeOf<AgentSignup>().not.toHaveProperty("pollToken");
-    expectTypeOf<AgentSignup["userCode"]>().toEqualTypeOf<string>();
-    expectTypeOf<AgentSignup["interval"]>().toEqualTypeOf<number>();
+  it("give a session whose token you hold the same members, and no end by scope", () => {
+    expectTypeOf<AgentSession>().toExtend<SandboxSession>();
+    expectTypeOf<SandboxSession["env"]>().toEqualTypeOf<Record<string, string>>();
+    expectTypeOf<SandboxSession["setupCommand"]>().toEqualTypeOf<string>();
+    expectTypeOf<SandboxSession["allowHosts"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<SandboxSession["baseUrl"]>().toEqualTypeOf<(host: string) => string>();
+    expectTypeOf<SandboxSession["token"]>().toEqualTypeOf<string>();
+    expectTypeOf<SandboxSession["expiresAt"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<SandboxSession["end"]>().toEqualTypeOf<() => Promise<void>>();
+    expectTypeOf<SandboxSession>().not.toExtend<AsyncDisposable>();
+    expectTypeOf<AgentSessionRequest>().not.toHaveProperty("pollToken");
+    expectTypeOf<AgentSessionRequest["userCode"]>().toEqualTypeOf<string>();
+    expectTypeOf<AgentSessionRequest["interval"]>().toEqualTypeOf<number>();
+  });
+
+  it("keep a vault's kinds of service apart from what a session may hold", () => {
+    // A vault's service is an app or a key. Only a session's own list also has a source.
+    expectTypeOf<ServiceKind>().toEqualTypeOf<"app" | "api_key" | "llm_key">();
+    expectTypeOf<OwnService["kind"]>().toEqualTypeOf<"app" | "api_key" | "llm_key">();
+    expectTypeOf<AgentSessionService["kind"]>().toEqualTypeOf<"app" | "api_key" | "llm_key" | "source">();
+    // true: a service of the organization shared with the vault, not the vault's own.
+    expectTypeOf<AgentSessionService["shared"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Service>().toHaveProperty("app");
+    expectTypeOf<Service>().not.toHaveProperty("service");
+  });
+
+  it("type an API error's code as the codes the API names, and as any other string", () => {
+    expectTypeOf<OneCLIApiError["code"]>().toEqualTypeOf<ApiErrorCode | (string & {})>();
+    expectTypeOf<"not_found">().toMatchTypeOf<ApiErrorCode>();
+    // A code a newer server answers is still a code.
+    expectTypeOf<"a_code_from_later">().toMatchTypeOf<OneCLIApiError["code"]>();
+    // Wider than the list, or an editor would offer nothing and a comparison would be all there is.
+    expectTypeOf<OneCLIApiError["code"]>().not.toEqualTypeOf<string>();
   });
 });

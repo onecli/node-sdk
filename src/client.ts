@@ -1,32 +1,42 @@
-import { checkHome, DEFAULT_AGENT_HOME } from "./agent-env.js";
+import { startSessionRequest, type AgentSessionRequest } from "./agent-session-request.js";
+import { checkHome, DEFAULT_HOME } from "./session-env.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import {
   DEFAULT_TIMEOUT,
   DEFAULT_URL,
   Http,
   type HttpSettings,
+  realClock,
   type RequestOptions,
   type ResponseInfo,
+  seg,
 } from "./http.js";
-import { assertAgentCredential, assertConnectToken, assertOwnerKey } from "./keys.js";
-import { LegacyV1 } from "./legacy.js";
-import { Activities, Agents, Approvals, createAgent, Items, Keys, OrgRules, paginate, Vaults } from "./owner.js";
+import { assertSessionToken, assertOwnerKey } from "./keys.js";
+import { MAX_TTL_SECONDS } from "./lifetime.js";
+import {
+  AccessRequests,
+  Activities,
+  AgentSessions,
+  Approvals,
+  Keys,
+  OrgRules,
+  paginate,
+  Services,
+  Vaults,
+} from "./owner.js";
 import { DEFAULT_MAX_RETRIES } from "./retry.js";
-import { SandboxAgent } from "./sandbox-agent.js";
-import { type AgentSignup, startSignup } from "./signup.js";
+import { endOwnSession, SandboxSession } from "./sandbox-session.js";
 import type {
-  AgentCheck,
-  AgentCheckUnknown,
-  AgentItem,
-  AgentItemRequest,
-  AgentSelf,
-  ConnectAgentInput,
-  CreatedAgent,
-  KeptAgent,
+  AccessRequest,
+  AccessRequestAsk,
+  SessionCheck,
+  SessionCheckUnknown,
+  OwnService,
+  AgentSessionSelf,
   Health,
   Page,
   PageOptions,
-  StartAgentSignupInput,
+  RequestSessionInput,
 } from "./v2/types.js";
 
 /** Options both parts take for how their calls are sent. */
@@ -36,15 +46,15 @@ export interface TransportOptions {
   /**
    * How often a call that failed is tried again, when trying again is safe.
    * Default 2. 0 turns it off. A call that could do its work twice, such as
-   * `agents.create`, is tried again only when the server was too busy to
-   * start it (429).
+   * `agentSessions.create`, is tried again only when the server was too busy
+   * to start it (429).
    */
   maxRetries?: number;
   /**
-   * Called after every answer, a retried one too, with the method, the path,
-   * the status, the request id, the try's number and how long it took. Never
-   * a header or a body, so no secret passes through it. What it throws is
-   * ignored.
+   * Called after every try, a retried one too, with the method, the path,
+   * the status, the request id, the try's number and how long it took. The
+   * status is `null` for a try that got no answer. Never a header or a body,
+   * so no secret passes through it. What it throws is ignored.
    */
   onResponse?: (info: ResponseInfo) => void;
 }
@@ -52,30 +62,23 @@ export interface TransportOptions {
 /** Options of the owner part. */
 export interface OneCLIOptions extends TransportOptions {
   /**
-   * A managing key (`oc_key_...`) or an older API key. Falls back to
-   * `ONECLI_API_KEY`. An agent credential or a connect token is refused.
+   * A managing key (`oc_key_...`). Falls back to `ONECLI_API_KEY`. An agent
+   * session's token is refused.
    */
   key?: string;
-  /** @deprecated Use `key`. */
-  apiKey?: string;
   /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
   url?: string;
-  /**
-   * The vault (workspace) for the kept /v1 call. A managing key needs one.
-   * Falls back to `ONECLI_PROJECT_ID`. Not used by /v2.
-   */
-  projectId?: string;
 }
 
-/** Options of the agent part. */
-export interface OneCLIAgentOptions extends TransportOptions {
-  /** The agent's credential (`oc_agent_...`). Falls back to `ONECLI_AGENT_CREDENTIAL`. */
-  credential?: string;
+/** Options of the session's own part. */
+export interface OneCLIAgentSessionOptions extends TransportOptions {
+  /** The session's token (`oc_agent_...`). Falls back to `ONECLI_AGENT_TOKEN`. */
+  token?: string;
   /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
   url?: string;
 }
 
-/** Options of `OneCLIAgent#sandbox`. */
+/** Options of `OneCLIAgentSession#sandbox`. */
 export interface SandboxOptions extends RequestOptions {
   /**
    * The folder in the sandbox where the setup command puts the certificate
@@ -95,84 +98,105 @@ const env = (name: string): string | undefined => {
   return v === undefined || v === "" ? undefined : v;
 };
 
-/** A service name or host, as `onecli request` takes it. */
-const SERVICE_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/;
-/** An app id as the registry writes it (github, google-calendar): no dot. */
-const APP_ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
-const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Options of `OneCLIAgentSession#waitForRequest`. */
+export interface AccessRequestWaitOptions {
+  /**
+   * How long to wait for a person's answer, in seconds. Default 900 (15
+   * minutes), as `onecli request` waits. The request itself lives 24 hours.
+   */
+  timeoutSeconds?: number;
+  /** Stops the wait at once, during a read or between two. */
+  signal?: AbortSignal;
+}
+
+/** The least time a session may ask for. */
+const MIN_MORE_SECONDS = 60;
+/** How long `waitForRequest` waits unless told otherwise, as `onecli request` does. */
+const DEFAULT_REQUEST_WAIT_SECONDS = 15 * 60;
+/** The server asks for a few seconds between two reads of one request. */
+const REQUEST_POLL_MS = 3_000;
 
 /**
- * The agent part: what an agent can do with its own credential. It sees the
- * items of its own vault, never a value, and nothing else.
+ * The session's own part: what an agent can do with its session's token. It
+ * sees the services the session was given, never a value, and it can ask a
+ * person for one more service or for more time. It can never give itself
+ * either.
  */
-export class OneCLIAgent {
+export class OneCLIAgentSession {
   readonly #http: Http;
-  readonly #credential: string;
+  readonly #token: string;
+  #ending: Promise<void> | undefined;
 
-  constructor(options: OneCLIAgentOptions = {}) {
-    const credential = options.credential ?? env("ONECLI_AGENT_CREDENTIAL") ?? "";
-    assertAgentCredential(credential);
+  constructor(options: OneCLIAgentSessionOptions = {}) {
+    const token = options.token ?? env("ONECLI_AGENT_TOKEN") ?? "";
+    assertSessionToken(token);
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
-    this.#http = new Http(url, credential, settingsOf(options));
-    this.#credential = credential;
+    this.#http = new Http(url, token, settingsOf(options));
+    this.#token = token;
   }
 
-  /** Which agent this is, its vault, and where its gateway is (`onecli status`). */
-  status = (options?: RequestOptions): Promise<AgentSelf> =>
-    this.#http.json({ method: "GET", path: "/v2/agents/me", options });
+  /** This session: its name, its vault, when it ends and where its gateway is (`onecli status`). */
+  status = (options?: RequestOptions): Promise<AgentSessionSelf> =>
+    this.#http.json({ method: "GET", path: "/v2/agent-sessions/me", options });
 
   /**
-   * This agent, ready for a sandbox: `env`, `setupCommand`, `allowHosts`
-   * and `baseUrl`, the same as `agents.create` gives a new agent. For a
-   * credential you already hold, from a sign-up or stored earlier. One call
-   * (`GET /v2/agents/me`), and everything the server sent is checked before
-   * it answers.
+   * This session, ready for a sandbox: `env`, `setupCommand`, `allowHosts`
+   * and `baseUrl`, the same as `agentSessions.create` gives a new session.
+   * For a token you already hold. One call (`GET /v2/agent-sessions/me`),
+   * and everything the server sent is checked before it answers.
    */
-  sandbox = async (options: SandboxOptions = {}): Promise<SandboxAgent> => {
+  sandbox = async (options: SandboxOptions = {}): Promise<SandboxSession> => {
     const { home, ...request } = options;
-    const sandboxHome = checkHome(home ?? DEFAULT_AGENT_HOME);
+    const sandboxHome = checkHome(home ?? DEFAULT_HOME);
     const self = await this.status(request);
-    const agent = new SandboxAgent(
+    const session = new SandboxSession(
       {
         id: self.id,
         name: self.name,
         // An answer with no vault is caught by the env check below.
         vaultId: self.vault?.id ?? "",
-        runtime: self.runtime,
-        provider: self.provider,
         expiresAt: self.expiresAt,
         gateway: self.gateway,
-        credential: this.#credential,
+        token: this.#token,
       },
-      { apiUrl: this.#http.baseUrl, home: sandboxHome },
+      { apiUrl: this.#http.baseUrl, home: sandboxHome, end: () => this.end() },
     );
-    // The credential is yours already, so nothing is lost by checking now:
-    // a bad answer fails here, not when the sandbox starts.
-    void agent.env;
-    return agent;
+    // The token is yours already, so nothing is lost by checking now: a bad
+    // answer fails here, not when the sandbox starts.
+    void session.env;
+    return session;
   };
 
-  /** One page of what this agent can use (`onecli items`). Never a value. */
-  items = (page: PageOptions = {}, options?: RequestOptions): Promise<Page<AgentItem>> =>
-    this.#http.json({ method: "GET", path: "/v2/agents/me/items", query: { ...page }, options });
+  /**
+   * One page of the services this session was given (`onecli services`).
+   * Never a value. A service of the vault that the session was not given is
+   * not listed: ask for it with `request`.
+   */
+  services = (page: PageOptions = {}, options?: RequestOptions): Promise<Page<OwnService>> =>
+    this.#http.json({ method: "GET", path: "/v2/agent-sessions/me/services", query: { ...page }, options });
 
-  /** Every item this agent can use, page by page. */
-  iterateItems = (options?: RequestOptions): AsyncGenerator<AgentItem> =>
-    paginate((cursor) => this.items({ cursor }, options));
+  /** Every service this session was given, page by page. */
+  iterateServices = (options?: RequestOptions): AsyncGenerator<OwnService> =>
+    paginate((cursor) => this.services({ cursor }, options));
 
   /**
    * Ask what would happen to one call, without sending it (`onecli check`).
    * When the server cannot tell (503), the answer is `decision: "unknown"`.
+   * A `no_service` answer whose `code` is `not_in_session` names a service
+   * of the vault in `service`: `request({ service: answer.service.id })`
+   * asks for it. With `code: "permission_not_set"` or `"permission_never"`
+   * the session has the service, and only a person can change what agents
+   * may do with it.
    */
-  check = async (method: string, url: string, options?: RequestOptions): Promise<AgentCheck | AgentCheckUnknown> => {
+  check = async (method: string, url: string, options?: RequestOptions): Promise<SessionCheck | SessionCheckUnknown> => {
     if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
     if (!/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
       throw new OneCLIError("check: the url must be a full http or https address.");
     }
     try {
-      return await this.#http.json<AgentCheck>({
+      return await this.#http.json<SessionCheck>({
         method: "POST",
-        path: "/v2/agents/me/check",
+        path: "/v2/agent-sessions/me/check",
         body: { method: method.toUpperCase(), url },
         options,
       });
@@ -185,135 +209,176 @@ export class OneCLIAgent {
   };
 
   /**
-   * A link for this agent's person to add an item for `service` to its
-   * vault, the same link `onecli request` prints. For an app id (no dot,
-   * like `github`) it opens that app's connect step, and names this agent so
-   * the account connected there is switched on for it, as the gateway's
-   * `connect_url` does. For a host it opens the vault. It never asks for a key.
+   * Ask a person for one more service, or for more time (`onecli request`).
+   * `service` is the id of a service of the vault, an app's id like
+   * `github`, or a host like `api.example.com`. Show the answer's `url` to
+   * your person, then `waitForRequest(answer.id)`. Asking again for the same
+   * thing while it is pending answers the first request. It never asks for a
+   * key, and nothing is given until a person allows it.
    */
-  request = async (service: string, options?: RequestOptions): Promise<AgentItemRequest> => {
-    const s = service.trim().toLowerCase();
-    if (!SERVICE_RE.test(s)) {
-      throw new OneCLIError("request: use a service name like github or a host like api.example.com.");
+  request = (ask: AccessRequestAsk, options?: RequestOptions): Promise<AccessRequest> => {
+    const service = typeof ask.service === "string" ? ask.service.trim() : undefined;
+    const moreSeconds = ask.moreSeconds;
+    if ((service === undefined) === (moreSeconds === undefined)) {
+      throw new OneCLIError("request: ask for a service or for moreSeconds, and not both.");
     }
-    const self = await this.status(options);
-    if (!ID_RE.test(self.vault.id)) throw new OneCLIError("The server's vault id is not safe to use.");
-    let path = `/w/${encodeURIComponent(self.vault.id)}`;
-    if (APP_ID_RE.test(s)) {
-      const query = new URLSearchParams({ connect: s, source: "agent" });
-      if (self.name) query.set("agent_name", self.name);
-      if (self.id) query.set("agent_id", self.id);
-      path += `/connections?${query.toString()}`;
+    if (service !== undefined && (service === "" || service.length > 255)) {
+      throw new OneCLIError("request: name a service by its id, an app like github or a host like api.example.com.");
     }
-    const origin = await this.#appOrigin(options);
-    return {
-      service: s,
-      vaultId: self.vault.id,
-      path,
-      url: origin ? origin + path : null,
-      message: `Ask your person to add an item for ${s} to the vault ${self.vault.name}. Do not ask for a key.`,
-    };
+    if (
+      moreSeconds !== undefined &&
+      (!Number.isInteger(moreSeconds) || moreSeconds < MIN_MORE_SECONDS || moreSeconds > MAX_TTL_SECONDS)
+    ) {
+      throw new OneCLIError(
+        `request: moreSeconds must be a whole number of seconds from ${MIN_MORE_SECONDS} to ${MAX_TTL_SECONDS} (90 days).`,
+      );
+    }
+    if (ask.reason !== undefined && (typeof ask.reason !== "string" || ask.reason === "" || ask.reason.length > 500)) {
+      throw new OneCLIError("request: the reason must be 1 to 500 characters, or left out.");
+    }
+    return this.#http.json({
+      method: "POST",
+      path: "/v2/access-requests",
+      body: {
+        ...(service === undefined ? { moreSeconds } : { service }),
+        ...(ask.reason === undefined ? {} : { reason: ask.reason }),
+      },
+      options,
+    });
   };
 
-  #appOrigin = async (options?: RequestOptions): Promise<string | null> => {
-    try {
-      const inst = await this.#http.json<{ origins?: { external?: unknown } }>({
-        method: "GET",
-        path: "/v1/instance",
-        anonymous: true,
-        options,
-      });
-      const raw = inst.origins?.external;
-      if (typeof raw !== "string") return null;
-      const origin = raw.replace(/\/+$/, "");
-      const u = new URL(origin);
-      if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password || u.search || u.hash) {
-        return null;
+  /** One of this session's own access requests, as it stands now. */
+  getRequest = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
+    this.#http.json({ method: "GET", path: `/v2/access-requests/${seg(id)}`, options });
+
+  /**
+   * Read one of this session's access requests every few seconds until a
+   * person answers it, and answer it as it stands then: `allowed`, `denied`
+   * or `expired`. When `timeoutSeconds` pass first, the answer is the
+   * request still `pending`: read `status`, this never throws for an answer
+   * you did not hope for. An allowed service works on the next call through
+   * the gateway.
+   */
+  waitForRequest = async (id: string, options: AccessRequestWaitOptions = {}): Promise<AccessRequest> => {
+    const { timeoutSeconds = DEFAULT_REQUEST_WAIT_SECONDS, signal } = options;
+    if (typeof timeoutSeconds !== "number" || !Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) {
+      throw new OneCLIError("waitForRequest: timeoutSeconds must be a number of seconds, 0 or more.");
+    }
+    const path = `/v2/access-requests/${seg(id)}`;
+    const request: RequestOptions = signal ? { signal } : {};
+    const deadline = realClock.now() + timeoutSeconds * 1000;
+    let pollEveryMs = REQUEST_POLL_MS;
+    for (;;) {
+      let current: AccessRequest | undefined;
+      try {
+        current = await this.#http.json<AccessRequest>({ method: "GET", path, options: request });
+        if (current.status !== "pending") return current;
+      } catch (error) {
+        // Too many reads: wait as long as the server says, and go on.
+        if (!(error instanceof OneCLIApiError) || error.statusCode !== 429) throw error;
+        pollEveryMs = Math.max(pollEveryMs, (error.retryAfter ?? 0) * 1000);
       }
-      if (u.pathname !== "/" && u.pathname !== "") return null;
-      return u.origin;
-    } catch {
-      return null;
+      const left = deadline - realClock.now();
+      if (left <= 0) {
+        if (current) return current;
+        throw new OneCLIError("The wait for the access request ended before the server answered a read.");
+      }
+      try {
+        await realClock.sleep(Math.min(pollEveryMs, left), signal);
+      } catch {
+        throw new OneCLIError("The wait for the access request was cancelled.");
+      }
     }
   };
 
-  toJSON = (): object => ({ part: "agent", url: this.#http.baseUrl });
+  /**
+   * End this session (`onecli disconnect`). Its token stops working at once
+   * for new requests. A connection already open stops on its next request.
+   * Everything else the session has open is closed: a response still
+   * streaming, a WebSocket, a tunnel, a database connection. Closing starts
+   * within 10 seconds, or within 70 seconds if the gateway could not be told. A
+   * response still streaming arrives broken, not whole. One that ends within a
+   * second of starting may still arrive whole. `fetch` throws
+   * `TypeError: terminated`. A database statement in flight is cancelled.
+   * Safe to call twice, and a session that is already over counts as done.
+   * An `end()` while another runs answers the same promise: its answer, its
+   * error, and the first call's `signal` and `timeout`. Its own are not used.
+   */
+  end = (options?: RequestOptions): Promise<void> => {
+    this.#ending ??= endOwnSession(this.#http, options).catch((error: unknown) => {
+      this.#ending = undefined;
+      throw error;
+    });
+    return this.#ending;
+  };
+
+  toJSON = (): object => ({ part: "agentSession", url: this.#http.baseUrl });
 }
 
 /**
- * The owner part: made with a managing key. It manages vaults, their items,
- * agents and approvals on `/v2`. `OneCLI.agent()` makes the agent part.
+ * The owner part: made with a managing key. It manages vaults, their
+ * services, agent sessions, access requests and approvals on `/v2`.
+ * `OneCLI.agentSession()` makes the session's own part.
  */
 export class OneCLI {
   readonly #http: Http;
   readonly vaults: Vaults;
-  readonly items: Items;
-  readonly agents: Agents;
+  readonly services: Services;
+  readonly agentSessions: AgentSessions;
+  readonly accessRequests: AccessRequests;
   readonly approvals: Approvals;
   readonly keys: Keys;
   readonly orgRules: OrgRules;
   readonly activity: Activities;
-  /**
-   * The one /v1 call kept from before OneCLI 3.0, deprecated. The old agent
-   * calls are gone: OneCLI 3.0 removed their routes and its old agent tokens.
-   */
-  readonly v1: LegacyV1;
 
   constructor(options: OneCLIOptions = {}) {
-    const key = options.key ?? options.apiKey ?? env("ONECLI_API_KEY") ?? "";
+    const key = options.key ?? env("ONECLI_API_KEY") ?? "";
     assertOwnerKey(key);
     const url = options.url ?? env("ONECLI_URL") ?? DEFAULT_URL;
     this.#http = new Http(url, key, settingsOf(options));
     this.vaults = new Vaults(this.#http);
-    this.items = new Items(this.#http);
-    this.agents = new Agents(this.#http);
+    this.services = new Services(this.#http);
+    this.agentSessions = new AgentSessions(this.#http);
+    this.accessRequests = new AccessRequests(this.#http);
     this.approvals = new Approvals(this.#http);
     this.keys = new Keys(this.#http);
     this.orgRules = new OrgRules(this.#http);
     this.activity = new Activities(this.#http);
-    this.v1 = new LegacyV1(this.#http, options.projectId ?? env("ONECLI_PROJECT_ID") ?? null);
   }
 
-  /** The agent part, with the agent's credential from the options or ONECLI_AGENT_CREDENTIAL. */
-  static agent = (options: OneCLIAgentOptions = {}): OneCLIAgent => new OneCLIAgent(options);
+  /** The session's own part, with the session's token from the options or ONECLI_AGENT_TOKEN. */
+  static agentSession = (options: OneCLIAgentSessionOptions = {}): OneCLIAgentSession =>
+    new OneCLIAgentSession(options);
 
   /**
-   * Connect an agent with a vault's connect token (`oc_connect_...`), the way
-   * `onecli connect` does in a sandbox. The vault is the token's. A new agent
-   * comes with its credential once. With `heldCredential` for an agent on
-   * the same vault, that agent comes back with no credential.
-   */
-  static connect = async (
-    connectToken: string,
-    input: ConnectAgentInput = {},
-    options: Omit<OneCLIAgentOptions, "credential"> = {},
-  ): Promise<CreatedAgent | KeptAgent> => {
-    assertConnectToken(connectToken);
-    const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
-    const http = new Http(url, connectToken, settingsOf(options));
-    const { heldCredential, replace, ...rest } = input;
-    return createAgent(http, rest, { heldCredential, replace });
-  };
-
-  /**
-   * Start an agent sign-up, with no key: the way `onecli connect` with no
-   * token does. Show your person `verificationUrl` and `userCode`. They sign
-   * in, type the code, pick a vault and approve, and `wait()` answers the
-   * agent with its credential, once. Nothing here decides what the agent may
-   * use: the person picks the vault.
+   * Ask a person for an agent session, with no key and no token: the way
+   * `onecli connect` does. Show your person `verificationUrl` and
+   * `userCode`. They sign in, check that the page shows the code (or type
+   * it, if they opened the page without the link), pick a vault, its
+   * services and an end, and approve, and `wait()` answers the session with
+   * its token, once. Nothing here decides what the session may use: the
+   * person does.
    *
    * Sent once, or again only when the server was too busy to start it (429):
-   * a second try could start a second sign-up.
+   * a second try could start a second request.
    */
-  static signUp = async (
-    input: StartAgentSignupInput = {},
-    options: Omit<OneCLIAgentOptions, "credential"> = {},
-  ): Promise<AgentSignup> => {
-    const sandboxHome = checkHome(input.home ?? DEFAULT_AGENT_HOME);
+  static requestSession = async (
+    input: RequestSessionInput = {},
+    options: Omit<OneCLIAgentSessionOptions, "token"> = {},
+  ): Promise<AgentSessionRequest> => {
+    const sandboxHome = checkHome(input.home ?? DEFAULT_HOME);
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
     const labels = { name: input.name, runtime: input.runtime, kind: input.kind };
-    return startSignup(new Http(url, "", settingsOf(options)), labels, sandboxHome);
+    return startSessionRequest(new Http(url, "", settingsOf(options)), labels, sandboxHome);
   };
+
+  /**
+   * The OneCLI skill for agents: a short markdown page that tells an agent
+   * what OneCLI is, how to call an API through the gateway, and what to do
+   * when a call is held. The same text for every caller. Needs no key.
+   */
+  skill = (options?: RequestOptions): Promise<string> =>
+    this.#http.text({ method: "GET", path: "/v2/skill", anonymous: true, options });
 
   /** Whether the API is up, and its version. Needs no key. */
   health = (options?: RequestOptions): Promise<Health> =>

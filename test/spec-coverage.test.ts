@@ -6,18 +6,17 @@
 // or name it in NOT_COVERED with the reason.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OneCLI, OneCLIAgent } from "../src/index.js";
+import { OneCLI, TOKEN_PREFIXES, type OneCLIAgentSession } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
 const KEY = ["oc", "key", "speccoverage0123456789"].join("_");
-const CRED = ["oc", "agent", "speccoverage0123456789"].join("_");
-const CONNECT = ["oc", "connect", "speccoverage0123456789"].join("_");
+const TOKEN = ["oc", "agent", "speccoverage0123456789"].join("_");
 
 /**
- * One body that every SDK method can read: a page, an agent with its own
- * vault and gateway, the app's address.
+ * One body that every SDK method can read: a page, a session with its own
+ * vault and gateway, an access request that a person already answered.
  */
 const BODY = {
   data: [],
@@ -25,12 +24,14 @@ const BODY = {
   truncated: false,
   id: "a1",
   name: "box",
+  vaultId: "v1",
   vault: { id: "v1", name: "Prod" },
   gateway: { address: "gateway.test:443", scheme: "https" },
-  origins: { external: "https://app.test" },
+  status: "allowed",
+  token: TOKEN,
 };
 
-/** A started sign-up, and the agent its poll collects. */
+/** A started agent session request. Its poll collects BODY, a session with its token. */
 const STARTED = {
   id: "s1",
   userCode: "BCDF-GHJK",
@@ -39,16 +40,15 @@ const STARTED = {
   expiresAt: "2099-01-01T00:00:00.000Z",
   interval: 5,
 };
-const COLLECTED = { ...BODY, vaultId: "v1", credential: CRED };
 
-/** Start a sign-up and poll it once, with the poll's wait skipped. */
-const signUpAndWait = async (): Promise<void> => {
-  const signup = await OneCLI.signUp({ name: "box", runtime: "linux", kind: "claude" }, { url: URL_ });
+/** Ask for a session, poll once with the poll's wait skipped, and end the session that came. */
+const requestSessionAndWait = async (): Promise<void> => {
+  const request = await OneCLI.requestSession({ name: "box", runtime: "linux", kind: "claude" }, { url: URL_ });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   try {
-    const agent = signup.wait();
-    await vi.advanceTimersByTimeAsync(signup.interval * 1000);
-    await agent;
+    const session = request.wait();
+    await vi.advanceTimersByTimeAsync(request.interval * 1000);
+    await (await session).end();
   } finally {
     vi.useRealTimers();
   }
@@ -57,8 +57,7 @@ const signUpAndWait = async (): Promise<void> => {
 /** The answer each call gets. */
 const answerFor = (call: RecordedCall): Response => {
   if (call.path === "/v2/vaults" && call.query.q === "Prod") return jsonAnswer(200, FOUND);
-  if (call.path === "/v2/agent-signups") return jsonAnswer(201, STARTED);
-  if (call.path === "/v2/agent-signups/s1/token") return jsonAnswer(200, COLLECTED);
+  if (call.path === "/v2/agent-session-requests") return jsonAnswer(201, STARTED);
   return jsonAnswer(200, BODY);
 };
 
@@ -75,41 +74,45 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
 
   "vaults.list": (oc) => oc.vaults.list({ q: "pr", limit: 5, cursor: "c1" }),
   "vaults.iterate": (oc) => drain(oc.vaults.iterate()),
+  skill: (oc) => oc.skill(),
   "vaults.get": (oc) => oc.vaults.get("v1"),
   "vaults.getByName": (oc) => oc.vaults.getByName("Prod"),
   "vaults.create": (oc) => oc.vaults.create({ name: "Prod" }),
   "vaults.rename": (oc) => oc.vaults.rename("v1", { name: "Prod2" }),
   "vaults.delete": (oc) => oc.vaults.delete("v1"),
 
-  "vaults.connectToken.get": (oc) => oc.vaults.connectToken.get("v1"),
-  "vaults.connectToken.create": (oc) => oc.vaults.connectToken.create("v1"),
-  "vaults.connectToken.disable": (oc) => oc.vaults.connectToken.disable("v1"),
+  "vaults.sources": (oc) => oc.vaults.sources("v1", { limit: 5, cursor: "c1" }),
+  "vaults.iterateSources": (oc) => drain(oc.vaults.iterateSources("v1")),
 
-  "vaults.connectTokens.list": (oc) => oc.vaults.connectTokens.list("v1", { limit: 5, cursor: "c1" }),
-  "vaults.connectTokens.iterate": (oc) => drain(oc.vaults.connectTokens.iterate("v1")),
-  "vaults.connectTokens.create": (oc) => oc.vaults.connectTokens.create("v1", { name: "box" }),
-  "vaults.connectTokens.revoke": (oc) => oc.vaults.connectTokens.revoke("v1", "t1"),
+  "services.list": (oc) => oc.services.list("v1", { deleted: true, limit: 5, cursor: "c1" }),
+  "services.iterate": (oc) => drain(oc.services.iterate("v1")),
+  "services.create": (oc) =>
+    oc.services.create("v1", { kind: "api_key", name: "k", value: "made-up-value", hostPattern: "api.example.com", injectionConfig: { headerName: "authorization", valueFormat: "Bearer {value}" } }),
+  "services.get": (oc) => oc.services.get("i1"),
+  "services.update": (oc) => oc.services.update("i1", { name: "n" }, { ifMatch: 3 }),
+  "services.setValue": (oc) => oc.services.setValue("i1", "another-made-up-value", { ifMatch: 4 }),
+  "services.delete": (oc) => oc.services.delete("i1", { destroy: true }),
+  "services.restore": (oc) => oc.services.restore("i1"),
+  "services.versions": (oc) => oc.services.versions("i1"),
+  "services.restoreVersion": (oc) => oc.services.restoreVersion("i1", 2),
+  "services.getPermissions": (oc) => oc.services.getPermissions("i1"),
+  "services.setPermissions": (oc) => oc.services.setPermissions("i1", { service: "ask" }),
 
-  "items.list": (oc) => oc.items.list("v1", { deleted: true, limit: 5, cursor: "c1" }),
-  "items.iterate": (oc) => drain(oc.items.iterate("v1")),
-  "items.create": (oc) =>
-    oc.items.create("v1", { kind: "api_key", name: "k", value: "made-up-value", hostPattern: "api.example.com" }),
-  "items.get": (oc) => oc.items.get("i1"),
-  "items.update": (oc) => oc.items.update("i1", { name: "n" }, { ifMatch: 3 }),
-  "items.setValue": (oc) => oc.items.setValue("i1", "another-made-up-value", { ifMatch: 4 }),
-  "items.delete": (oc) => oc.items.delete("i1", { destroy: true }),
-  "items.restore": (oc) => oc.items.restore("i1"),
-  "items.versions": (oc) => oc.items.versions("i1"),
-  "items.restoreVersion": (oc) => oc.items.restoreVersion("i1", 2),
-  "items.getPermissions": (oc) => oc.items.getPermissions("i1"),
-  "items.setPermissions": (oc) => oc.items.setPermissions("i1", { item: "ask" }),
+  "agentSessions.list": (oc) => oc.agentSessions.list({ vault: "v1", q: "nightly", service: "i1", status: "live", limit: 5, cursor: "c1" }),
+  "agentSessions.iterate": (oc) => drain(oc.agentSessions.iterate()),
+  "agentSessions.get": (oc) => oc.agentSessions.get("a1"),
+  "agentSessions.create": (oc) => oc.agentSessions.create({ vaultId: "v1", services: "all" }),
+  "agentSessions.rename": (oc) => oc.agentSessions.rename("a1", { name: "x" }),
+  "agentSessions.extend": (oc) => oc.agentSessions.extend("a1", { ttlSeconds: 600 }),
+  "agentSessions.addService": (oc) => oc.agentSessions.addService("a1", "i1"),
+  "agentSessions.removeService": (oc) => oc.agentSessions.removeService("a1", "i1"),
+  "agentSessions.end": (oc) => oc.agentSessions.end("a1"),
 
-  "agents.list": (oc) => oc.agents.list({ vault: "v1", q: "bot", limit: 5, cursor: "c1" }),
-  "agents.iterate": (oc) => drain(oc.agents.iterate()),
-  "agents.get": (oc) => oc.agents.get("a1"),
-  "agents.create": (oc) => oc.agents.create({ vaultId: "v1" }),
-  "agents.rename": (oc) => oc.agents.rename("a1", { name: "x" }),
-  "agents.disconnect": (oc) => oc.agents.disconnect("a1"),
+  "accessRequests.list": (oc) => oc.accessRequests.list({ vault: "v1", session: "a1", status: "pending", limit: 5, cursor: "c1" }),
+  "accessRequests.iterate": (oc) => drain(oc.accessRequests.iterate()),
+  "accessRequests.get": (oc) => oc.accessRequests.get("q1"),
+  "accessRequests.allow": (oc) => oc.accessRequests.allow("q1", { serviceId: "i1" }),
+  "accessRequests.deny": (oc) => oc.accessRequests.deny("q1"),
 
   "approvals.list": (oc) => oc.approvals.list({ vault: "v1" }),
   "approvals.decide": (oc) => oc.approvals.decide("p1", { vault: "v1", decision: "approve" }),
@@ -129,7 +132,7 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "activity.list": (oc) =>
     oc.activity.list({
       vault: "v1",
-      agent: "a1",
+      session: "a1",
       result: "blocked",
       from: new Date("2026-01-01T00:00:00Z"),
       to: new Date("2026-01-02T00:00:00Z"),
@@ -137,37 +140,38 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
       cursor: "c1",
     }),
   "activity.iterate": (oc) => drain(oc.activity.iterate()),
-  "activity.usage": (oc) => oc.activity.usage({ days: 4, vault: "v1", agent: "a1" }),
+  "activity.usage": (oc) => oc.activity.usage({ days: 4, vault: "v1", session: "a1" }),
 };
 
-/** Every public method of the agent part. */
-const AGENT_CALLS: Record<string, (me: OneCLIAgent) => Promise<unknown>> = {
+/** Every public method of the session's own part. */
+const SESSION_CALLS: Record<string, (me: OneCLIAgentSession) => Promise<unknown>> = {
   status: (me) => me.status(),
   sandbox: (me) => me.sandbox({ home: "/tmp/box" }),
-  items: (me) => me.items({ limit: 5, cursor: "c1" }),
-  iterateItems: (me) => drain(me.iterateItems()),
+  services: (me) => me.services({ limit: 5, cursor: "c1" }),
+  iterateServices: (me) => drain(me.iterateServices()),
   check: (me) => me.check("GET", "https://api.example.com/x"),
-  request: (me) => me.request("github"),
+  request: (me) => me.request({ service: "github" }),
+  getRequest: (me) => me.getRequest("q1"),
+  waitForRequest: (me) => me.waitForRequest("q1"),
+  end: (me) => me.end(),
 };
 
-/**
- * Not walked: `toJSON` makes no call, and `v1` holds the kept /v1 calls,
- * which this spec does not describe.
- */
-const NOT_WALKED = new Set(["toJSON", "v1"]);
+/** Not walked: `toJSON` makes no call. */
+const NOT_WALKED = new Set(["toJSON"]);
 
 /**
  * The operations of the spec that the SDK does not call, each with the
  * reason. The reasons come from what the spec says about the operation.
  */
 const NOT_COVERED: Record<string, string> = {
-  "POST /v2/agent-signups/verify": "agent sign-up: a signed-in person looks the code up in the dashboard.",
-  "POST /v2/agent-signups/{id}/approve": "agent sign-up: a signed-in person approves it in the dashboard.",
-  "POST /v2/agent-signups/{id}/deny": "agent sign-up: a signed-in person denies it in the dashboard.",
+  "POST /v2/agent-session-requests/verify": "agent session request: a signed-in person looks the code up in the dashboard.",
+  "POST /v2/agent-session-requests/{id}/approve": "agent session request: a signed-in person approves it in the dashboard.",
+  "POST /v2/agent-session-requests/{id}/deny": "agent session request: a signed-in person denies it in the dashboard.",
   "GET /v2/apps": "no SDK call yet: the list of apps that can be connected.",
   "GET /v2/audit": "signed-in session only: the audit log.",
   "GET /v2/counts": "no SDK call yet: totals for the dashboard's overview.",
   "POST /v2/keys": "signed-in session only: a key can never make a key.",
+  "DELETE /v2/me/key": "the CLI's own: `onecli login` revokes the login key it replaces.",
   "GET /v2/me": "no SDK call yet: who the caller is and their organizations.",
   "PATCH /v2/me": "signed-in session only: a person changes their own name.",
   "PATCH /v2/org": "the owner, signed in: renames the organization.",
@@ -184,8 +188,6 @@ const NOT_COVERED: Record<string, string> = {
   "GET /v2/vault-logos/{vaultId}/{key}": "an image for an <img> tag, not a JSON call.",
   "POST /v2/organizations": "signed-in session only: makes an organization.",
   "POST /v2/session/confirmation": "signed-in session only: checks the person's password again.",
-  "GET /v2/skill": "no SDK call yet: a markdown page for agents, not JSON.",
-  "GET /v2/vaults/{id}/sources": "no SDK call yet: the password managers paired with a vault.",
 };
 
 interface Operation {
@@ -195,6 +197,8 @@ interface Operation {
   template: string;
   /** The names of the query parameters the operation takes. */
   query: string[];
+  /** The names of the fields the operation's JSON body takes. null: it takes no body. */
+  body: string[] | null;
   /**
    * What the operation says about an Idempotency-Key header: it takes one,
    * it refuses one, it has no such header, or it says something this test
@@ -218,6 +222,28 @@ const queryNames = (operation: Record<string, unknown>): string[] => {
   return names;
 };
 
+/** Every field name a schema allows at its top level, through `$ref`, `oneOf`, `anyOf` and `allOf`. */
+const fieldNames = (spec: Record<string, unknown>, schema: unknown, into = new Set<string>()): Set<string> => {
+  if (!isRecord(schema)) return into;
+  if (typeof schema.$ref === "string") {
+    const name = schema.$ref.replace("#/components/schemas/", "");
+    const schemas = isRecord(spec.components) && isRecord(spec.components.schemas) ? spec.components.schemas : {};
+    return fieldNames(spec, schemas[name], into);
+  }
+  if (isRecord(schema.properties)) for (const name of Object.keys(schema.properties)) into.add(name);
+  for (const key of ["oneOf", "anyOf", "allOf"]) {
+    const parts: unknown = schema[key];
+    if (Array.isArray(parts)) for (const part of parts) fieldNames(spec, part, into);
+  }
+  return into;
+};
+
+const bodyFields = (spec: Record<string, unknown>, operation: Record<string, unknown>): string[] | null => {
+  const content = isRecord(operation.requestBody) ? operation.requestBody.content : undefined;
+  const json = isRecord(content) ? content["application/json"] : undefined;
+  return isRecord(json) ? [...fieldNames(spec, json.schema)] : null;
+};
+
 /** The spec says in the header's own words whether a call takes a key. */
 const idempotencyKeyOf = (operation: Record<string, unknown>): Operation["idempotencyKey"] => {
   const parameters: unknown = operation.parameters;
@@ -225,7 +251,12 @@ const idempotencyKeyOf = (operation: Record<string, unknown>): Operation["idempo
   const header = parameters.find((p) => isRecord(p) && p.in === "header" && p.name === "Idempotency-Key");
   if (!isRecord(header)) return "none";
   const words = typeof header.description === "string" ? header.description : "";
-  if (words.startsWith("Not accepted on this call.")) return "refuses";
+  // The reason between the two parts differs by call ("its answer is never
+  // stored", "a session's own calls are safe to send again"). What the SDK
+  // must know is in the two parts: no key here, and one is answered 400.
+  if (words.startsWith("Not accepted on this call: ") && words.endsWith(" Sending it is 400 bad_request.")) {
+    return "refuses";
+  }
   if (words.startsWith("Optional.")) return "takes";
   return "unknown";
 };
@@ -245,6 +276,7 @@ const readOperations = (): Operation[] => {
         method: upper,
         template,
         query: queryNames(operation),
+        body: bodyFields(spec, operation),
         idempotencyKey: idempotencyKeyOf(operation),
       });
     }
@@ -254,7 +286,7 @@ const readOperations = (): Operation[] => {
 
 const isParam = (segment: string): boolean => segment.startsWith("{") && segment.endsWith("}");
 
-/** Whether a sent path fits a template like `/v2/vaults/{id}/items`. */
+/** Whether a sent path fits a template like `/v2/vaults/{id}/services`. */
 const fits = (template: string, path: string): boolean => {
   const want = template.split("/");
   const got = path.split("/");
@@ -263,13 +295,13 @@ const fits = (template: string, path: string): boolean => {
 
 const fixedParts = (template: string): number => template.split("/").filter((s) => !isParam(s)).length;
 
-/** The operation a call belongs to. `/v2/agents/me` wins over `/v2/agents/{id}`. */
+/** The operation a call belongs to. `/v2/agent-sessions/me` wins over `/v2/agent-sessions/{id}`. */
 const operationOf = (operations: Operation[], call: RecordedCall): Operation | undefined =>
   operations
     .filter((o) => o.method === call.method && fits(o.template, call.path))
     .sort((a, b) => fixedParts(b.template) - fixedParts(a.template))[0];
 
-/** The names of the methods on a client, like `vaults.connectTokens.list`. */
+/** The names of the methods on a client, like `agentSessions.list`. */
 const methodNames = (target: object, prefix = ""): string[] => {
   const proto: object | null = Object.getPrototypeOf(target);
   const keys = new Set(Object.getOwnPropertyNames(target));
@@ -286,7 +318,7 @@ const methodNames = (target: object, prefix = ""): string[] => {
 };
 
 const owner = (): OneCLI => new OneCLI({ key: KEY, url: URL_ });
-const agent = (): OneCLIAgent => OneCLI.agent({ credential: CRED, url: URL_ });
+const session = (): OneCLIAgentSession => OneCLI.agentSession({ token: TOKEN, url: URL_ });
 
 const operations = readOperations();
 const specKeys = operations.map((o) => o.key);
@@ -295,18 +327,16 @@ describe("the SDK and openapi/v2.json", () => {
   let calls: RecordedCall[] = [];
 
   beforeEach(async () => {
-    for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_CREDENTIAL", "ONECLI_API_HOST", "ONECLI_PROJECT_ID"]) {
+    for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
       vi.stubEnv(v, "");
     }
     calls = recordFetch(answerFor);
     const oc = owner();
     for (const call of Object.values(OWNER_CALLS)) await call(oc);
-    // The static calls: an agent connects with a vault's connect token, and
-    // an agent with no credential signs up and is approved.
-    await OneCLI.connect(CONNECT, { name: "box" }, { url: URL_ });
-    await signUpAndWait();
-    const me = agent();
-    for (const call of Object.values(AGENT_CALLS)) await call(me);
+    // The static call: an agent with no token asks for a session and is approved.
+    await requestSessionAndWait();
+    const me = session();
+    for (const call of Object.values(SESSION_CALLS)) await call(me);
   });
 
   afterEach(() => {
@@ -316,9 +346,9 @@ describe("the SDK and openapi/v2.json", () => {
 
   it("calls every public method of both parts", () => {
     expect(Object.keys(OWNER_CALLS).sort()).toEqual(methodNames(owner()));
-    expect(Object.keys(AGENT_CALLS).sort()).toEqual(methodNames(agent()));
+    expect(Object.keys(SESSION_CALLS).sort()).toEqual(methodNames(session()));
     // One call or more for each method.
-    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(OWNER_CALLS).length + Object.keys(AGENT_CALLS).length + 3);
+    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(OWNER_CALLS).length + Object.keys(SESSION_CALLS).length + 3);
   });
 
   it("sends every /v2 call to an operation of the spec", () => {
@@ -340,6 +370,25 @@ describe("the SDK and openapi/v2.json", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("sends only body fields the operation takes, and a body only where it takes one", () => {
+    const wrong: string[] = [];
+    let bodies = 0;
+    for (const call of calls) {
+      const operation = operationOf(operations, call);
+      if (!operation || call.body === undefined) continue;
+      bodies += 1;
+      if (operation.body === null || !isRecord(call.body)) {
+        wrong.push(`${operation.key} takes no such body`);
+        continue;
+      }
+      for (const name of Object.keys(call.body)) {
+        if (!operation.body.includes(name)) wrong.push(`${operation.key} body.${name}`);
+      }
+    }
+    expect(bodies).toBeGreaterThan(10);
+    expect(wrong).toEqual([]);
+  });
+
   it("calls every operation of the spec, or says why not", () => {
     const called = new Set<string>();
     for (const call of calls) {
@@ -355,6 +404,13 @@ describe("the SDK and openapi/v2.json", () => {
   it("NOT_COVERED names only operations the spec has", () => {
     expect(Object.keys(NOT_COVERED).filter((key) => !specKeys.includes(key))).toEqual([]);
     for (const reason of Object.values(NOT_COVERED)) expect(reason.length).toBeGreaterThan(10);
+  });
+
+  it("knows every token prefix the spec names", () => {
+    const text = readFileSync(new URL("../openapi/v2.json", import.meta.url), "utf8");
+    const named = [...new Set(text.match(/\boc_[a-z]+_/g) ?? [])];
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((prefix) => !Object.values<string>(TOKEN_PREFIXES).includes(prefix))).toEqual([]);
   });
 
   it("understands what every operation says about an Idempotency-Key", () => {

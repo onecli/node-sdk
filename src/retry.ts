@@ -13,7 +13,7 @@ import { OneCLIError } from "./errors.js";
 /** Tries after the first one, unless the client or the call says otherwise. */
 export const DEFAULT_MAX_RETRIES = 2;
 /** The most `maxRetries` may be. More than this hammers a server that is already down. */
-export const MAX_RETRIES_LIMIT = 10;
+const MAX_RETRIES_LIMIT = 10;
 
 const BASE_MS = 500;
 const CAP_MS = 8_000;

@@ -119,7 +119,7 @@ describe("trying a call again", () => {
     const sent = stubFetch(lost());
     const { clock, sleeps } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
-    const error = await caught(http.json({ method: "POST", path: "/v2/agents", body: { vaultId: "v1" } }));
+    const error = await caught(http.json({ method: "POST", path: "/v2/agent-sessions", body: { vaultId: "v1" } }));
     expect(error).toBeInstanceOf(OneCLIError);
     expect(error).toMatchObject({ message: "Could not reach api.test." });
     expect(sent).toHaveLength(1);
@@ -130,7 +130,7 @@ describe("trying a call again", () => {
     const sent = stubFetch(fail(status));
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
-    expect(await caught(http.json({ method: "POST", path: "/v2/agents", body: {} }))).toMatchObject({
+    expect(await caught(http.json({ method: "POST", path: "/v2/agent-sessions", body: {} }))).toMatchObject({
       statusCode: status,
     });
     expect(sent).toHaveLength(1);
@@ -148,7 +148,7 @@ describe("trying a call again", () => {
     const sent = stubFetch(fail(429), json(200, { ok: true }));
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
-    expect(await http.json({ method, path: "/v2/agents", body: {} })).toEqual({ ok: true });
+    expect(await http.json({ method, path: "/v2/agent-sessions", body: {} })).toEqual({ ok: true });
     expect(sent).toHaveLength(2);
   });
 });
@@ -196,7 +196,7 @@ describe("the Idempotency-Key", () => {
     const sent = stubFetch(json(201));
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
-    await http.json({ method: "POST", path: "/v2/agents", body: {} });
+    await http.json({ method: "POST", path: "/v2/agent-sessions", body: {} });
     expect(sent[0]?.headers["idempotency-key"]).toBeUndefined();
   });
 
@@ -205,7 +205,7 @@ describe("the Idempotency-Key", () => {
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
     await http.json({ method: "GET", path: "/v2/vaults", keyed: true });
-    await http.json({ method: "PUT", path: "/v2/items/i1/value", body: {}, keyed: true });
+    await http.json({ method: "PUT", path: "/v2/services/i1/value", body: {}, keyed: true });
     await http.json({ method: "DELETE", path: "/v2/vaults/v1", keyed: true });
     for (const call of sent) expect(call.headers["idempotency-key"]).toBeUndefined();
   });
@@ -431,13 +431,16 @@ describe("onResponse", () => {
     expect(JSON.stringify(seen)).not.toContain("private words");
   });
 
-  it("is not told about a try that got no answer", async () => {
+  it("is told about a try that got no answer, with no status", async () => {
     const seen: ResponseInfo[] = [];
     stubFetch(lost(), json(200, {}));
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, { ...SETTINGS, onResponse: (info) => seen.push(info) }, clock);
     await http.json({ method: "GET", path: "/v2/vaults" });
-    expect(seen.map((info) => [info.attempt, info.status, info.requestId])).toEqual([[2, 200, null]]);
+    expect(seen.map((info) => [info.attempt, info.status, info.requestId])).toEqual([
+      [1, null, null],
+      [2, 200, null],
+    ]);
   });
 
   it("cannot fail a call by throwing", async () => {
@@ -458,22 +461,12 @@ describe("onResponse", () => {
   });
 });
 
-describe("the kept /v1 transport", () => {
-  it("is sent once, whatever the answer", async () => {
-    const sent = stubFetch(fail(503));
-    const { clock, sleeps } = fakeClock();
-    const http = new Http(URL_, BEARER, SETTINGS, clock);
-    const { res } = await http.raw({ method: "GET", path: "/v1/agents" });
-    expect(res.status).toBe(503);
-    expect(sent).toHaveLength(1);
-    expect(sleeps).toEqual([]);
-  });
-
-  it("is sent once when no answer came", async () => {
-    const sent = stubFetch(lost());
+describe("a call that answers text", () => {
+  it("returns the text and tries again like any GET", async () => {
+    const sent = stubFetch(fail(503), new Response("# Skill", { status: 200, headers: { "content-type": "text/markdown" } }));
     const { clock } = fakeClock();
     const http = new Http(URL_, BEARER, SETTINGS, clock);
-    expect(await caught(http.raw({ method: "GET", path: "/v1/agents" }))).toBeInstanceOf(OneCLIError);
-    expect(sent).toHaveLength(1);
+    expect(await http.text({ method: "GET", path: "/v2/skill", anonymous: true })).toBe("# Skill");
+    expect(sent).toHaveLength(2);
   });
 });

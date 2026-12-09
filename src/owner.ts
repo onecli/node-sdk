@@ -1,43 +1,42 @@
-import { checkHome, DEFAULT_AGENT_HOME } from "./agent-env.js";
-import { ConnectedAgent } from "./connected-agent.js";
-import { OneCLIError } from "./errors.js";
+import { checkHome, DEFAULT_HOME } from "./session-env.js";
+import { AgentSession } from "./agent-session.js";
+import { OneCLIApiError, OneCLIError } from "./errors.js";
 import { type Http, IDEMPOTENCY_HEADER, type RequestOptions, seg } from "./http.js";
-import { resolveExpiry } from "./lifetime.js";
+import { lifetimeBody } from "./lifetime.js";
 import type {
-  Agent,
+  AccessRequest,
+  Activity,
+  AgentSessionDetails,
+  AgentSessionSummary,
+  AllowAccessRequestInput,
   ApprovalDecided,
   ApprovalDecision,
   ApprovalList,
-  ConnectToken,
-  CreateAgentInput,
-  CreatedAgent,
-  CreatedConnectToken,
-  CreatedOneUseConnectToken,
-  CreateOneUseConnectTokenInput,
-  CreateItemInput,
-  HeldCredentialOptions,
-  KeptAgent,
+  CreateServiceInput,
+  ExtendAgentSessionInput,
   Key,
-  Activity,
+  ListAccessRequestsOptions,
   ListActivityOptions,
+  ListAgentSessionsOptions,
+  ListServicesOptions,
+  ListVaultsOptions,
   OrgRule,
   OrgRuleCreate,
   OrgRuleUpdate,
-  Usage,
-  UsageOptions,
-  Item,
-  ItemDetails,
-  ItemPermissions,
-  ItemPermissionsInput,
-  ItemVersion,
-  ItemVersionRestored,
-  ListAgentsOptions,
-  ListItemsOptions,
-  ListVaultsOptions,
-  OneUseConnectToken,
   Page,
   PageOptions,
-  UpdateItemInput,
+  Service,
+  ServiceDetails,
+  ServicePermissions,
+  ServicePermissionsInput,
+  ServiceVersion,
+  ServiceVersionRestored,
+  Source,
+  StartAgentSessionInput,
+  StartedAgentSession,
+  UpdateServiceInput,
+  Usage,
+  UsageOptions,
   Vault,
   VaultInput,
 } from "./v2/types.js";
@@ -52,20 +51,17 @@ export interface IdempotentOptions extends RequestOptions {
   idempotencyKey?: string;
 }
 
-/** Options for a change guarded by the item's version (If-Match). */
+/** Options for a change guarded by the service's version (If-Match). */
 export interface VersionOptions extends RequestOptions {
-  /** The item's `version` as you read it. A newer one on the server answers 409. */
+  /** The service's `version` as you read it. A newer one on the server answers 409. */
   ifMatch?: number;
 }
 
-/** Options of `items.delete`. */
-export interface DeleteItemOptions extends RequestOptions {
-  /** true: destroy an item that is already deleted, for good. */
+/** Options of `services.delete`. */
+export interface DeleteServiceOptions extends RequestOptions {
+  /** true: destroy a service that is already deleted, for good. */
   destroy?: boolean;
 }
-
-/** Options of `agents.create` for a place that may already hold an agent's credential. */
-export type CreateAgentOptions = HeldCredentialOptions & RequestOptions;
 
 // Any key the caller gave goes on, an empty one too: the transport refuses a bad one.
 const idem = (o?: IdempotentOptions): Record<string, string> | undefined =>
@@ -89,74 +85,12 @@ export async function* paginate<T>(
   }
 }
 
-/** A vault's connect token: the one command that connects agents from a sandbox. */
-export class ConnectTokens {
-  readonly #http: Http;
-  constructor(http: Http) {
-    this.#http = http;
-  }
-
-  /** Whether the vault's connect command works. Never the token itself. */
-  get = (vaultId: string, options?: RequestOptions): Promise<ConnectToken> =>
-    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/connect-token`, options });
-
-  /**
-   * Make a new connect token (the old one stops). Agents already connected
-   * stay connected. The token is in the answer once.
-   */
-  create = (vaultId: string, options?: RequestOptions): Promise<CreatedConnectToken> =>
-    this.#http.json({ method: "POST", path: `/v2/vaults/${seg(vaultId)}/connect-token`, options });
-
-  /** Turn the vault's connect command off. Connected agents stay connected. */
-  disable = (vaultId: string, options?: RequestOptions): Promise<void> =>
-    this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(vaultId)}/connect-token`, options });
-}
-
-/** A vault's one-use connect tokens: each connects one agent and then stops. */
-export class OneUseConnectTokens {
-  readonly #http: Http;
-  constructor(http: Http) {
-    this.#http = http;
-  }
-
-  /** The one-use tokens of a vault that still work. Never a token itself. */
-  list = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<OneUseConnectToken>> =>
-    this.#http.json({
-      method: "GET",
-      path: `/v2/vaults/${seg(vaultId)}/connect-tokens`,
-      query: { ...page },
-      options,
-    });
-
-  iterate = (vaultId: string, options?: RequestOptions): AsyncGenerator<OneUseConnectToken> =>
-    paginate((cursor) => this.list(vaultId, { cursor }, options));
-
-  /**
-   * Make a connect token that connects one agent and then stops. It also
-   * stops by itself after `expiresInMinutes` (default 15). The token is in
-   * the answer once: pass it to the place the agent runs in and do not log
-   * it. The vault's standing connect token is not changed.
-   *
-   * This call sends no Idempotency-Key: the server refuses one here.
-   */
-  create = (
-    vaultId: string,
-    input: CreateOneUseConnectTokenInput = {},
-    options?: RequestOptions,
-  ): Promise<CreatedOneUseConnectToken> =>
-    this.#http.json({ method: "POST", path: `/v2/vaults/${seg(vaultId)}/connect-tokens`, body: input, options });
-
-  /** Turn a one-use connect token off before it is used. */
-  revoke = (vaultId: string, tokenId: string, options?: RequestOptions): Promise<void> =>
-    this.#http.json({
-      method: "DELETE",
-      path: `/v2/vaults/${seg(vaultId)}/connect-tokens/${seg(tokenId)}`,
-      options,
-    });
-}
-
 /** The longest text the server's vault search takes. */
 const MAX_SEARCH = 100;
+
+/** For a start whose answer never came: the session may be running with nobody holding its token. */
+const LOST_START =
+  'The call may have run: a session may have started. Find it with agentSessions.list({ q: name, status: "live" }) and end it with agentSessions.end(id).';
 
 /**
  * The one vault with exactly this name. The server's search finds every
@@ -191,14 +125,8 @@ const vaultByName = async (http: Http, name: string, options?: RequestOptions): 
 
 export class Vaults {
   readonly #http: Http;
-  /** The vault's standing connect token. */
-  readonly connectToken: ConnectTokens;
-  /** The vault's one-use connect tokens. */
-  readonly connectTokens: OneUseConnectTokens;
   constructor(http: Http) {
     this.#http = http;
-    this.connectToken = new ConnectTokens(http);
-    this.connectTokens = new OneUseConnectTokens(http);
   }
 
   list = (query: ListVaultsOptions = {}, options?: RequestOptions): Promise<Page<Vault>> =>
@@ -229,209 +157,328 @@ export class Vaults {
   rename = (id: string, input: VaultInput, options?: RequestOptions): Promise<Vault> =>
     this.#http.json({ method: "PATCH", path: `/v2/vaults/${seg(id)}`, body: input, options });
 
-  /** Delete a vault with its items. Every agent on it is disconnected. */
+  /** Delete a vault with its services. Every agent session on it ends. */
   delete = (id: string, options?: RequestOptions): Promise<void> =>
     this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(id)}`, options });
+
+  /**
+   * One page of the password managers paired with a vault. A source's id is
+   * what `agentSessions.create` takes in `sourceIds`. Never the pairing data.
+   * `sessionsCanList` says whether a session can list the source in `sourceIds`.
+   * A key with `use` may call this.
+   */
+  sources = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<Source>> =>
+    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/sources`, query: { ...page }, options });
+
+  iterateSources = (vaultId: string, options?: RequestOptions): AsyncGenerator<Source> =>
+    paginate((cursor) => this.sources(vaultId, { cursor }, options));
 }
 
 const ifMatch = (o?: VersionOptions): Record<string, string> | undefined =>
   o?.ifMatch === undefined ? undefined : { "If-Match": `"${o.ifMatch}"` };
 
-export class Items {
+export class Services {
   readonly #http: Http;
   constructor(http: Http) {
     this.#http = http;
   }
 
-  /** The items of a vault. Never a value. */
-  list = (vaultId: string, query: ListItemsOptions = {}, options?: RequestOptions): Promise<Page<Item>> =>
+  /**
+   * The services of a vault. Never a value. A key with `use` may call this,
+   * to pick the ids `agentSessions.create` takes.
+   */
+  list = (vaultId: string, query: ListServicesOptions = {}, options?: RequestOptions): Promise<Page<Service>> =>
     this.#http.json({
       method: "GET",
-      path: `/v2/vaults/${seg(vaultId)}/items`,
+      path: `/v2/vaults/${seg(vaultId)}/services`,
       query: { ...query, deleted: query.deleted === undefined ? undefined : String(query.deleted) },
       options,
     });
 
   iterate = (
     vaultId: string,
-    query: Omit<ListItemsOptions, "cursor"> = {},
+    query: Omit<ListServicesOptions, "cursor"> = {},
     options?: RequestOptions,
-  ): AsyncGenerator<Item> => paginate((cursor) => this.list(vaultId, { ...query, cursor }, options));
+  ): AsyncGenerator<Service> => paginate((cursor) => this.list(vaultId, { ...query, cursor }, options));
 
   /** Add an API key or an LLM key to a vault. Apps are connected in their own flow. */
-  create = (vaultId: string, input: CreateItemInput, options?: IdempotentOptions): Promise<Item> =>
+  create = (vaultId: string, input: CreateServiceInput, options?: IdempotentOptions): Promise<Service> =>
     this.#http.json({
       method: "POST",
-      path: `/v2/vaults/${seg(vaultId)}/items`,
+      path: `/v2/vaults/${seg(vaultId)}/services`,
       body: input,
       headers: idem(options),
       keyed: true,
       options,
     });
 
-  get = (id: string, options?: RequestOptions): Promise<ItemDetails> =>
-    this.#http.json({ method: "GET", path: `/v2/items/${seg(id)}`, options });
+  get = (id: string, options?: RequestOptions): Promise<ServiceDetails> =>
+    this.#http.json({ method: "GET", path: `/v2/services/${seg(id)}`, options });
 
   /** Exactly one change: rename, move to another vault, plain http, or on/off. */
-  update = (id: string, input: UpdateItemInput, options?: VersionOptions): Promise<Item> =>
+  update = (id: string, input: UpdateServiceInput, options?: VersionOptions): Promise<Service> =>
     this.#http.json({
       method: "PATCH",
-      path: `/v2/items/${seg(id)}`,
+      path: `/v2/services/${seg(id)}`,
       body: input,
       headers: ifMatch(options),
       options,
     });
 
   /** Give a key a new value. `ifMatch` is required: the version you read. */
-  setValue = (id: string, value: string, options: VersionOptions & { ifMatch: number }): Promise<ItemDetails> =>
+  setValue = (id: string, value: string, options: VersionOptions & { ifMatch: number }): Promise<ServiceDetails> =>
     this.#http.json({
       method: "PUT",
-      path: `/v2/items/${seg(id)}/value`,
+      path: `/v2/services/${seg(id)}/value`,
       body: { value },
       headers: ifMatch(options),
       options,
     });
 
   /**
-   * Delete an item (restorable for 30 days). With `destroy: true`, destroy an
-   * item that is already deleted, for good.
+   * Delete a service (restorable for 30 days). With `destroy: true`, destroy
+   * a service that is already deleted, for good.
    */
-  delete = (id: string, options: DeleteItemOptions = {}): Promise<void> =>
+  delete = (id: string, options: DeleteServiceOptions = {}): Promise<void> =>
     this.#http.json({
       method: "DELETE",
-      path: `/v2/items/${seg(id)}`,
+      path: `/v2/services/${seg(id)}`,
       query: { destroy: options.destroy ? "true" : undefined },
       options,
     });
 
-  restore = (id: string, options?: IdempotentOptions): Promise<Item> =>
+  restore = (id: string, options?: IdempotentOptions): Promise<Service> =>
     this.#http.json({
       method: "POST",
-      path: `/v2/items/${seg(id)}/restore`,
+      path: `/v2/services/${seg(id)}/restore`,
       headers: idem(options),
       keyed: true,
       options,
     });
 
-  versions = async (id: string, options?: RequestOptions): Promise<ItemVersion[]> =>
+  versions = async (id: string, options?: RequestOptions): Promise<ServiceVersion[]> =>
     (
-      await this.#http.json<{ data: ItemVersion[] }>({
+      await this.#http.json<{ data: ServiceVersion[] }>({
         method: "GET",
-        path: `/v2/items/${seg(id)}/versions`,
+        path: `/v2/services/${seg(id)}/versions`,
         options,
       })
     ).data;
 
-  restoreVersion = (id: string, version: number, options?: IdempotentOptions): Promise<ItemVersionRestored> =>
+  restoreVersion = (id: string, version: number, options?: IdempotentOptions): Promise<ServiceVersionRestored> =>
     this.#http.json({
       method: "POST",
-      path: `/v2/items/${seg(id)}/versions/${seg(String(version))}/restore`,
+      path: `/v2/services/${seg(id)}/versions/${seg(String(version))}/restore`,
       headers: idem(options),
       keyed: true,
       options,
     });
 
-  /** What every agent on the item's vault may do with it. */
-  getPermissions = (id: string, options?: RequestOptions): Promise<ItemPermissions> =>
-    this.#http.json({ method: "GET", path: `/v2/items/${seg(id)}/permissions`, options });
+  /** What an agent session that was given the service may do with it. */
+  getPermissions = (id: string, options?: RequestOptions): Promise<ServicePermissions> =>
+    this.#http.json({ method: "GET", path: `/v2/services/${seg(id)}/permissions`, options });
 
-  setPermissions = (id: string, input: ItemPermissionsInput, options?: RequestOptions): Promise<ItemPermissions> =>
-    this.#http.json({ method: "PUT", path: `/v2/items/${seg(id)}/permissions`, body: input, options });
+  setPermissions = (id: string, input: ServicePermissionsInput, options?: RequestOptions): Promise<ServicePermissions> =>
+    this.#http.json({ method: "PUT", path: `/v2/services/${seg(id)}/permissions`, body: input, options });
 }
 
-export class Agents {
+export class AgentSessions {
   readonly #http: Http;
   constructor(http: Http) {
     this.#http = http;
   }
 
-  list = (query: ListAgentsOptions = {}, options?: RequestOptions): Promise<Page<Agent>> =>
-    this.#http.json({ method: "GET", path: "/v2/agents", query: { ...query }, options });
+  /**
+   * The agent sessions on the vaults you can use, newest first. A session
+   * that ended or expired stays listed for 30 days. Never a token.
+   */
+  list = (query: ListAgentSessionsOptions = {}, options?: RequestOptions): Promise<Page<AgentSessionSummary>> =>
+    this.#http.json({ method: "GET", path: "/v2/agent-sessions", query: { ...query }, options });
 
-  iterate = (query: Omit<ListAgentsOptions, "cursor"> = {}, options?: RequestOptions): AsyncGenerator<Agent> =>
-    paginate((cursor) => this.list({ ...query, cursor }, options));
+  iterate = (
+    query: Omit<ListAgentSessionsOptions, "cursor"> = {},
+    options?: RequestOptions,
+  ): AsyncGenerator<AgentSessionSummary> => paginate((cursor) => this.list({ ...query, cursor }, options));
 
-  get = (id: string, options?: RequestOptions): Promise<Agent> =>
-    this.#http.json({ method: "GET", path: `/v2/agents/${seg(id)}`, options });
+  /** One session with the services it may use. Never its token. */
+  get = (id: string, options?: RequestOptions): Promise<AgentSessionDetails> =>
+    this.#http.json({ method: "GET", path: `/v2/agent-sessions/${seg(id)}`, options });
 
   /**
-   * Connect a new agent to a vault, for a sandbox your script starts.
+   * Start an agent session on one vault, for the services you name, for a
+   * sandbox your script starts.
    *
-   * The answer has everything the sandbox needs: pass `agent.env` when you
-   * create the sandbox, allow `agent.allowHosts` if you lock its network,
-   * run `agent.setupCommand` in it once, and call `agent.disconnect()` when
-   * the work is done (or hold the agent with `await using`).
+   * `services` is required: the ids of the services the session may use, or
+   * `"all"` for every service the vault has now. Nothing is given by default.
    *
-   * The agent stops by itself after one hour unless you give `ttlSeconds` or
-   * `expiresAt`. It lives until it is disconnected only with `noExpiry: true`.
+   * The answer has everything the sandbox needs: pass `session.env` when you
+   * create the sandbox, allow `session.allowHosts` if you lock its network,
+   * run `session.setupCommand` in it once, and call `session.end()` when the
+   * work is done (or hold the session with `await using`).
    *
-   * This call is never sent twice by itself: a second send could make a
-   * second agent. With `heldCredential` the server may answer the agent the
-   * place already holds, which comes with no credential.
+   * The session stops by itself after one hour unless you give `ttlSeconds`
+   * or `expiresAt`. It runs until someone ends it only with `noExpiry: true`.
+   * With a key, a session never ends after the key does: `expiresAt` in the
+   * answer says when it ends.
+   *
+   * This call shows a token once. It sends no Idempotency-Key and is never
+   * sent again after it may have run: a second send could start a second
+   * session. Do not put a retry of your own around it either. When it fails
+   * with no answer, a session may have started whose token nobody holds:
+   * list the sessions that are not over (`agentSessions.list({ vault, q: name, status: "live" })`),
+   * end the one with your name, and only then start again.
+   *
+   * Two live sessions on one vault cannot have the same name. A name that a
+   * live session on the vault has answers 409, and `error.details[0].issue`
+   * is `"name_taken"`. The name of a session that ended or ran out is free
+   * at once.
    */
-  create(
-    input: CreateAgentInput,
-    options?: RequestOptions & { heldCredential?: undefined; replace?: undefined },
-  ): Promise<ConnectedAgent>;
-  create(input: CreateAgentInput, options: CreateAgentOptions): Promise<ConnectedAgent | KeptAgent>;
-  async create(input: CreateAgentInput, options: CreateAgentOptions = {}): Promise<ConnectedAgent | KeptAgent> {
-    const { vaultId, vaultName, ttlSeconds, expiresAt, noExpiry, home, ...labels } = input;
+  create = async (input: StartAgentSessionInput, options?: RequestOptions): Promise<AgentSession> => {
+    const { vaultId, vaultName, ttlSeconds, expiresAt, noExpiry, home, ...rest } = input;
     const byId = typeof vaultId === "string" && vaultId !== "";
     const byName = typeof vaultName === "string" && vaultName !== "";
     if (byId === byName) {
-      throw new OneCLIError("agents.create needs a vaultId or a vaultName, and not both.");
+      throw new OneCLIError("agentSessions.create needs a vaultId or a vaultName, and not both.");
     }
-    // Everything that can be refused here is refused before anything is made.
-    const sandboxHome = checkHome(home ?? DEFAULT_AGENT_HOME);
-    const expiry = resolveExpiry({ ttlSeconds, expiresAt, noExpiry });
+    // Everything that can be refused here is refused before anything is started.
+    const sandboxHome = checkHome(home ?? DEFAULT_HOME);
+    const lifetime = lifetimeBody({ ttlSeconds, expiresAt, noExpiry });
 
-    const vault = byId ? vaultId : (await vaultByName(this.#http, vaultName ?? "", options)).id;
-    const answer = await createAgent(this.#http, { ...labels, vaultId: vault, expiresAt: expiry }, options, options);
-    if (!("credential" in answer)) return answer;
-    return new ConnectedAgent(answer, {
+    // `services` goes as it was given. Left out, it is left out: the server
+    // answers 422, and the SDK never reads that as "all".
+    const started = await this.#http.json<StartedAgentSession>({
+      method: "POST",
+      path: "/v2/agent-sessions",
+      body: { ...rest, ...(byId ? { vaultId } : { vaultName }), ...lifetime },
+      ifLost: LOST_START,
+      options,
+    });
+    return new AgentSession(started, {
       apiUrl: this.#http.baseUrl,
       home: sandboxHome,
-      disconnect: (id) => this.disconnect(id),
+      end: () => this.#endOnce(started.id),
     });
+  };
+
+  /**
+   * Give a live session a new name. A name that another live session on the
+   * vault has answers 409, and `error.details[0].issue` is `"name_taken"`.
+   */
+  rename = (id: string, input: { name: string }, options?: RequestOptions): Promise<AgentSessionDetails> =>
+    this.#http.json({ method: "PATCH", path: `/v2/agent-sessions/${seg(id)}`, body: { name: input.name }, options });
+
+  /**
+   * Move a live session's end: `ttlSeconds` from now, a moment, or
+   * `noExpiry: true`. The new end replaces the old one.
+   */
+  extend = (id: string, input: ExtendAgentSessionInput, options?: RequestOptions): Promise<AgentSessionDetails> => {
+    const lifetime = lifetimeBody(input);
+    if (Object.keys(lifetime).length === 0) {
+      throw new OneCLIError("agentSessions.extend needs one of ttlSeconds, expiresAt and noExpiry.");
+    }
+    return this.#http.json({ method: "PATCH", path: `/v2/agent-sessions/${seg(id)}`, body: lifetime, options });
+  };
+
+  /**
+   * Let a live session use one more service of its vault, or one of the
+   * vault's sources. Adding one it already has changes nothing.
+   * A source whose `sessionsCanList` is false answers 422.
+   */
+  addService = (id: string, serviceId: string, options?: RequestOptions): Promise<void> =>
+    this.#http.json({
+      method: "PUT",
+      path: `/v2/agent-sessions/${seg(id)}/services/${seg(serviceId)}`,
+      options,
+    });
+
+  /** Take a service away from a session. The service itself stays in the vault. */
+  removeService = (id: string, serviceId: string, options?: RequestOptions): Promise<void> =>
+    this.#http.json({
+      method: "DELETE",
+      path: `/v2/agent-sessions/${seg(id)}/services/${seg(serviceId)}`,
+      options,
+    });
+
+  /**
+   * End a session. Its token stops working at once for new requests. A
+   * connection already open stops on its next request. Everything else the
+   * session has open is closed: a response still streaming, a WebSocket, a
+   * tunnel, a database connection. Closing starts within 10 seconds, or within
+   * 70 seconds if the gateway could not be told. A response still streaming
+   * arrives broken, not whole. One that ends within a second of starting may
+   * still arrive whole. `fetch` throws `TypeError: terminated`. A database
+   * statement in flight is cancelled. The session stays listed as ended for 30
+   * days. Ending it again changes nothing.
+   */
+  end = (id: string, options?: RequestOptions): Promise<void> =>
+    this.#http.json({ method: "DELETE", path: `/v2/agent-sessions/${seg(id)}`, options });
+
+  /** `session.end()`: a session the server no longer has counts as done. */
+  #endOnce = async (id: string): Promise<void> => {
+    try {
+      await this.end(id);
+    } catch (error) {
+      if (error instanceof OneCLIApiError && error.statusCode === 404) return;
+      throw error;
+    }
+  };
+}
+
+/**
+ * What live sessions ask a person for: one more service, or more time.
+ *
+ * Every call here asks a key for `approve`: the list and the read too, not
+ * only the answer. A key with `use` or `manage` gets 403, so a key an agent
+ * can reach never sees or answers what waits on a person.
+ */
+export class AccessRequests {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
   }
 
-  rename = (id: string, input: { name: string }, options?: RequestOptions): Promise<Agent> =>
-    this.#http.json({ method: "PATCH", path: `/v2/agents/${seg(id)}`, body: input, options });
+  /**
+   * The requests on the vaults you can use, in every state, newest first.
+   * `status: "pending"` gives only the ones that wait for an answer. A key
+   * needs `approve`.
+   */
+  list = (query: ListAccessRequestsOptions = {}, options?: RequestOptions): Promise<Page<AccessRequest>> =>
+    this.#http.json({ method: "GET", path: "/v2/access-requests", query: { ...query }, options });
 
-  /** Disconnect an agent. Its credential stops working within 60 seconds at most. */
-  disconnect = (id: string, options?: RequestOptions): Promise<void> =>
-    this.#http.json({ method: "DELETE", path: `/v2/agents/${seg(id)}`, options });
+  iterate = (
+    query: Omit<ListAccessRequestsOptions, "cursor"> = {},
+    options?: RequestOptions,
+  ): AsyncGenerator<AccessRequest> => paginate((cursor) => this.list({ ...query, cursor }, options));
+
+  /** One request, as it stands now. A key needs `approve`. */
+  get = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
+    this.#http.json({ method: "GET", path: `/v2/access-requests/${seg(id)}`, options });
+
+  /**
+   * Allow a request: the service is added to the session, or the session's
+   * end moves forward. For a request that named what the vault lacked
+   * (`wanted`), give the `serviceId` you added for it. A key needs `approve`.
+   * A request that was answered or expired is refused (409).
+   */
+  allow = (id: string, input: AllowAccessRequestInput = {}, options?: RequestOptions): Promise<AccessRequest> =>
+    this.#http.json({
+      method: "PATCH",
+      path: `/v2/access-requests/${seg(id)}`,
+      body: { decision: "allow", ...(input.serviceId === undefined ? {} : { serviceId: input.serviceId }) },
+      options,
+    });
+
+  /** Deny a request. Nothing changes for the session. A key needs `approve`. */
+  deny = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
+    this.#http.json({
+      method: "PATCH",
+      path: `/v2/access-requests/${seg(id)}`,
+      body: { decision: "deny" },
+      options,
+    });
 }
 
 const iso = (d: Date | string | undefined): string | undefined => (d instanceof Date ? d.toISOString() : d);
-
-/**
- * POST /v2/agents. With `heldCredential` the server may answer 200 with the
- * agent the place already holds (no credential) instead of making one.
- */
-export const createAgent = (
-  http: Http,
-  input: {
-    vaultId?: string;
-    name?: string;
-    runtime?: string;
-    host?: string;
-    provider?: string;
-    kind?: string;
-    expiresAt?: Date | string;
-  },
-  held: HeldCredentialOptions,
-  options?: RequestOptions,
-): Promise<CreatedAgent | KeptAgent> => {
-  const { expiresAt, ...rest } = input;
-  const body = {
-    ...rest,
-    ...(expiresAt === undefined ? {} : { expiresAt: iso(expiresAt) }),
-    ...(held.replace === undefined ? {} : { replace: held.replace }),
-  };
-  const headers = held.heldCredential ? { "OneCLI-Agent-Credential": held.heldCredential } : undefined;
-  return http.json({ method: "POST", path: "/v2/agents", body, headers, options });
-};
 
 /** Your own managing keys. A key cannot make a key: make one in the dashboard. */
 export class Keys {
@@ -486,7 +533,7 @@ export class OrgRules {
     this.#http.json({ method: "DELETE", path: `/v2/org/rules/${seg(id)}`, options });
 }
 
-/** The gateway requests agents made, and their counts. */
+/** The requests agent sessions made through the gateway, and their counts. */
 export class Activities {
   readonly #http: Http;
   constructor(http: Http) {

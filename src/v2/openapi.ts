@@ -4,6 +4,396 @@
  */
 
 export interface paths {
+    "/v2/access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List access requests
+         * @description What agent sessions asked for on the vaults you can use, newest first, answered or not. With status=pending: what still waits for an answer. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. A filter by a session you cannot see gives an empty page.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                    /** @description Only requests on this vault. A vault of yours that you cannot use answers 403, and one that is not in this organization 404. */
+                    vault?: string;
+                    /** @description Only what this agent session asked for. A session that is not on a vault you can use gives an empty list. */
+                    session?: string;
+                    /** @description Only requests in this state. pending: the ones that wait for an answer. Unset: every state. */
+                    status?: "pending" | "allowed" | "denied" | "expired";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of requests. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AccessRequest"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use the vault in ?vault=. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Ask for a service or for more time, as an agent session
+         * @description Called with the session's own token. Asks a person who can use the vault for one more service, or for more time. Show url to your person, then read the request until it is answered. Asking again for the same thing while it is pending answers the first request with 200, and nothing new is made: the same service, app or host, or the same moreSeconds. At most 10 of your requests may wait at a time.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: a session's own calls are safe to send again. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AskAccess"];
+                };
+            };
+            responses: {
+                /** @description The request you already have for this, still pending. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccessRequest"];
+                    };
+                };
+                /** @description The new request. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccessRequest"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You already have this service. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description 10 of your requests wait for an answer already. Retry-After is the seconds until the oldest runs out. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/access-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an access request
+         * @description For the session that asked, with its own token, or for a person who can use the vault. Leave a few seconds between two reads.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The request's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccessRequest"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such request that you can read. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Allow or deny an access request
+         * @description For a person who can use the vault, or a key with approve. Once: a request that was answered or expired is 409. One case is not: the same decision sent again by the same person (a call whose answer was lost) is 200 with the request as it is, and nothing is decided twice. Another decision, or another person, is 409. A request of a session that is paused (the person who started it cannot use the vault now) stays pending and can be allowed: the service is added or the end is moved, and the session reaches nothing until it works again.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The request's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerAccess"];
+                };
+            };
+            responses: {
+                /** @description The request as it is now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AccessRequest"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such request on a vault you can use, or serviceId is not a service of that vault. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The request is not pending any more (answered by another decision or another person, or expired), or its session is over. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v2/activity": {
         parameters: {
             query?: never;
@@ -24,8 +414,8 @@ export interface paths {
                     cursor?: string;
                     /** @description Only requests on this vault. */
                     vault?: string;
-                    /** @description Only requests this agent made. */
-                    agent?: string;
+                    /** @description Only requests this agent session made. */
+                    session?: string;
                     /** @description Only requests with this result. */
                     result?: "allowed" | "blocked" | "approval" | "rate_limited";
                     /** @description ISO 8601. Only requests at or after this. */
@@ -116,7 +506,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-signups": {
+    "/v2/agent-session-requests": {
         parameters: {
             query?: never;
             header?: never;
@@ -126,14 +516,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start an agent sign-up
-         * @description For an agent with no credential. Returns a code to show your person and a poll token to keep. Your person signs in at verificationUrl, types the code and picks a vault. Then poll. At most 10 an hour from one address.
+         * Ask a person to start an agent session
+         * @description For an agent with no token. Returns a code to show your person and a poll token to keep. Your person signs in at verificationUrl, checks that the page shows this code (or types it, if they opened the page without the link), picks the vault, the services and the end, and approves. Then poll. At most 60 an hour from one address.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -141,17 +531,17 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["StartAgentSignup"];
+                    "application/json": components["schemas"]["StartAgentSessionRequest"];
                 };
             };
             responses: {
-                /** @description The sign-up, with its code and poll token shown once. */
+                /** @description The request, with its code and poll token shown once. */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["StartedAgentSignup"];
+                        "application/json": components["schemas"]["StartedAgentSessionRequest"];
                     };
                 };
                 /** @description Bad request. */
@@ -172,7 +562,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Too many sign-ups from this address. See Retry-After. */
+                /** @description Too many requests from this address: 60 in an hour, or on the hosted service 60 calls in a minute with polls counted. The message says how long to wait, and so does Retry-After: up to an hour for the first, 60 seconds for the second. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -190,7 +580,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This server cannot make a credential: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -207,7 +597,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-signups/verify": {
+    "/v2/agent-session-requests/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -217,14 +607,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Look up an agent sign-up by its code
-         * @description For a signed-in person. Shows which agent asked to connect, before they decide. A wrong code counts: 5 in 15 minutes lock the person's code field for 15 minutes.
+         * Look up an agent session request by its code
+         * @description For a signed-in person. Shows which agent asked, before they decide. A wrong code counts: 5 in 15 minutes lock the person's code field for 15 minutes. A sign-in only: a key is answered 403, whatever it may do.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -232,17 +622,17 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["VerifyAgentSignup"];
+                    "application/json": components["schemas"]["VerifyAgentSessionRequest"];
                 };
             };
             responses: {
-                /** @description The sign-up the code names. */
+                /** @description The request the code names. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentSignup"];
+                        "application/json": components["schemas"]["AgentSessionRequest"];
                     };
                 };
                 /** @description Bad request. */
@@ -316,7 +706,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-signups/{id}/approve": {
+    "/v2/agent-session-requests/{id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -326,25 +716,25 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve an agent sign-up
-         * @description For a signed-in person. Connects the agent to one vault they can use. The agent gets its credential on its next poll. Once: a second answer to the same sign-up is 404.
+         * Approve an agent session request
+         * @description For a signed-in person. Starts a session on one vault they can use, for the services they choose. The agent gets its token on its next poll. Once: a second answer to the same request is 404. A sign-in only: a key is answered 403, whatever it may do.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path: {
-                    /** @description The sign-up's id. */
+                    /** @description The request's id. */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["ApproveAgentSignup"];
+                    "application/json": components["schemas"]["ApproveAgentSessionRequest"];
                 };
             };
             responses: {
@@ -354,7 +744,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentSignup"];
+                        "application/json": components["schemas"]["AgentSessionRequest"];
                     };
                 };
                 /** @description Bad request. */
@@ -375,7 +765,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description The plan's limit of agent sessions that are not over (live or paused) is reached. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -384,7 +774,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a live code, or no such vault that you can use. */
+                /** @description Not a live code, no such vault that you can use, or a service or source that is not in it. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -393,7 +783,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent with this name is already connected to this vault, or the vault is from before 3.0 and has not been moved yet. */
+                /** @description An agent session on this vault that is not over (live or paused) already has this name, or the vault cannot take agent sessions. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -402,7 +792,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Validation failed. */
+                /** @description Not valid, or details[0].issue is source_not_listable: a source you gave is one an agent session cannot list (sessionsCanList false on the vault's sources). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -429,7 +819,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This server cannot make a credential: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -446,7 +836,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-signups/{id}/deny": {
+    "/v2/agent-session-requests/{id}/deny": {
         parameters: {
             query?: never;
             header?: never;
@@ -456,25 +846,25 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Deny an agent sign-up
-         * @description For a signed-in person. Nothing is made, and the code stops working.
+         * Deny an agent session request
+         * @description For a signed-in person. Nothing is started, and the code stops working. A sign-in only: a key is answered 403, whatever it may do.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path: {
-                    /** @description The sign-up's id. */
+                    /** @description The request's id. */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["VerifyAgentSignup"];
+                    "application/json": components["schemas"]["VerifyAgentSessionRequest"];
                 };
             };
             responses: {
@@ -484,7 +874,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentSignup"];
+                        "application/json": components["schemas"]["AgentSessionRequest"];
                     };
                 };
                 /** @description Bad request. */
@@ -558,7 +948,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-signups/{id}/token": {
+    "/v2/agent-session-requests/{id}/token": {
         parameters: {
             query?: never;
             header?: never;
@@ -568,35 +958,35 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Poll an agent sign-up
-         * @description Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no. expired_token: the sign-up is over. 200: you are connected, and this answer holds your credential, once.
+         * Poll an agent session request
+         * @description Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no, or they approved and the session could not be started (then details[0].issue says why: vault_lost, end_passed, name_taken, service_gone, not_allowed or refused, and you may start a new request). expired_token: the request is over. 200: your session is started, and this answer holds its token, once. A poll after that is expired_token: the token is never given twice. If the 200 does not reach you, the session is live and nobody holds its token: it is not ended for you. Your person finds it in the vault's list of agent sessions with lastUsedAt null, and can end it there. Start a new request.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path: {
-                    /** @description The sign-up's id. */
+                    /** @description The request's id. */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["PollAgentSignup"];
+                    "application/json": components["schemas"]["PollAgentSessionRequest"];
                 };
             };
             responses: {
-                /** @description The new agent, with its credential shown once. */
+                /** @description The new session, with its token shown once. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CollectedAgentSignup"];
+                        "application/json": components["schemas"]["CollectedAgentSessionRequest"];
                     };
                 };
                 /** @description Bad request. */
@@ -608,7 +998,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such sign-up, or not its poll token. */
+                /** @description No such request, or not its poll token. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -626,8 +1016,26 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Too many calls from this address in a minute, starts and polls counted together (the hosted service only). Wait Retry-After seconds, 60 at most, then poll again with the same poll token: the request is not lost. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -643,7 +1051,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agents": {
+    "/v2/agent-sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -651,8 +1059,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List agents
-         * @description The agents on the vaults you can use, newest first. Never an agent's credential.
+         * List agent sessions
+         * @description The agent sessions on the vaults you can use, newest first. A session that ended or expired stays listed for 30 days. Never a token. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. A filter by a service you cannot see gives an empty page.
          */
         get: {
             parameters: {
@@ -661,14 +1069,14 @@ export interface paths {
                     limit?: number;
                     /** @description The nextCursor of the previous page. Opaque. */
                     cursor?: string;
-                    /** @description Only the agents on this vault. */
+                    /** @description Only the sessions on this vault. */
                     vault?: string;
-                    /** @description Only agents whose name contains this, any case. */
+                    /** @description Only sessions whose name contains this, any case. */
                     q?: string;
-                    /** @description me: only the agents you made. With an API key: the agents that key made, itself or through a one-use connect token it made. Signed in: the agents you made, with any key or connect token of yours. */
-                    createdBy?: "me";
-                    /** @description Only the agents made at or after this time. ISO 8601. */
-                    since?: string;
+                    /** @description live: only sessions that are not over, live or paused. ended: only sessions that are over, ended or expired. Unset: both. */
+                    status?: "live" | "ended";
+                    /** @description Only the sessions that were given this service or this source. Works together with vault, status and q. An id that names nothing you can see: an empty list. */
+                    service?: string;
                 };
                 header?: never;
                 path?: never;
@@ -676,14 +1084,14 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One page of agents. */
+                /** @description One page of sessions. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["Agent"][];
+                            data: components["schemas"]["AgentSessionSummary"][];
                             /** @description Pass as ?cursor= for the next page. null on the last. */
                             nextCursor: string | null;
                         };
@@ -747,16 +1155,14 @@ export interface paths {
         };
         put?: never;
         /**
-         * Connect an agent
-         * @description Connects one new agent to a vault and returns its credential once. Called with a connect token of the vault (the vault is the token's), or by a person with a key that has manage and a vaultId. A one-use connect token connects one agent and then stops: a second call with it is 401, as for a token that expired or was turned off. A place that already holds an agent's credential sends it in OneCLI-Agent-Credential: one place holds one agent, on one vault.
+         * Start an agent session
+         * @description Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Optional. The agent credential this place already holds. On this vault: 200 with that agent and nothing made. On another vault: 409, or with replace that agent is disconnected and a new one is made. A credential that no longer works, or is not known, is ignored. */
-                    "OneCLI-Agent-Credential"?: string;
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -764,26 +1170,17 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["CreateAgent"];
+                    "application/json": components["schemas"]["StartAgentSession"];
                 };
             };
             responses: {
-                /** @description This place is connected to this vault already. The agent, with no credential: the place holds it. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["KeptAgent"];
-                    };
-                };
-                /** @description The new agent, with its credential shown once. */
+                /** @description The session, with its token shown once. */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CreatedAgent"];
+                        "application/json": components["schemas"]["StartedAgentSession"];
                     };
                 };
                 /** @description Bad request. */
@@ -804,7 +1201,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description You cannot use this vault (one of your organization, named by id), the key may not start a session, or the plan's limit of agent sessions that are not over (live or paused) is reached. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -813,7 +1210,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such vault that you can use. */
+                /** @description No such vault in this organization, no vault of that name among the ones you can use, or a service or source that is not in it. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -822,7 +1219,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent with this name is already connected to this vault, the vault is from before 3.0 and has not been moved yet, this place holds an agent on another vault (details: agent_on_other_vault), or another call disconnected that agent first. */
+                /** @description details[0].issue says why: name_taken (a session on the vault that is not over, live or paused, has this name: field name), ambiguous (vaultName names more than one vault: field vaultName) or no_access_record (the vault cannot take sessions: field vaultId). An ended session's name is free at once. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -831,7 +1228,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Validation failed. */
+                /** @description Not valid, or details[0].issue is source_not_listable: a source you gave is one an agent session cannot list (sessionsCanList false on the vault's sources). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -849,7 +1246,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This server cannot make a credential: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -866,7 +1263,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agents/me": {
+    "/v2/agent-sessions/me": {
         parameters: {
             query?: never;
             header?: never;
@@ -874,8 +1271,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read who you are, as an agent
-         * @description The calling agent: its name, its one vault and where it sends its calls. Called with the agent's own access only.
+         * Read who you are, as an agent session
+         * @description The calling session: its name, its one vault, when it ends and where it sends its calls. Called with the session's own token only.
          */
         get: {
             parameters: {
@@ -892,7 +1289,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentSelf"];
+                        "application/json": components["schemas"]["AgentSessionSelf"];
                     };
                 };
                 /** @description Bad request. */
@@ -904,26 +1301,8 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
                 401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This agent is gone. */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -953,13 +1332,70 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * End yourself, as an agent session
+         * @description Ends the calling session. Its token stops working at once, also for this call's next try: a 401 after it means it is over.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Ended. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/v2/agents/me/check": {
+    "/v2/agent-sessions/me/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -969,14 +1405,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ask what would happen to a call, as an agent
+         * Ask what would happen to a call, as an agent session
          * @description What the gateway would decide for one call of yours, with nothing sent. It is advice: the call itself is decided again when you make it. It reads no credential, counts against no rate limit of your rules and no usage, and cannot see the call's body.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: a session's own calls are safe to send again. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -984,7 +1420,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AgentCheckRequest"];
+                    "application/json": components["schemas"]["AgentSessionCheckRequest"];
                 };
             };
             responses: {
@@ -994,7 +1430,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentCheck"];
+                        "application/json": components["schemas"]["AgentSessionCheck"];
                     };
                 };
                 /** @description Bad request. */
@@ -1006,17 +1442,8 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
                 401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1057,7 +1484,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AgentCheckUnknown"];
+                        "application/json": components["schemas"]["AgentSessionCheckUnknown"];
                     };
                 };
             };
@@ -1068,7 +1495,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agents/me/items": {
+    "/v2/agent-sessions/me/services": {
         parameters: {
             query?: never;
             header?: never;
@@ -1076,8 +1503,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List what you can use, as an agent
-         * @description The items of the calling agent's own vault, and the organization items shared with that vault, newest first, with what each allows. Never a value, and nothing derived from one.
+         * List what you can use, as an agent session
+         * @description The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: ask for it with POST /v2/access-requests. A paired password manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.
          */
         get: {
             parameters: {
@@ -1093,17 +1520,95 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One page of items. */
+                /** @description One page of services. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
-                            data: components["schemas"]["AgentItem"][];
+                            data: components["schemas"]["AgentSessionOwnService"][];
                             /** @description Pass as ?cursor= for the next page. null on the last. */
                             nextCursor: string | null;
                         };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/agent-sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an agent session
+         * @description One session with the services it may use. Never its token.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The session's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentSession"];
                     };
                 };
                 /** @description Bad request. */
@@ -1133,94 +1638,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/agents/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read an agent
-         * @description One agent on a vault you can use.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The agent's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The agent. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Agent"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this agent's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such agent in this organization. */
+                /** @description No such session on a vault you can use. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1252,22 +1670,22 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Disconnect an agent
-         * @description Disconnects an agent on a vault you can use. Its credential stops working, it leaves the vault's list, and its name is free again. This cannot be undone: connect the agent again to get a new credential.
+         * End an agent session
+         * @description Its token stops working at once. The session stays listed as ended for 30 days. Ending it again changes nothing. A key with use ends only the sessions it started.
          */
         delete: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The agent's id. */
+                    /** @description The session's id. */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody?: never;
             responses: {
-                /** @description Disconnected. */
+                /** @description Ended. */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -1292,7 +1710,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this agent's vault. */
+                /** @description Not allowed. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1301,7 +1719,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such agent in this organization. */
+                /** @description No such session on a vault you can use. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1333,32 +1751,32 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename an agent
-         * @description Renames an agent on a vault you can use. Nothing else about the agent changes.
+         * Rename an agent session or move its end
+         * @description A session that is not over only (live or paused). A new end counts from now and replaces the old one. A key with use changes only the sessions it started.
          */
         patch: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    /** @description The agent's id. */
+                    /** @description The session's id. */
                     id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RenameAgent"];
+                    "application/json": components["schemas"]["ChangeAgentSession"];
                 };
             };
             responses: {
-                /** @description The renamed agent. */
+                /** @description The session as it is now. */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["Agent"];
+                        "application/json": components["schemas"]["AgentSession"];
                     };
                 };
                 /** @description Bad request. */
@@ -1379,7 +1797,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this agent's vault. */
+                /** @description Not allowed. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1388,7 +1806,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such agent in this organization. */
+                /** @description No such session on a vault you can use. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1397,7 +1815,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent with this name is already connected to this vault. */
+                /** @description The session is over (ended or expired), or details[0].issue is name_taken: another session on the vault that is not over (live or paused) has the new name (field name). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1426,6 +1844,200 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v2/agent-sessions/{id}/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Add a service to an agent session
+         * @description Lets a session that is not over (live or paused) use one more service of its vault, or one of the vault's sources. Adding one it already has changes nothing.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The session's id. */
+                    id: string;
+                    /** @description The id of a service of the session's vault, or a source. */
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session may use it. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such session on a vault you can use, or no such service or source in its vault. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The session is over: ended or expired. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description details[0].issue is source_not_listable: the id is a source an agent session cannot list (sessionsCanList false on the vault's sources). */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Take a service away from an agent session
+         * @description The session can no longer use it. The service itself stays in the vault. Taking away one it does not have changes nothing.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The session's id. */
+                    id: string;
+                    /** @description The id of a service of the session's vault, or a source. */
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The session no longer has it. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such session on a vault you can use. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The session is over: ended or expired. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/approvals": {
@@ -1610,7 +2222,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such vault, or no such request waiting on it. */
+                /** @description No such vault, or no such request waiting on it: it never existed, waits on another vault, or was already answered or ran out. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1619,7 +2231,16 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The request was already answered, or its time ran out. */
+                /** @description The agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The request was answered, or ran out, while this call was on its way. */
                 410: {
                     headers: {
                         [name: string]: unknown;
@@ -1628,7 +2249,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Validation failed. */
+                /** @description Not valid, or always_allow is not offered for this request: it has no single service, it reaches another person, or the permission changed since it was held. Approve it once instead. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1778,7 +2399,7 @@ export interface paths {
                     /** @description The nextCursor of the previous page. Opaque. */
                     cursor?: string;
                     action?: string;
-                    service?: string;
+                    resource?: string;
                     /** @description Only the actions of this person (their user id). */
                     actor?: string;
                     /** @description From this time, ISO 8601. */
@@ -1869,7 +2490,7 @@ export interface paths {
         };
         /**
          * Read counts
-         * @description Totals of the vaults, items and agents you can use, for the Overview.
+         * @description Totals of the vaults and services you can use and of their agent sessions that are not over (live or paused), for the Overview.
          */
         get: {
             parameters: {
@@ -2010,912 +2631,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/items/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read an item
-         * @description One app or key in a vault you can use, with how a key is sent and who added it. Never its value.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The item. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ItemDetails"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        /**
-         * Delete an item
-         * @description Deletes an item: agents stop using it at once, and it leaves every list. It can be restored for 30 days, with the permissions it had, then it is destroyed. With destroy=true, a deleted item is destroyed now, with its versions and permissions: this cannot be undone. Audited as destroy.
-         */
-        delete: {
-            parameters: {
-                query?: {
-                    /** @description true: destroy an item already deleted, for good. A live item answers 409. */
-                    destroy?: "true" | "false";
-                };
-                header?: never;
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Deleted, or destroyed. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description destroy=true on an item that is not deleted. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /**
-         * Rename, move, turn off, or set plain http for an item
-         * @description Renames an item, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description The item's version as you read it. A newer one answers 409, and nothing changes. */
-                    "if-match"?: string;
-                };
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ItemUpdate"];
-                };
-            };
-            responses: {
-                /** @description The item. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Item"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault, or the target vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item, or no such vault, in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The name is taken, a policy rule names the key, or If-Match is stale. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not valid, or an app (apps cannot be moved). */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/v2/items/{id}/permissions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read what agents may do with an item
-         * @description The item's own switch and one level per tool. The same for every agent on the vault.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The item's permissions. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ItemPermissions"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        /**
-         * Set what agents may do with an item
-         * @description Replaces the item's permissions on its vault: the item's own level, and a level for any tool that differs. item null with no tools clears them.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ItemPermissionsWrite"];
-                };
-            };
-            responses: {
-                /** @description The item's permissions. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ItemPermissions"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault, or the plan does not include approvals. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The item's vault is from before 3.0 and has not been moved yet. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Tools on a key, or a tool the app does not have. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/items/{id}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Restore a deleted item
-         * @description Brings back an item deleted in the last 30 days, with the permissions it had. Agents can use it again at once. Audited as restore.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The item, restored. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Item"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No deleted item with this id in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description A live item in the vault has this item's name. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/items/{id}/value": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Replace a key's value
-         * @description Sets a new value on a key, as a new version. Agents use it on their next request. Never answers with the value. Audited as rotate.
-         */
-        put: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description Required. The item's version as you read it. Missing answers 428; a newer one answers 409, and nothing changes. */
-                    "if-match": string;
-                };
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ReplaceItemValue"];
-                };
-            };
-            responses: {
-                /** @description The item, at its new version. Never the value. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ItemDetails"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this item's vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such key in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description If-Match is stale: the key changed since you read it. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not valid, an app, a key read from 1Password, or a value a URL path cannot carry. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No If-Match: send the version you read. */
-                428: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/items/{id}/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a key's versions
-         * @description The last 10 values a person set on a key, newest first. Never a value.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The item's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The versions. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["ItemVersion"][];
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An app, which has no versions. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/items/{id}/versions/{version}/restore": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put an earlier version back
-         * @description Makes version n the key's value again, as a new version. A 1Password version brings back its reference. Audited as restore.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    id: string;
-                    version: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The item, now at a new version. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ItemVersionRestored"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such item or version in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Another call with this Idempotency-Key is still running. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An app, which has no versions. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v2/keys": {
         parameters: {
             query?: never;
@@ -3010,7 +2725,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -3439,6 +3154,97 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v2/me/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke the key you call with
+         * @description Turns off for good the key this call is made with, when onecli login made it. It stops at once. onecli login calls it with the key it replaces, so a computer holds one login key. The agent sessions the key started end with it. Another key is refused with 409, since it may be in use somewhere else: revoke it in Settings or with DELETE /v2/keys/{id}. A signed-in browser session is refused: it has no key.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A signed-in browser session, or a key without use: only a key can revoke itself. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This key was not made by onecli login. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/org": {
         parameters: {
             query?: never;
@@ -3451,7 +3257,7 @@ export interface paths {
         post?: never;
         /**
          * Delete the organization
-         * @description Deletes the organization this call is scoped to, with its vaults, items, agents and audit log. Its owner only, signed in. Cannot be undone.
+         * @description Deletes the organization this call is scoped to, with its vaults, services, agent sessions and audit log. Its owner only, signed in. Cannot be undone.
          */
         delete: {
             parameters: {
@@ -4621,7 +4427,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -4704,6 +4510,912 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/services/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a service
+         * @description One app or key in a vault you can use, with how a key is sent and who added it. Never its value.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The service. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceDetails"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a service
+         * @description Deletes a service: agents stop using it at once, and it leaves every list. It can be restored for 30 days, with the permissions it had, then it is destroyed. With destroy=true, a deleted service is destroyed now, with its versions and permissions: this cannot be undone. Audited as destroy.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description true: destroy a service already deleted, for good. A live service answers 409. */
+                    destroy?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted, or destroyed. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description destroy=true on a service that is not deleted. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename, move, turn off, or set plain http for a service
+         * @description Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description The service's version as you read it. A newer one answers 409, and nothing changes. */
+                    "if-match"?: string;
+                };
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ServiceUpdate"];
+                };
+            };
+            responses: {
+                /** @description The service. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Service"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault, or the target vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service, or no such vault, in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The name is taken, a policy rule names the key, or If-Match is stale. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, or an app (apps cannot be moved). */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v2/services/{id}/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what agents may do with a service
+         * @description The service's own switch and one level per tool. The same for every agent session on the vault that lists the service.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The service's permissions. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServicePermissions"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        /**
+         * Set what agents may do with a service
+         * @description Replaces the service's permissions on its vault: the service's own level, and a level for any tool that differs. service null with no tools clears them.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ServicePermissionsWrite"];
+                };
+            };
+            responses: {
+                /** @description The service's permissions. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServicePermissions"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault, or the plan does not include approvals. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not expected: the service's vault is broken, it has no access record. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Tools on a key, or a tool the app does not have. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/services/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a deleted service
+         * @description Brings back a service deleted in the last 30 days, with the permissions it had. Agents can use it again at once. Audited as restore.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The service, restored. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Service"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No deleted service with this id in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A live service in the vault has this service's name. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/services/{id}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a key's value
+         * @description Sets a new value on a key, as a new version. Agents use it on their next request. Never answers with the value. Audited as rotate.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description Required. The service's version as you read it. Missing answers 428; a newer one answers 409, and nothing changes. */
+                    "if-match": string;
+                };
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplaceServiceValue"];
+                };
+            };
+            responses: {
+                /** @description The service, at its new version. Never the value. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceDetails"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such key in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description If-Match is stale: the key changed since you read it. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, an app, a key read from 1Password, or a value a URL path cannot carry. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No If-Match: send the version you read. */
+                428: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/services/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a key's versions
+         * @description The last 10 values a person set on a key, newest first. Never a value.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The versions. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["ServiceVersion"][];
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An app, which has no versions. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/services/{id}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put an earlier version back
+         * @description Makes version n the key's value again, as a new version. A 1Password version brings back its reference. Audited as restore.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    id: string;
+                    version: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The service, now at a new version. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ServiceVersionRestored"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service or version in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Another call with this Idempotency-Key is still running. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An app, which has no versions. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/session/confirmation": {
         parameters: {
             query?: never;
@@ -4715,13 +5427,13 @@ export interface paths {
         put?: never;
         /**
          * Confirm it's you
-         * @description Checks your password again. For 10 minutes after, this session may make a key or approve a sign-up. Where the sign-in has no password here, sign in again instead.
+         * @description Checks your password again. For 10 minutes after, this session may make a key. Where the sign-in has no password here, sign in again instead.
          */
         post: {
             parameters: {
                 query?: never;
                 header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
                     "Idempotency-Key"?: string;
                 };
                 path?: never;
@@ -4811,7 +5523,7 @@ export interface paths {
         };
         /**
          * The OneCLI skill for agents
-         * @description A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller.
+         * @description A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own.
          */
         get: {
             parameters: {
@@ -4886,8 +5598,8 @@ export interface paths {
                     days?: "4" | "14" | "30";
                     /** @description Only requests on this vault. */
                     vault?: string;
-                    /** @description Only requests this agent made. */
-                    agent?: string;
+                    /** @description Only requests this agent session made. */
+                    session?: string;
                 };
                 header?: never;
                 path?: never;
@@ -5058,7 +5770,7 @@ export interface paths {
         };
         /**
          * List vaults
-         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it, and `personal` to your personal vault or to the others.
+         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it.
          */
         get: {
             parameters: {
@@ -5067,10 +5779,8 @@ export interface paths {
                     limit?: number;
                     /** @description The nextCursor of the previous page. Opaque. */
                     cursor?: string;
-                    /** @description Only vaults whose name contains this, or that hold an item whose name contains this, any case. */
+                    /** @description Only vaults whose name contains this, or that hold a service whose name contains this, any case. */
                     q?: string;
-                    /** @description true: only your personal vault. false: only vaults that are not personal. */
-                    personal?: "true" | "false";
                 };
                 header?: never;
                 path?: never;
@@ -5141,7 +5851,7 @@ export interface paths {
         put?: never;
         /**
          * Make a vault
-         * @description Makes a vault in this organization. You can use it at once, and no one else can until it is shared.
+         * @description Makes a vault in this organization. You can use it at once, and no one else can until it is shared. Two vaults may have the same name, also when only the case differs: nothing numbers or refuses a name that is taken, and their slugs always differ.
          */
         post: {
             parameters: {
@@ -5322,7 +6032,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a vault
-         * @description Deletes a vault you can use, with its items and permissions. Every agent on it is disconnected. The organization's last vault cannot be deleted.
+         * @description Deletes a vault you may manage, with its services and permissions. Every agent session on it ends. The organization's last vault cannot be deleted.
          */
         delete: {
             parameters: {
@@ -5343,7 +6053,7 @@ export interface paths {
                     };
                     content?: never;
                 };
-                /** @description This is the organization's last vault. */
+                /** @description Bad request. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -5361,7 +6071,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this vault. */
+                /** @description You cannot use this vault, or you may not manage it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5372,6 +6082,15 @@ export interface paths {
                 };
                 /** @description No such vault in this organization. */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This is the organization's last vault. details[0].issue is last_vault. */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5403,7 +6122,7 @@ export interface paths {
         head?: never;
         /**
          * Rename a vault
-         * @description Renames a vault you can use. Two vaults may have the same name. Their slugs always differ: when the name's slug is taken, the vault's slug gets a random tail.
+         * @description Renames a vault you may manage. Two vaults may have the same name. Their slugs always differ: when the name's slug is taken, the vault's slug gets a random tail.
          */
         patch: {
             parameters: {
@@ -5448,7 +6167,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this vault. */
+                /** @description You cannot use this vault, or you may not manage it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5497,790 +6216,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/v2/vaults/{id}/connect-token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read a vault's connect token
-         * @description Whether the vault's connect command works, when its token was made and when it last connected an agent. Never the token itself.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The connect token's state. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ConnectToken"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /**
-         * Make a vault's connect token
-         * @description Makes the vault's connect token and returns it once. A token made earlier stops at once. Agents already connected stay connected.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The new connect token, with the token itself shown once. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedConnectToken"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make a connect token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        /**
-         * Turn a vault's connect token off
-         * @description The vault's connect command stops working at once. Agents already connected stay connected.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Turned off. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use, or its token is off. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/vaults/{id}/connect-tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a vault's one-use connect tokens
-         * @description The vault's one-use connect tokens that still work: not used, not expired, not turned off. Newest first. Never a token itself.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description How many rows, 1 to 100. Default 50. */
-                    limit?: number;
-                    /** @description The nextCursor of the previous page. Opaque. */
-                    cursor?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of one-use connect tokens. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["OneUseConnectToken"][];
-                            /** @description Pass as ?cursor= for the next page. null on the last. */
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /**
-         * Make a one-use connect token
-         * @description Makes a connect token that connects one agent to this vault and then stops, and returns it once. It also stops by itself after expiresInMinutes. The vault's standing connect token is not changed. Give the token to the place the new agent runs in: the agent's own access is made there.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateOneUseConnectToken"];
-                };
-            };
-            responses: {
-                /** @description The new token, with the token itself shown once. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedOneUseConnectToken"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This vault is from before 3.0 and has not been moved yet. Make a new vault to connect a new agent. Or the vault has 100 one-use connect tokens waiting already. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make a connect token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/vaults/{id}/connect-tokens/{tokenId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Turn a one-use connect token off
-         * @description The token stops working at once. An agent it already connected stays connected. The vault's standing connect token is not changed.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                    /** @description The one-use connect token's id, from its create or list. */
-                    tokenId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Turned off. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault that you can use, or no such one-use connect token waiting on it. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/vaults/{id}/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a vault's items
-         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted items instead (Recently deleted), the last deleted first.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description How many rows, 1 to 100. Default 50. */
-                    limit?: number;
-                    /** @description The nextCursor of the previous page. Opaque. */
-                    cursor?: string;
-                    /** @description true: list the deleted items, each restorable until its purgeAt. */
-                    deleted?: "true" | "false";
-                };
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of items. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["Item"][];
-                            /** @description Pass as ?cursor= for the next page. null on the last. */
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /**
-         * Add a key to a vault
-         * @description Adds an API key or an LLM key. Agents on the vault may use it at once (allow). The answer never carries the value.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ItemCreate"];
-                };
-            };
-            responses: {
-                /** @description The new item. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Item"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The vault already holds an item with this name, or the vault is from before 3.0 and has not been moved yet. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not valid, or an app (connect apps in their flow). */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v2/vaults/{id}/logo": {
         parameters: {
             query?: never;
@@ -6291,7 +6226,7 @@ export interface paths {
         get?: never;
         /**
          * Set a vault's image
-         * @description Sets the image drawn for a vault, replacing the one it had: on a vault you may manage, or on your personal vault. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Signed in only.
+         * @description Sets the image drawn for a vault, replacing the one it had: on a vault you may manage. The body is the image itself: a PNG, JPEG, WebP or GIF of at most 1 MB, told by its bytes. SVG is refused. Signed in only.
          */
         put: {
             parameters: {
@@ -6380,7 +6315,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a vault's image
-         * @description Removes a vault's image, so its lock or initials are drawn again. Who may is as for setting one. Answers 204 whether or not it had one.
+         * @description Removes a vault's image, so its lock or initials are drawn again: on a vault you may manage. Signed in only. Answers 204 whether or not it had one.
          */
         delete: {
             parameters: {
@@ -6457,6 +6392,209 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a vault's services
+         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                    /** @description true: list the deleted services, each restorable until its purgeAt. */
+                    deleted?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of services. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Service"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a key to a vault
+         * @description Adds an API key or an LLM key, allowed on the vault at once. An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ServiceCreate"];
+                };
+            };
+            responses: {
+                /** @description The new service. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Service"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The vault already holds a service with this name. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, or an app (connect apps in their flow). */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6571,21 +6709,54 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccessRequest: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. When a person answered. null: not yet. */
+            decidedAt: string | null;
+            /** @description ISO 8601. Unanswered by then, the request is expired. */
+            expiresAt: string;
+            id: string;
+            /**
+             * @description service: the session asks for one more service. time: it asks to run longer.
+             * @enum {string}
+             */
+            kind: "service" | "time";
+            /** @description For time: how much longer, in seconds. null otherwise. */
+            moreSeconds: number | null;
+            /** @description Why, in the agent's own words. null: it gave none. */
+            reason: string | null;
+            service: components["schemas"]["AccessRequestService"];
+            sessionId: string;
+            sessionName: string;
+            /**
+             * @description pending: nobody answered yet. allowed or denied: a person answered. expired: nobody did in time, or the session ended first.
+             * @enum {string}
+             */
+            status: "pending" | "allowed" | "denied" | "expired";
+            /** @description The dashboard page where a person answers. Show it to your person. */
+            url: string;
+            vaultId: string;
+            /**
+             * @description For service, when the vault has no such service yet: what the session named, an app's id or a host. null otherwise.
+             * @example github
+             */
+            wanted: string | null;
+        };
+        /** @description For service: the service of the vault it asks for. null: the vault has none that matches (see wanted), the service is gone, or the request is for time. */
+        AccessRequestService: {
+            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
+            app: string | null;
+            id: string;
+            /** @enum {string} */
+            kind: "app" | "api_key" | "llm_key";
+            name: string;
+        } | null;
         Activity: {
-            agentId: string;
-            /** @description null: the agent was removed since. */
-            agentName: string | null;
             /** @description ISO 8601. */
             createdAt: string;
             host: string;
             id: string;
-            /** @description The items the request used. Ids only. */
-            itemIds: string[];
-            /** @description The names of the request's items you can use now. An item you cannot use, or a deleted one, is left out. */
-            items: {
-                id: string;
-                name: string;
-            }[];
             latencyMs: number;
             method: string;
             /** @description The request path, without its query string. */
@@ -6597,52 +6768,73 @@ export interface components {
              * @enum {string|null}
              */
             result: "allowed" | "blocked" | "approval" | "rate_limited" | null;
+            /** @description The services the request used. Ids only. */
+            serviceIds: string[];
+            /** @description The names of the request's services you can use now. A service you cannot use, or a deleted one, is left out. */
+            services: {
+                id: string;
+                name: string;
+            }[];
+            sessionId: string;
+            /** @description null: the session was deleted since. */
+            sessionName: string | null;
             /** @description The HTTP status the agent received. */
             status: number;
             vaultId: string;
         };
-        Agent: {
+        AgentSession: {
             /** @description ISO 8601. */
             createdAt: string;
-            createdBy: components["schemas"]["AgentCreatedBy"];
-            /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
+            /** @description ISO 8601. When it was ended. null: it was not. */
+            endedAt: string | null;
+            /** @description ISO 8601. When the session stops by itself. null: it runs until someone ends it. */
             expiresAt: string | null;
             id: string;
             /**
-             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @description Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
              * @example claude
              */
             kind: string | null;
-            /** @description ISO 8601. The agent's newest request through the gateway in the last 30 days. null: none in that time. */
-            lastSeenAt: string | null;
+            /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
+            lastUsedAt: string | null;
             name: string;
             /**
-             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
              * @example boat
              */
             provider: string | null;
-            /** @description What the agent runs on. null: not known yet. */
-            runtime: string | null;
             /**
-             * @description expired: the credential's expiry has passed. The agent stays listed.
+             * @description What the agent runs on, for example docker or macos. A label. null: not known.
+             * @example docker
+             */
+            runtime: string | null;
+            /** @description How many services and sources the session may use. */
+            serviceCount: number;
+            /** @description What the session may use, by name. Never a value. */
+            services: components["schemas"]["AgentSessionService"][];
+            startedBy: components["schemas"]["AgentSessionStartedBy"];
+            /**
+             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
-            status: "active" | "expired";
-            vault: components["schemas"]["AgentVault"];
+            status: "live" | "paused" | "expired" | "ended";
+            /** @description The session's vault: its vaultId, with the name the vault list shows. */
+            vault: {
+                id: string;
+                /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
+                logoUrl: string | null;
+                name: string;
+            };
             vaultId: string;
         };
-        AgentCheck: {
-            /** @description Set when a usage limit refuses the call: the error code the call itself would be answered with. null: no usage limit refuses it. */
+        AgentSessionCheck: {
+            /** @description The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Ask for it with POST /v2/access-requests. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two there is nothing to ask for: only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code. null: none. */
             code: string | null;
             /**
-             * @description allowed: it would be sent with your item. blocked: a rule or a usage limit refuses it. needs_approval: a person must approve it first. no_item: nothing of yours serves it, so it would be sent with no credential. destination_refused: the gateway does not send there.
+             * @description allowed: it would be sent with your service. blocked: it would be refused, by a rule, by no rule allowing it, by a usage limit, because the app is not available to your vault, or because it is plain http and would carry a credential. reason says which. needs_approval: a person must approve it first. no_service: it would be sent with no credential, and code says why when the vault has a service for it (see code). With no code, the vault has nothing for it. destination_refused: the gateway does not send there.
              * @enum {string}
              */
-            decision: "allowed" | "blocked" | "needs_approval" | "no_item" | "destination_refused";
-            /** @description The item the call would use, by its id in your list of items. null: none. */
-            item: {
-                id: string;
-            } | null;
+            decision: "allowed" | "blocked" | "needs_approval" | "no_service" | "destination_refused";
             /** @description The decision in words, with what it could not take into account. */
             reason: string;
             /** @description The rule that decided. null: no rule did, or the rule is set above your vault and does not block. */
@@ -6651,45 +6843,24 @@ export interface components {
                 id: string | null;
                 name: string;
             } | null;
+            /** @description The service the call would use, by its id. With a code of not_in_session, permission_not_set or permission_never: the service that code is about. null: none. */
+            service: {
+                id: string;
+            } | null;
         };
-        AgentCheckRequest: {
+        AgentSessionCheckRequest: {
             /** @description The HTTP method of the call you plan. */
             method: string;
             /** @description The full address of the call you plan. */
             url: string;
         };
-        AgentCheckUnknown: {
+        AgentSessionCheckUnknown: {
             /** @enum {string} */
             decision: "unknown";
             reason: string;
         };
-        /** @description Who made the agent. null: an agent from before 3.0. */
-        AgentCreatedBy: {
-            /** @description The API key's name: for key, and for connect when a key made the token. null otherwise. */
-            keyName: string | null;
-            /** @description The member's name, else their email. For connect: the person who made the token. null: not known. */
-            person: string | null;
-            /**
-             * @description key: an API key. session: a person in the dashboard. connect: a connect token. signup: a sign-up the agent started.
-             * @enum {string}
-             */
-            via: "key" | "session" | "connect" | "signup";
-            /** @description For key, when that key is your own. null otherwise, so another person's key id is never told. */
-            yourKey: {
-                /**
-                 * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
-                 * @example claude
-                 */
-                agentKind: string | null;
-                id: string;
-                /** @description true: the key still works, not revoked and not expired. Its holder can connect the agent again until you revoke it (DELETE /v2/keys/{id}). */
-                live: boolean;
-                /** @description true: the key was made by `onecli login`. */
-                login: boolean;
-            } | null;
-        } | null;
         /** @description Where the agent reaches the gateway. Build the proxy URL from this and decide nothing yourself. */
-        AgentGateway: {
+        AgentSessionGateway: {
             /**
              * @description The gateway's host and port, with no scheme.
              * @example gateway.onecli.sh:443
@@ -6702,12 +6873,14 @@ export interface components {
              */
             scheme: "http" | "https";
         };
-        AgentItem: {
-            /** @description What you may do with the item: read, write, both, or nothing (empty). */
+        AgentSessionOwnService: {
+            /** @description What you may do with the service: read, write, both, or nothing (empty). */
             allows: ("read" | "write")[];
-            /** @description A ready call through the gateway, with your access named by its variable. null when the item names no single host. */
+            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
+            app: string | null;
+            /** @description A ready call through the gateway, with your token named by its variable. null when the service names no single host. */
             example: string | null;
-            /** @description The hosts the gateway uses this item for. */
+            /** @description The hosts the gateway uses this service for. */
             hosts: string[];
             id: string;
             /** @enum {string} */
@@ -6715,47 +6888,124 @@ export interface components {
             name: string;
             /** @description Some of what it allows waits for a person to approve the call. */
             needsApproval: boolean;
-            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
-            service: string | null;
             /**
-             * @description working, needs_reconnecting (a person must connect it again) or expired.
+             * @description working, or needs_reconnecting: a person must sign in to the app again, or connect it again.
              * @enum {string}
              */
-            state: "working" | "needs_reconnecting" | "expired";
+            state: "working" | "needs_reconnecting";
         };
-        AgentSelf: {
-            /** @description ISO 8601. When this access stops by itself. null: it stops only when the agent is disconnected. */
+        AgentSessionRequest: {
+            /** @description ISO 8601. */
+            expiresAt: string;
+            id: string;
+            /** @description Which agent it says it is, in its own words. null: it did not say. */
+            kind: string | null;
+            /** @description The name the agent asked for, in its own words: nothing checked it. null: it asked for none. */
+            name: string | null;
+            /** @description What the agent says it runs on, in its own words. null: it did not say. */
+            runtime: string | null;
+        };
+        AgentSessionSelf: {
+            /** @description ISO 8601. When this session stops by itself. null: it runs until someone ends it. */
             expiresAt: string | null;
-            gateway: components["schemas"]["AgentGateway"];
+            gateway: components["schemas"]["AgentSessionGateway"];
             id: string;
             name: string;
-            /** @description The agent's provider: a short lowercase label. It never decides access. null: not known. */
-            provider: string | null;
-            /** @description What the agent runs on. null: not known. */
-            runtime: string | null;
-            /** @description The one vault this agent draws from. */
+            /** @description The one vault this session draws from. */
             vault: {
                 id: string;
                 name: string;
             };
         };
-        AgentSignup: {
-            /** @description ISO 8601. */
-            expiresAt: string;
+        AgentSessionService: {
+            /** @description The app or LLM provider, for example github or anthropic. For a source: its provider. null for a plain API key. */
+            app: string | null;
             id: string;
-            /** @description The name the agent asked for. null: the server picks one. */
-            name: string | null;
-            /** @description What the agent runs on. */
-            runtime: string;
-        };
-        /** @description The agent's vault: its vaultId, with the name the vault list shows. */
-        AgentVault: {
-            id: string;
-            /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
-            logoUrl: string | null;
+            /**
+             * @description app, api_key and llm_key: a service of the vault. source: a paired password manager.
+             * @enum {string}
+             */
+            kind: "app" | "api_key" | "llm_key" | "source";
             name: string;
-            /** @description Whether it is your personal vault. Nobody sees another person's. */
-            personal: boolean;
+            /** @description true: a service of the organization that is shared with this vault. It is not the vault's own, so it is not in GET /v2/vaults/{id}/services and has no page under the vault. false: the vault's own service, or a source. */
+            shared: boolean;
+        };
+        AgentSessionStartedBy: {
+            /** @description The API key's name, for key. null otherwise. */
+            keyName: string | null;
+            /** @description The member's name, else their email: who started it, or who approved its request. null: that account is gone, and the session works no more. */
+            person: string | null;
+            /**
+             * @description dashboard: a person in the dashboard. key: an API key (the CLI and the SDKs use one). request: a person approved the agent's own request.
+             * @enum {string}
+             */
+            via: "dashboard" | "key" | "request";
+            yourKey: components["schemas"]["AgentSessionStartingKey"];
+        };
+        /** @description For key, when that key is your own. null otherwise, so another person's key id is never told. */
+        AgentSessionStartingKey: {
+            /**
+             * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
+             * @example claude
+             */
+            agentKind: string | null;
+            id: string;
+            /** @description true: the key still works, not revoked and not expired. Revoking it (DELETE /v2/keys/{id}) ends the sessions it started. */
+            live: boolean;
+            /** @description true: the key was made by `onecli login`. */
+            login: boolean;
+        } | null;
+        AgentSessionSummary: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. When it was ended. null: it was not. */
+            endedAt: string | null;
+            /** @description ISO 8601. When the session stops by itself. null: it runs until someone ends it. */
+            expiresAt: string | null;
+            id: string;
+            /**
+             * @description Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
+            /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            name: string;
+            /**
+             * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
+            /**
+             * @description What the agent runs on, for example docker or macos. A label. null: not known.
+             * @example docker
+             */
+            runtime: string | null;
+            /** @description How many services and sources the session may use. */
+            serviceCount: number;
+            startedBy: components["schemas"]["AgentSessionStartedBy"];
+            /**
+             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @enum {string}
+             */
+            status: "live" | "paused" | "expired" | "ended";
+            /** @description The session's vault: its vaultId, with the name the vault list shows. */
+            vault: {
+                id: string;
+                /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
+                logoUrl: string | null;
+                name: string;
+            };
+            vaultId: string;
+        };
+        AnswerAccess: {
+            /**
+             * @description allow: a service request adds the service to the session, and a time request moves the session's end forward by moreSeconds, never past 90 days from now. deny: nothing changes.
+             * @enum {string}
+             */
+            decision: "allow" | "deny";
+            /** @description With allow, for a request that names what the vault lacked (wanted): the service you added for it. Not taken otherwise. */
+            serviceId?: string;
         };
         App: {
             /** @description Whether the organization lets this vault connect the app. Always true without ?vault=, and in an organization that limits no app. */
@@ -6772,7 +7022,7 @@ export interface components {
             description: string;
             /** @description A path on the dashboard's own site, for example /icons/github.svg. */
             icon: string;
-            /** @description The app's id, for example github. An item names it. */
+            /** @description The app's id, for example github. A service names it. */
             id: string;
             name: string;
             /**
@@ -6782,8 +7032,6 @@ export interface components {
             setup: "ready" | "needs_setup";
         };
         Approval: {
-            agentId: string | null;
-            agentName: string | null;
             /** @description The app the request is for. null: not a known app. */
             app: string | null;
             /** @description ISO 8601. */
@@ -6791,8 +7039,6 @@ export interface components {
             /** @description ISO 8601. After this the request is refused unanswered. */
             expiresAt: string | null;
             id: string;
-            /** @description The item whose permission held the request. null: no single permission did, and always_allow is refused. */
-            itemId: string | null;
             request: {
                 /** @description One line for what the request does. */
                 action: string | null;
@@ -6806,9 +7052,13 @@ export interface components {
                 /** @description The path the agent asked for, as it sent it. */
                 path: string;
             };
+            /** @description The service an Always allow would change. Set only when the held call uses a tool of an app. null: the call is held by a key service's own level or by a rule, and always_allow is then refused. */
+            serviceId: string | null;
+            sessionId: string | null;
+            sessionName: string | null;
             /** @enum {string} */
             status: "pending";
-            /** @description The tool of that item the request uses. null with itemId. */
+            /** @description The tool an Always allow would set to allow: the tool of that app the held call uses. Set with serviceId, and null with it. */
             tool: string | null;
             vaultId: string;
         };
@@ -6820,129 +7070,164 @@ export interface components {
         };
         ApprovalDecision: {
             /**
-             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this item.
+             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only).
              * @enum {string}
              */
             decision: "approve" | "deny" | "always_allow";
             /** @description The vault the request waits on: its vaultId in the list. */
             vault: string;
         };
-        ApproveAgentSignup: {
+        /** @description Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
+        ApproveAgentSessionRequest: {
+            /**
+             * Format: date-time
+             * @description ISO 8601. When the session stops. 5 minutes to 90 days ahead.
+             */
+            expiresAt?: string;
+            /**
+             * @description How long the session runs, in seconds from now. 5 minutes to 90 days.
+             * @example 3600
+             */
+            expiresIn?: number;
+            /** @description 1 to 64 characters. Unset: the name the agent asked for, else the server picks one. */
+            name?: string;
+            /**
+             * @description true: the session runs until someone ends it.
+             * @enum {boolean}
+             */
+            noExpiry?: true;
+            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. "all" never takes a source, and a service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
+            services: "all" | string[];
+            /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
+            sourceIds?: string[];
             /**
              * @description The code the agent showed, with or without its dash.
              * @example KTRM-DQWX
              */
             userCode: string;
-            /** @description The vault to connect the agent to. One you can use. */
+            /** @description The vault to start the session on. One you can use. */
             vaultId: string;
+        };
+        AskAccess: {
+            /**
+             * @description How much longer you ask to run, in seconds. Send this or service.
+             * @example 3600
+             */
+            moreSeconds?: number;
+            /** @description Why you ask, for the person who answers. At most 500. */
+            reason?: string;
+            /** @description What you ask for: the id of a service of your vault, an app's id (github), or a host with no scheme and no path (api.example.com). An app's id names the vault's service of that app when it has exactly one you lack. With none or several, and for a host, the request holds your word in wanted, and your person adds or picks the service when they allow it. Send this or moreSeconds. */
+            service?: string;
         };
         AuditEntry: {
             action: string;
-            /** @description The person who acted. null on a service row. */
+            /** @description The person who acted. null on a system row. */
             actor: {
                 email: string;
                 userId: string;
             } | null;
             /**
-             * @description user: a person acted. service: the platform acted on its own, named by serviceActor.
+             * @description user: a person acted. system: the platform acted on its own, named by systemActor.
              * @enum {string}
              */
-            actorKind: "user" | "service";
+            actorKind: "user" | "system";
             createdAt: string;
             id: string;
             /** @description What the action was about: ids and names, never a value. */
             metadata?: unknown;
-            service: string;
-            serviceActor: string | null;
+            resource: string;
             source: string;
             status: string;
+            systemActor: string | null;
             vaultId: string | null;
         };
-        CollectedAgentSignup: {
+        /** @description A new name, a new end, or both. Send at most one of expiresIn, expiresAt and noExpiry. */
+        ChangeAgentSession: {
+            /**
+             * Format: date-time
+             * @description ISO 8601. When the session stops. 5 minutes to 90 days ahead.
+             */
+            expiresAt?: string;
+            /**
+             * @description How long the session runs, in seconds from now. 5 minutes to 90 days.
+             * @example 3600
+             */
+            expiresIn?: number;
+            /** @description The new name. 1 to 64 characters. */
+            name?: string;
+            /**
+             * @description true: the session runs until someone ends it.
+             * @enum {boolean}
+             */
+            noExpiry?: true;
+        };
+        CollectedAgentSessionRequest: {
             /** @description ISO 8601. */
             createdAt: string;
-            /**
-             * @description The agent's credential (oc_agent_...). Shown here once. Store it now: it cannot be read again.
-             * @example oc_agent_exampleexampl_example
-             */
-            credential: string;
-            /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
+            /** @description ISO 8601. When it was ended. null: it was not. */
+            endedAt: string | null;
+            /** @description ISO 8601. When the session stops by itself. null: it runs until someone ends it. */
             expiresAt: string | null;
-            gateway: components["schemas"]["AgentGateway"];
+            gateway: components["schemas"]["AgentSessionGateway"];
             id: string;
             /**
-             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @description Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
              * @example claude
              */
             kind: string | null;
+            /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
+            lastUsedAt: string | null;
             name: string;
             /**
-             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
+             * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
              * @example boat
              */
             provider: string | null;
-            /** @description What the agent runs on. null: not known yet. */
+            /**
+             * @description What the agent runs on, for example docker or macos. A label. null: not known.
+             * @example docker
+             */
             runtime: string | null;
+            /** @description How many services and sources the session may use. */
+            serviceCount: number;
+            /** @description What the session may use, by name. Never a value. */
+            services: components["schemas"]["AgentSessionService"][];
+            startedBy: components["schemas"]["AgentSessionStartedBy"];
+            /**
+             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @enum {string}
+             */
+            status: "live" | "paused" | "expired" | "ended";
+            /**
+             * @description The session's token (oc_agent_...). Shown here once. Store it now: it cannot be read again.
+             * @example oc_agent_exampleexampl_example
+             */
+            token: string;
+            /** @description The session's vault: its vaultId, with the name the vault list shows. */
+            vault: {
+                id: string;
+                /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
+                logoUrl: string | null;
+                name: string;
+            };
             vaultId: string;
         };
         ConfirmIdentity: {
             password: string;
         };
-        ConnectToken: {
-            /** @description ISO 8601. When it was made. null: it is off. */
-            createdAt: string | null;
-            /** @description Whether the vault's connect command works. */
-            enabled: boolean;
-            /** @description ISO 8601, to the minute. When it last connected an agent. null: never, or it is off. */
-            lastUsedAt: string | null;
-        };
         Counts: {
-            /** @description The agents on those vaults. */
-            agents: number;
-            /** @description Of those, the ones /v2/agents lists with no lastSeenAt: not connected yet. */
-            agentsNeverSeen: number;
-            /** @description How many of those vaults hold at least one live item. */
-            itemVaults: number;
-            /** @description Live items in those vaults. Deleted items are not counted. */
-            items: number;
+            /** @description The access requests of agent sessions that wait for an answer on those vaults. */
+            accessRequests: number;
+            /** @description How many of those vaults hold at least one live service. */
+            serviceVaults: number;
+            /** @description Live services in those vaults. Deleted services are not counted. */
+            services: number;
+            /** @description The agent sessions on those vaults that are not over (live or paused). */
+            sessions: number;
             /** @description Of those, the ones more than one person, or a group, can use. */
             sharedVaults: number;
             /** @description The vaults you can use. */
             vaults: number;
-        };
-        CreateAgent: {
-            /**
-             * Format: date-time
-             * @description ISO 8601, at least 5 minutes and at most 90 days ahead. Unset: no expiry.
-             */
-            expiresAt?: string;
-            /** @description The machine's host name. With no name, the agent is named after it (with 4 hex characters added when that name is taken on the vault). */
-            host?: string;
-            /**
-             * @description Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.
-             * @example claude
-             */
-            kind?: string;
-            /** @description 1 to 64 characters. Unset: the server names the agent after host, or from the runtime and 4 hex characters. With a one-use connect token that fixes a name, the token's is used. */
-            name?: string;
-            /**
-             * @description The agent's provider: a short lowercase label that never decides access. With a one-use connect token that fixes a provider, the token's is used.
-             * @example boat
-             */
-            provider?: string;
-            /**
-             * @description Used only when the OneCLI-Agent-Credential header names an agent on another vault. true: disconnect that agent and connect a new one here.
-             * @default false
-             */
-            replace: boolean;
-            /**
-             * @description What the agent runs on: docker for a container, else the machine's system. Default: linux.
-             * @default linux
-             * @enum {string}
-             */
-            runtime: "docker" | "linux" | "macos" | "windows";
-            /** @description The vault to connect to. Required with a key or a session. Not taken with a connect token, whose vault is fixed. */
-            vaultId?: string;
         };
         CreateKey: {
             /** @description 1 to 365. Unset: 90 days. null: no expiry. */
@@ -6954,55 +7239,7 @@ export interface components {
              *       "manage"
              *     ]
              */
-            permissions: ("manage" | "approve")[];
-        };
-        CreateOneUseConnectToken: {
-            /**
-             * @description How long the token works. 1 to 60. Default: 15.
-             * @default 15
-             */
-            expiresInMinutes: number;
-            /** @description The name the agent gets, 1 to 64 characters. It wins over a name the connecting place sends. Unset: that place names the agent. */
-            name?: string;
-            /**
-             * @description The provider the agent gets: a short lowercase label that never decides access. It wins over one the connecting place sends.
-             * @example boat
-             */
-            provider?: string;
-        };
-        CreatedAgent: {
-            /** @description ISO 8601. */
-            createdAt: string;
-            /**
-             * @description The agent's credential (oc_agent_...). Shown here once. Store it now: it cannot be read again.
-             * @example oc_agent_exampleexampl_example
-             */
-            credential: string;
-            /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
-            expiresAt: string | null;
-            gateway: components["schemas"]["AgentGateway"];
-            id: string;
-            /**
-             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
-             * @example claude
-             */
-            kind: string | null;
-            name: string;
-            /**
-             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
-             * @example boat
-             */
-            provider: string | null;
-            /** @description What the agent runs on. null: not known yet. */
-            runtime: string | null;
-            vaultId: string;
-        };
-        CreatedConnectToken: components["schemas"]["ConnectToken"] & {
-            /**
-             * @description The connect token itself (oc_connect_...). Shown here once. Put it in the connect command now: it cannot be read again.
-             * @example oc_connect_exampleexampl_example
-             */
-            connectToken: string;
+            permissions: ("manage" | "use" | "approve")[];
         };
         CreatedKey: components["schemas"]["Key"] & {
             /**
@@ -7010,13 +7247,6 @@ export interface components {
              * @example oc_key_exampleexampl_example
              */
             key: string;
-        };
-        CreatedOneUseConnectToken: components["schemas"]["OneUseConnectToken"] & {
-            /**
-             * @description The connect token itself (oc_connect_...). Shown here once. It connects one agent and then stops.
-             * @example oc_connect_exampleexampl_example
-             */
-            connectToken: string;
         };
         CreatedOrganization: {
             organization: components["schemas"]["Organization"];
@@ -7026,8 +7256,10 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "validation_failed" | "unauthenticated" | "forbidden" | "not_found" | "conflict" | "gone" | "idempotency_conflict" | "precondition_required" | "rate_limited" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "internal" | "unavailable";
+                code: "bad_request" | "validation_failed" | "unauthenticated" | "session_over" | "session_paused" | "forbidden" | "not_found" | "conflict" | "gone" | "idempotency_conflict" | "precondition_required" | "rate_limited" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "internal" | "unavailable";
                 details: components["schemas"]["ErrorDetail"][];
+                /** @description A page that says what to do next. On a 401: how an agent gets an agent session. */
+                docUrl?: string;
                 message: string;
                 /** @description The X-Request-Id of this call, to quote when asking. */
                 requestId: string | null;
@@ -7049,155 +7281,6 @@ export interface components {
             /** @description The server's version. */
             version: string;
         };
-        Item: {
-            /** @description The gateway may send this item over plain http://. Off unless a person turns it on. */
-            allowPlainHttp: boolean;
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description ISO 8601. When it was deleted. null: a live item. A deleted item is listed only with deleted=true. */
-            deletedAt: string | null;
-            /** @description Off: the gateway does not use the item for any agent, whatever its permissions say. Requests to its hosts go out with no credential. */
-            enabled: boolean;
-            /** @description The hosts the gateway uses this item for. */
-            hosts: string[];
-            id: string;
-            /** @enum {string} */
-            kind: "app" | "api_key" | "llm_key";
-            /** @description ISO 8601. When the gateway last used it for a request, to the hour. null: never used. */
-            lastUsedAt: string | null;
-            name: string;
-            permissionSummary: components["schemas"]["PermissionSummary"];
-            /** @description ISO 8601. When a deleted item is destroyed for good, unless restored first. null: a live item. */
-            purgeAt: string | null;
-            /** @description ISO 8601. When the value was last set: made, given a new value, or refreshed by the gateway. */
-            rotatedAt: string;
-            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
-            service: string | null;
-            /**
-             * @description ready, reauth_required (the app must be signed in again) or disconnected.
-             * @enum {string}
-             */
-            state: "ready" | "reauth_required" | "disconnected";
-            vaultId: string;
-            /** @description A key's current version, for If-Match on a change. 0 for an app, which has no versions. */
-            version: number;
-        };
-        ItemCreate: {
-            hostPattern: string;
-            injectionConfig?: {
-                headerName: string;
-                valueFormat?: string;
-            } | {
-                paramFormat?: string;
-                paramName: string;
-            } | {
-                pathTemplate: string;
-            } | {
-                pathRegex: string;
-                pathReplacement: string;
-            } | null;
-            /** @enum {string} */
-            kind: "api_key";
-            name: string;
-            pathPattern?: string;
-            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
-            value: string;
-        } | {
-            /** @enum {string} */
-            kind: "llm_key";
-            /** @description Left out, the API names the key by its kind: "Anthropic API key" for an API key, "Claude account" or "ChatGPT account" for a subscription's credential, or "Anthropic API key 2" and so on when that name is taken. A name you send must be free. */
-            name?: string;
-            /** @enum {string} */
-            provider: "anthropic" | "openai";
-            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
-            value: string;
-        } | ({
-            /** @enum {string} */
-            kind: "app";
-        } & {
-            [key: string]: unknown;
-        });
-        ItemDetails: components["schemas"]["Item"] & {
-            /** @description Who added the key. null: an app, not known, or that person is no longer in the organization. */
-            addedBy: {
-                name: string;
-            } | null;
-            /** @description How the gateway sends a key, the value as dots: a header, a query parameter or a path. Built from the stored config, never from the value. null: an app, or not known. */
-            sentAs: string | null;
-        };
-        ItemPermissions: {
-            /**
-             * @description allow: always allowed. ask: needs approval. never: refused. null: not set on this vault yet (until the move to vaults, an agent's own access still decides).
-             * @enum {string|null}
-             */
-            item: "allow" | "ask" | "never" | null;
-            /** @description One row per tool of the app. Empty for a key. */
-            tools: components["schemas"]["ToolPermission"][];
-        };
-        ItemPermissionsWrite: {
-            /** @enum {string|null} */
-            item: "allow" | "ask" | "never" | null;
-            /** @default [] */
-            tools: {
-                /** @enum {string} */
-                level: "allow" | "ask" | "never";
-                tool: string;
-            }[];
-        };
-        /** @description Exactly one of name (rename), vaultId (move a key to another vault), allowPlainHttp (let the gateway send the item over plain http://) or enabled (turn the item on or off for agents). */
-        ItemUpdate: {
-            name: string;
-        } | {
-            vaultId: string;
-        } | {
-            allowPlainHttp: boolean;
-        } | {
-            enabled: boolean;
-        };
-        ItemVersion: {
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description Who set it. null: that person was removed. */
-            createdByUserId: string | null;
-            current: boolean;
-            hosts: string[];
-            /**
-             * @description inline: a value kept here. onepassword: a 1Password reference, read when used.
-             * @enum {string}
-             */
-            source: "inline" | "onepassword";
-            version: number;
-        };
-        ItemVersionRestored: {
-            fromVersion: number;
-            item: components["schemas"]["Item"];
-            /** @description ISO 8601. When the restored version was first set. Older than the item's rotatedAt: an old value is back. */
-            restoredCreatedAt: string;
-            /** @description The new version. */
-            version: number;
-        };
-        KeptAgent: {
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description ISO 8601. When the agent's credential stops by itself. null: it stops only when the agent is disconnected. */
-            expiresAt: string | null;
-            gateway: components["schemas"]["AgentGateway"];
-            id: string;
-            /**
-             * @description Which agent this is, as it said itself when it connected: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
-             * @example claude
-             */
-            kind: string | null;
-            name: string;
-            /**
-             * @description The agent's provider: a short lowercase label. It never decides access. null: not known.
-             * @example boat
-             */
-            provider: string | null;
-            /** @description What the agent runs on. null: not known yet. */
-            runtime: string | null;
-            vaultId: string;
-        };
         Key: {
             /**
              * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
@@ -7214,7 +7297,7 @@ export interface components {
             /** @description ISO 8601, to the minute. null: never used. */
             lastUsedAt: string | null;
             name: string;
-            permissions: ("manage" | "approve")[];
+            permissions: ("manage" | "use" | "approve")[];
         };
         Me: {
             /** @description The organization this call is scoped to. Null when the call named none: a signed-in person with no X-Organization-Id or X-Workspace-Id. */
@@ -7246,29 +7329,13 @@ export interface components {
             id: string;
             name: string | null;
         };
-        OneUseConnectToken: {
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description ISO 8601. When the token stops by itself. */
-            expiresAt: string;
-            /** @description The token's id. Use it to turn the token off. */
-            id: string;
-            /** @description The name the agent gets. null: the connecting place names it. */
-            name: string | null;
-            /**
-             * @description The provider the agent gets: a short lowercase label. null: the connecting place may send one.
-             * @example boat
-             */
-            provider: string | null;
-            vaultId: string;
-        };
         OrgApp: {
             /** @description Whether the organization saved settings for this app. */
             configured: boolean;
             /** @description The connected accounts a change or a removal would disconnect. */
             dependents: {
                 orgConnections: number;
-                workspaceConnections: number;
+                vaultConnections: number;
             };
             enabled: boolean;
             /** @description Whether a secret is stored. The secret is never answered. */
@@ -7354,8 +7421,11 @@ export interface components {
             /** @description Where the rule came from. A rule made here is custom. */
             source: string;
             targets: ({
-                /** @enum {string|null} */
-                connectionScope: "organization" | "workspace" | null;
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string|null}
+                 */
+                connectionScope: "organization" | "vault" | null;
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7369,8 +7439,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId: string | null;
-                /** @enum {string|null} */
-                secretScope: "organization" | "workspace" | null;
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string|null}
+                 */
+                secretScope: "organization" | "vault" | null;
             } | {
                 hostPattern: string;
                 /** @enum {string} */
@@ -7401,8 +7474,11 @@ export interface components {
             requireApproval?: boolean;
             /** @description What the rule is about. A rule needs at least one. */
             targets?: ({
-                /** @enum {string} */
-                connectionScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                connectionScope?: "organization" | "vault";
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7416,8 +7492,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId?: string;
-                /** @enum {string} */
-                secretScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                secretScope?: "organization" | "vault";
             } | {
                 hostPattern: string;
                 /** @enum {string} */
@@ -7430,7 +7509,7 @@ export interface components {
         OrgRuleIdentity: {
             id: string;
             /** @enum {string} */
-            type: "user" | "group" | "vault" | "agent";
+            type: "user" | "group" | "vault";
         };
         OrgRuleIdentityWrite: {
             id: string;
@@ -7441,7 +7520,7 @@ export interface components {
             /** @enum {string} */
             type: "group";
         } | {
-            /** @description A vault's id. Never a personal vault. */
+            /** @description A vault's id. */
             id: string;
             /** @enum {string} */
             type: "vault";
@@ -7468,8 +7547,11 @@ export interface components {
             requireApproval?: boolean;
             /** @description What the rule is about. A rule needs at least one. */
             targets?: ({
-                /** @enum {string} */
-                connectionScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                connectionScope?: "organization" | "vault";
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7483,8 +7565,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId?: string;
-                /** @enum {string} */
-                secretScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                secretScope?: "organization" | "vault";
             } | {
                 hostPattern: string;
                 /** @enum {string} */
@@ -7511,24 +7596,164 @@ export interface components {
             allow: number;
             /** @description Tools that need approval. */
             ask: number;
-            /**
-             * @description allow: always allowed. ask: needs approval. never: refused. null: not set on this vault yet (until the move to vaults, an agent's own access still decides).
-             * @enum {string|null}
-             */
-            item: "allow" | "ask" | "never" | null;
             /** @description Tools refused. */
             never: number;
+            /**
+             * @description allow: always allowed. ask: a person approves each call first. never, on a service: the service's credential is not given to the agent session's calls, and they are sent without it. never, on a tool: the tool is refused. A service at never with a tool above never: that tool works and every other call to the service is refused. null: not set. The gateway gives agent sessions nothing from the service until a level is set, and tells the agent permission_not_set.
+             * @enum {string|null}
+             */
+            service: "allow" | "ask" | "never" | null;
         };
-        PollAgentSignup: {
+        PollAgentSessionRequest: {
             pollToken: string;
         };
-        RenameAgent: {
-            /** @description The new name. 1 to 64 characters. */
-            name: string;
-        };
-        ReplaceItemValue: {
+        ReplaceServiceValue: {
             /** @description The key's new value. Stored encrypted. No answer ever carries it back. */
             value: string;
+        };
+        Service: {
+            /** @description The gateway may send this service over plain http://. Off unless a person turns it on. */
+            allowPlainHttp: boolean;
+            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
+            app: string | null;
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. When it was deleted. null: a live service. A deleted service is listed only with deleted=true. */
+            deletedAt: string | null;
+            /** @description Off: the gateway does not use the service for any agent session, whatever its permissions say. Requests to its hosts go out with no credential. */
+            enabled: boolean;
+            /** @description The hosts the gateway uses this service for. */
+            hosts: string[];
+            id: string;
+            /** @enum {string} */
+            kind: "app" | "api_key" | "llm_key";
+            /** @description ISO 8601. When the gateway last used it for a request, to the hour. null: never used. */
+            lastUsedAt: string | null;
+            name: string;
+            permissionSummary: components["schemas"]["PermissionSummary"];
+            /** @description ISO 8601. When a deleted service is destroyed for good, unless restored first. null: a live service. */
+            purgeAt: string | null;
+            /** @description ISO 8601. When the value was last set: made, given a new value, or refreshed by the gateway. */
+            rotatedAt: string;
+            /**
+             * @description ready, reauth_required (the app must be signed in again) or disconnected.
+             * @enum {string}
+             */
+            state: "ready" | "reauth_required" | "disconnected";
+            vaultId: string;
+            /** @description A key's current version, for If-Match on a change. 0 for an app, which has no versions. */
+            version: number;
+        };
+        ServiceCreate: {
+            /**
+             * @description The host the gateway sends the key to, for example `api.example.com`, or a wildcard such as `*.example.com`. Never a URL, a path, or a wildcard over a public suffix such as `*.com`.
+             * @example api.example.com
+             */
+            hostPattern: string;
+            /**
+             * @description Where the gateway puts the key in a call. Exactly one form:
+             *
+             *     - `headerName`, with an optional `valueFormat`: a header. `valueFormat` is the header's value with `{value}` where the key goes (`{value}` when left out). For a bearer token: `{"headerName": "Authorization", "valueFormat": "Bearer {value}"}`.
+             *     - `paramName`, with an optional `paramFormat`: a query parameter, formatted the same way.
+             *     - `pathTemplate`: the URL path. It starts with `/` and holds `{value}` once, for example `/bot{value}`. The agent sends any filler in that place.
+             *     - `pathRegex` and `pathReplacement`: the path rewritten by a regular expression. `pathReplacement` uses `$1` for a capture and `{value}` for the key.
+             * @example {
+             *       "headerName": "Authorization",
+             *       "valueFormat": "Bearer {value}"
+             *     }
+             */
+            injectionConfig: {
+                headerName: string;
+                valueFormat?: string;
+            } | {
+                paramFormat?: string;
+                paramName: string;
+            } | {
+                pathTemplate: string;
+            } | {
+                pathRegex: string;
+                pathReplacement: string;
+            };
+            /** @enum {string} */
+            kind: "api_key";
+            name: string;
+            /** @description Only calls whose path matches, for example `/v1/*` (that path and everything under it). Left out: every path on the host. */
+            pathPattern?: string;
+            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
+            value: string;
+        } | {
+            /** @enum {string} */
+            kind: "llm_key";
+            /** @description Left out, the API names the key by its kind: "Anthropic API key" for an API key, "Claude account" or "ChatGPT account" for a subscription's credential, or "Anthropic API key 2" and so on when that name is taken. A name you send must be free. */
+            name?: string;
+            /** @enum {string} */
+            provider: "anthropic" | "openai";
+            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
+            value: string;
+        } | ({
+            /** @enum {string} */
+            kind: "app";
+        } & {
+            [key: string]: unknown;
+        });
+        ServiceDetails: components["schemas"]["Service"] & {
+            /** @description Who added the key. null: an app, not known, or that person is no longer in the organization. */
+            addedBy: {
+                name: string;
+            } | null;
+            /** @description How the gateway sends a key, the value as dots: a header, a query parameter or a path. Built from the stored config, never from the value. null: an app, or not known. */
+            sentAs: string | null;
+        };
+        ServicePermissions: {
+            /**
+             * @description allow: always allowed. ask: a person approves each call first. never, on a service: the service's credential is not given to the agent session's calls, and they are sent without it. never, on a tool: the tool is refused. A service at never with a tool above never: that tool works and every other call to the service is refused. null: not set. The gateway gives agent sessions nothing from the service until a level is set, and tells the agent permission_not_set.
+             * @enum {string|null}
+             */
+            service: "allow" | "ask" | "never" | null;
+            /** @description One row per tool of the app. Empty for a key. */
+            tools: components["schemas"]["ToolPermission"][];
+        };
+        ServicePermissionsWrite: {
+            /** @enum {string|null} */
+            service: "allow" | "ask" | "never" | null;
+            /** @default [] */
+            tools: {
+                /** @enum {string} */
+                level: "allow" | "ask" | "never";
+                tool: string;
+            }[];
+        };
+        /** @description Exactly one of name (rename), vaultId (move a key to another vault), allowPlainHttp (let the gateway send the service over plain http://) or enabled (turn the service on or off for agents). */
+        ServiceUpdate: {
+            name: string;
+        } | {
+            vaultId: string;
+        } | {
+            allowPlainHttp: boolean;
+        } | {
+            enabled: boolean;
+        };
+        ServiceVersion: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description Who set it. null: that person was removed. */
+            createdByUserId: string | null;
+            current: boolean;
+            hosts: string[];
+            /**
+             * @description inline: a value kept here. onepassword: a 1Password reference, read when used.
+             * @enum {string}
+             */
+            source: "inline" | "onepassword";
+            version: number;
+        };
+        ServiceVersionRestored: {
+            fromVersion: number;
+            /** @description ISO 8601. When the restored version was first set. Older than the service's rotatedAt: an old value is back. */
+            restoredCreatedAt: string;
+            service: components["schemas"]["Service"];
+            /** @description The new version. */
+            version: number;
         };
         Source: {
             /** @description ISO 8601. */
@@ -7540,26 +7765,121 @@ export interface components {
             name: string | null;
             /** @description The password manager, for example bitwarden. */
             provider: string;
+            /** @description true: an agent session uses this source only when it lists it. false: it is used through keys that point at it, by every agent session that has the key, and a session cannot list it. */
+            sessionsCanList: boolean;
             /** @description The pairing's state, as the gateway wrote it. Today always "paired": unpairing removes the row. */
             status: string;
         };
-        StartAgentSignup: {
+        /** @description Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
+        StartAgentSession: {
+            /**
+             * Format: date-time
+             * @description ISO 8601. When the session stops. 5 minutes to 90 days ahead.
+             */
+            expiresAt?: string;
+            /**
+             * @description How long the session runs, in seconds from now. 5 minutes to 90 days.
+             * @example 3600
+             */
+            expiresIn?: number;
             /**
              * @description Which agent this is: a short lowercase label such as claude, codex or cursor. It never decides access.
              * @example claude
              */
             kind?: string;
-            /** @description 1 to 64 characters. Unset: the server picks one from the runtime and 4 hex characters. */
+            /** @description 1 to 64 characters. Unset: the server names it from its kind or runtime and 4 hex characters. */
             name?: string;
             /**
-             * @description What the agent runs on: docker for a container, else the machine's system. Default: linux.
-             * @default linux
+             * @description true: the session runs until someone ends it.
+             * @enum {boolean}
+             */
+            noExpiry?: true;
+            /**
+             * @description Where the agent runs: a short lowercase label. It never decides access.
+             * @example boat
+             */
+            provider?: string;
+            /**
+             * @description What the agent runs on, for example docker or macos. A label.
+             * @example docker
+             */
+            runtime?: string;
+            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. "all" never takes a source, and a service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
+            services: "all" | string[];
+            /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
+            sourceIds?: string[];
+            /** @description The vault the session is on, by id. One you can use. Send this or vaultName. */
+            vaultId?: string;
+            /** @description The vault by its name, any case, among the vaults you can use. Send this or vaultId. Two vaults of that name: 409. A name that none of the vaults you can use has: 404, whether or not another vault has it. */
+            vaultName?: string;
+        };
+        StartAgentSessionRequest: {
+            /**
+             * @description Which agent you are: a short lowercase label such as claude, codex or cursor. It never decides access.
+             * @example claude
+             */
+            kind?: string;
+            /** @description The name you ask for, 1 to 64 characters, with no control or invisible characters and no line break. Your person sees it as your own words and may change it. Unset: the server picks one. */
+            name?: string;
+            /**
+             * @description What you run on, for example docker or macos. A label your person sees.
+             * @example docker
+             */
+            runtime?: string;
+        };
+        StartedAgentSession: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. When it was ended. null: it was not. */
+            endedAt: string | null;
+            /** @description ISO 8601. When the session stops by itself. null: it runs until someone ends it. */
+            expiresAt: string | null;
+            gateway: components["schemas"]["AgentSessionGateway"];
+            id: string;
+            /**
+             * @description Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
+             * @example claude
+             */
+            kind: string | null;
+            /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            name: string;
+            /**
+             * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
+             * @example boat
+             */
+            provider: string | null;
+            /**
+             * @description What the agent runs on, for example docker or macos. A label. null: not known.
+             * @example docker
+             */
+            runtime: string | null;
+            /** @description How many services and sources the session may use. */
+            serviceCount: number;
+            /** @description What the session may use, by name. Never a value. */
+            services: components["schemas"]["AgentSessionService"][];
+            startedBy: components["schemas"]["AgentSessionStartedBy"];
+            /**
+             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
-            runtime: "docker" | "linux" | "macos" | "windows";
+            status: "live" | "paused" | "expired" | "ended";
+            /**
+             * @description The session's token (oc_agent_...). Shown here once. Store it now: it cannot be read again.
+             * @example oc_agent_exampleexampl_example
+             */
+            token: string;
+            /** @description The session's vault: its vaultId, with the name the vault list shows. */
+            vault: {
+                id: string;
+                /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
+                logoUrl: string | null;
+                name: string;
+            };
+            vaultId: string;
         };
-        StartedAgentSignup: {
-            /** @description ISO 8601. The sign-up ends then, approved or not. */
+        StartedAgentSessionRequest: {
+            /** @description ISO 8601. The request ends then, approved or not. */
             expiresAt: string;
             id: string;
             /** @description Seconds to leave between two polls. */
@@ -7567,11 +7887,11 @@ export interface components {
             /** @description Yours alone: send it when you poll. Shown here once. Never show it to anyone. */
             pollToken: string;
             /**
-             * @description Show this to your person. They type it at verificationUrl. 8 letters in two groups of four.
+             * @description Always show this to your person, next to verificationUrl. The page at the link shows a code: your person goes on only when it is this one. 8 letters in two groups of four.
              * @example KTRM-DQWX
              */
             userCode: string;
-            /** @description Where your person signs in and types the code. */
+            /** @description Where your person signs in. The link carries the code, so the page shows it for your person to compare with userCode as you printed it. Show both: a person who was sent a link by somebody else then sees a code that is not on their own screen. */
             verificationUrl: string;
         };
         ToolPermission: {
@@ -7580,7 +7900,7 @@ export interface components {
             /** @description What the tool does, from the app's catalog. Empty when the catalog has none. */
             description: string;
             /**
-             * @description allow: always allowed. ask: needs approval. never: refused. null: not set on this vault yet (until the move to vaults, an agent's own access still decides).
+             * @description allow: always allowed. ask: a person approves each call first. never, on a service: the service's credential is not given to the agent session's calls, and they are sent without it. never, on a tool: the tool is refused. A service at never with a tool above never: that tool works and every other call to the service is refused. null: not set. The gateway gives agent sessions nothing from the service until a level is set, and tells the agent permission_not_set.
              * @enum {string|null}
              */
             level: "allow" | "ask" | "never" | null;
@@ -7589,12 +7909,6 @@ export interface components {
             tool: string;
         };
         Usage: {
-            byAgent: {
-                agentId: string;
-                /** @description null: the agent was removed since. */
-                agentName: string | null;
-                count: number;
-            }[];
             /** @description One entry per day, oldest first, today last. A day with no request is there with 0. */
             byDay: {
                 /** @description The day's requests by result. approval: asked first. blocked includes rate_limited. Older rows with no result are in count only. */
@@ -7607,12 +7921,6 @@ export interface components {
                 /** @description A UTC day, YYYY-MM-DD. */
                 date: string;
             }[];
-            /** @description Today's (UTC) most used items, at most 5, most first. Only live items in vaults you can use now. A request counts once for each item it used. */
-            byItem: {
-                count: number;
-                itemId: string;
-                name: string;
-            }[];
             byResult: {
                 count: number;
                 /**
@@ -7620,6 +7928,19 @@ export interface components {
                  * @enum {string|null}
                  */
                 result: "allowed" | "blocked" | "approval" | "rate_limited" | null;
+            }[];
+            /** @description Today's (UTC) most used services, at most 5, most first. Only live services in vaults you can use now. A request counts once for each service it used. */
+            byService: {
+                count: number;
+                name: string;
+                serviceId: string;
+            }[];
+            /** @description The busiest agent sessions of the span, at most 50, busiest first, ties by id. A session past the 50 is not listed: its requests are still in total and in the other counts. */
+            bySession: {
+                count: number;
+                sessionId: string;
+                /** @description null: the session was deleted since. */
+                sessionName: string | null;
             }[];
             byVault: {
                 count: number;
@@ -7634,22 +7955,23 @@ export interface components {
             total: number;
         };
         Vault: {
-            agentCount: number;
+            /** @description Whether you may rename, delete and share this vault. false: you can use it and its services, and a person who manages it makes the changes. */
+            canManage: boolean;
             /** @description ISO 8601. */
             createdAt: string;
             id: string;
-            itemCount: number;
-            /** @description ISO 8601. The newest use of any item in the vault that is not deleted. null: never used. */
+            /** @description ISO 8601. The newest use of any service in the vault that is not deleted. null: never used. */
             lastUsedAt: string | null;
             /** @description The URL of the vault's image, drawn in place of its lock or initials. It needs no credential, and changes on every upload. null: it has none. */
             logoUrl: string | null;
             /** @description How many people can use the vault, counting past the 5 listed. */
             memberCount: number;
-            /** @description The first few people who can use the vault, oldest access first: the people it is shared with and the members of groups it is shared with. At most 5. A personal vault lists its person only. */
+            /** @description The first few people who can use the vault, oldest access first: the people it is shared with and the members of groups it is shared with. At most 5. */
             members: components["schemas"]["VaultMember"][];
             name: string;
-            /** @description Whether the vault is your personal vault: only you and your agents use it. It cannot be renamed, deleted or shared, and it goes when you leave the organization. Nobody sees another person's personal vault. */
-            personal: boolean;
+            serviceCount: number;
+            /** @description The vault's agent sessions that are not over (live or paused). */
+            sessionCount: number;
             slug: string | null;
         };
         VaultLogo: {
@@ -7667,7 +7989,7 @@ export interface components {
         VaultName: {
             name: string;
         };
-        VerifyAgentSignup: {
+        VerifyAgentSessionRequest: {
             /**
              * @description The code the agent showed, with or without its dash.
              * @example KTRM-DQWX
