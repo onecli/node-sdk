@@ -7,6 +7,9 @@
  *   tried again when no answer came or the server said "not now".
  * - Every other call is tried again only on 429: the limiter answered before
  *   the call ran.
+ *
+ * A DELETE that is tried again can find its work done by the try before:
+ * `deletedByEarlierTry` says when its 404 means "done".
  */
 import { OneCLIError } from "./errors.js";
 
@@ -54,6 +57,22 @@ export const shouldRetry = (q: RetryQuestion): boolean => {
   if (status === 409) return q.method === "POST" && q.keyed && q.attempt > 1 && !replayed;
   return false;
 };
+
+/**
+ * Whether a try that ended this way may have done the call's work: no answer
+ * came, or a "not now" came, which a proxy also sends after the server ran
+ * the call. A 429 never did: the limiter answered before the call ran.
+ */
+export const mayHaveRun = (outcome: Outcome): boolean =>
+  outcome.kind === "no_answer" || NOT_NOW.has(outcome.status);
+
+/**
+ * Whether a DELETE is done although this try answered 404: an earlier try of
+ * the same call may have run, so it deleted the thing and this try found
+ * nothing left. A 404 with no such earlier try is the caller's to see.
+ */
+export const deletedByEarlierTry = (method: RetryMethod, outcome: Outcome, earlierTryMayHaveRun: boolean): boolean =>
+  method === "DELETE" && earlierTryMayHaveRun && outcome.kind === "status" && outcome.status === 404;
 
 /** Full jitter: a random wait from 0 up to 0.5 s, 1 s, 2 s, ... and 8 s at most. */
 export const backoffMs = (attempt: number, random: () => number = Math.random): number =>
