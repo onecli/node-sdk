@@ -36,13 +36,26 @@ const liveAuthKey = process.env.ONECLI_LIVE_AUTH_KEY;
 const run = url && key ? describe : describe.skip;
 const runIdentity = url && liveAuthKey ? describe : describe.skip;
 
-/** A managing call sent by hand with any bearer: the SDK's identity part has no such call. */
-const makeVaultWith = (bearer: string): Promise<Response> =>
-  fetch(`${url}/v2/vaults`, {
+/**
+ * A managing call sent by hand with any bearer: the SDK's identity part has
+ * no such call. A server that wrongly makes the vault is asked to delete it
+ * with the same bearer, so the test leaves nothing behind.
+ */
+const makeVaultWith = async (bearer: string): Promise<Response> => {
+  const headers = { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" };
+  const answer = await fetch(`${url}/v2/vaults`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${bearer}`, "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({ name: "sdk-live-never-made" }),
   });
+  if (answer.status === 201) {
+    const made: unknown = await answer.clone().json();
+    if (typeof made === "object" && made !== null && "id" in made && typeof made.id === "string") {
+      await fetch(`${url}/v2/vaults/${encodeURIComponent(made.id)}`, { method: "DELETE", headers });
+    }
+  }
+  return answer;
+};
 
 const statusOf = async (p: Promise<unknown>): Promise<number> => {
   try {
@@ -472,11 +485,14 @@ run("live: the owner part and a session's own part", () => {
         await oc.agentSessions.end(started.id).catch(() => undefined);
       }
     } finally {
-      // Deleting the identity revokes its keys and ends its sessions.
-      await oc.identities.delete(made.id).catch(() => undefined);
-      expect(await statusOf(oc.identities.get(made.id))).toBe(404);
-      cleanup.push(`identity ${made.id}: 404`);
+      // Deleting the identity revokes its keys and ends its sessions. No
+      // check here: one that fails in a finally would hide the first error.
+      await oc.identities.delete(made.id).then(
+        () => cleanup.push(`identity ${made.id}: deleted`),
+        (error: unknown) => cleanup.push(`identity ${made.id}: not deleted (${String(error)})`),
+      );
     }
+    expect(await statusOf(oc.identities.get(made.id))).toBe(404);
   });
 
   (otherKey ? it : it.skip)("another organization's key cannot see what this test made", async () => {
