@@ -7335,7 +7335,7 @@ export interface components {
             /** @description The connected accounts a change or a removal would disconnect. */
             dependents: {
                 orgConnections: number;
-                workspaceConnections: number;
+                vaultConnections: number;
             };
             enabled: boolean;
             /** @description Whether a secret is stored. The secret is never answered. */
@@ -7421,8 +7421,11 @@ export interface components {
             /** @description Where the rule came from. A rule made here is custom. */
             source: string;
             targets: ({
-                /** @enum {string|null} */
-                connectionScope: "organization" | "workspace" | null;
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string|null}
+                 */
+                connectionScope: "organization" | "vault" | null;
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7436,8 +7439,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId: string | null;
-                /** @enum {string|null} */
-                secretScope: "organization" | "workspace" | null;
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string|null}
+                 */
+                secretScope: "organization" | "vault" | null;
             } | {
                 hostPattern: string;
                 /** @enum {string} */
@@ -7468,8 +7474,11 @@ export interface components {
             requireApproval?: boolean;
             /** @description What the rule is about. A rule needs at least one. */
             targets?: ({
-                /** @enum {string} */
-                connectionScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                connectionScope?: "organization" | "vault";
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7483,8 +7492,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId?: string;
-                /** @enum {string} */
-                secretScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                secretScope?: "organization" | "vault";
             } | {
                 hostPattern: string;
                 /** @enum {string} */
@@ -7535,8 +7547,11 @@ export interface components {
             requireApproval?: boolean;
             /** @description What the rule is about. A rule needs at least one. */
             targets?: ({
-                /** @enum {string} */
-                connectionScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                connectionScope?: "organization" | "vault";
                 /** @enum {string} */
                 kind: "app";
                 provider: string;
@@ -7550,8 +7565,11 @@ export interface components {
                 /** @enum {string} */
                 kind: "secret";
                 secretId?: string;
-                /** @enum {string} */
-                secretScope?: "organization" | "workspace";
+                /**
+                 * @description The level the target reaches: the organization's services, or the vault's.
+                 * @enum {string}
+                 */
+                secretScope?: "organization" | "vault";
             } | {
                 hostPattern: string;
                 /** @enum {string} */

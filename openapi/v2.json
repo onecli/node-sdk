@@ -1955,13 +1955,13 @@
               "orgConnections": {
                 "type": "integer"
               },
-              "workspaceConnections": {
+              "vaultConnections": {
                 "type": "integer"
               }
             },
             "required": [
               "orgConnections",
-              "workspaceConnections"
+              "vaultConnections"
             ],
             "type": "object"
           },
@@ -2276,9 +2276,10 @@
                 {
                   "properties": {
                     "connectionScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace",
+                        "vault",
                         null
                       ],
                       "type": [
@@ -2350,9 +2351,10 @@
                       ]
                     },
                     "secretScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace",
+                        "vault",
                         null
                       ],
                       "type": [
@@ -2510,9 +2512,10 @@
                 {
                   "properties": {
                     "connectionScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace"
+                        "vault"
                       ],
                       "type": "string"
                     },
@@ -2582,9 +2585,10 @@
                       "type": "string"
                     },
                     "secretScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace"
+                        "vault"
                       ],
                       "type": "string"
                     }
@@ -2822,9 +2826,10 @@
                 {
                   "properties": {
                     "connectionScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace"
+                        "vault"
                       ],
                       "type": "string"
                     },
@@ -2894,9 +2899,10 @@
                       "type": "string"
                     },
                     "secretScope": {
+                      "description": "The level the target reaches: the organization's services, or the vault's.",
                       "enum": [
                         "organization",
-                        "workspace"
+                        "vault"
                       ],
                       "type": "string"
                     }
