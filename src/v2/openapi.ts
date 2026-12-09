@@ -93,6 +93,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -282,6 +291,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -374,6 +392,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -480,6 +507,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1144,6 +1180,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -1232,6 +1277,15 @@ export interface paths {
                 };
                 /** @description Not valid, or details[0].issue is source_not_listable: a source you gave is one an agent session cannot list (sessionsCanList false on the vault's sources). */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1658,6 +1712,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -1732,6 +1795,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1828,6 +1900,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1935,6 +2016,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -2019,6 +2109,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2120,6 +2219,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2260,6 +2368,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -2356,6 +2473,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2464,6 +2590,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -2492,7 +2627,7 @@ export interface paths {
         };
         /**
          * List your computers
-         * @description Your own computers in this organization, newest first: the identities onecli login made for you. Read, pause and remove one through /v2/identities/{id}.
+         * @description Your own computers in this organization, newest first: the identities onecli login made for you. Read, pause and remove one through /v2/identities/{id}. A key made for one vault is refused (403): a computer belongs to no vault.
          */
         get: {
             parameters: {
@@ -2550,6 +2685,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2634,6 +2778,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2803,6 +2956,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -2877,6 +3039,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2973,6 +3144,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3079,6 +3259,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3170,6 +3359,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3286,6 +3484,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3311,7 +3518,7 @@ export interface paths {
         };
         /**
          * Read the identity you call as
-         * @description For an auth key: its identity, its organization, and the auth key that called. The vaults it reaches are listed by GET /v2/vaults.
+         * @description For an auth key: its identity, its organization, and the auth key that called. The vaults it reaches are listed by GET /v2/vaults. An identity is shown no people, so createdBy names nobody here.
          */
         get: {
             parameters: {
@@ -3360,6 +3567,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3461,6 +3677,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3551,6 +3776,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3630,6 +3864,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3739,6 +3982,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3815,6 +4067,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -3912,6 +4173,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -3983,6 +4253,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4078,6 +4357,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4160,6 +4448,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4228,6 +4525,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4310,6 +4616,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4413,6 +4728,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4498,6 +4822,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4571,6 +4904,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4667,6 +5009,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4728,6 +5079,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4820,6 +5180,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -4899,6 +5268,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4997,6 +5375,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -5071,6 +5458,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5158,6 +5554,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5342,6 +5747,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -5436,6 +5850,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -5522,6 +5945,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5628,6 +6060,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -5711,6 +6152,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5805,6 +6255,15 @@ export interface paths {
                 };
                 /** @description Tools on a key, or a tool the app does not have. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -5914,6 +6373,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6041,6 +6509,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -6131,6 +6608,15 @@ export interface paths {
                 };
                 /** @description An app, which has no versions. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6241,6 +6727,15 @@ export interface paths {
                 };
                 /** @description An app, which has no versions. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6510,6 +7005,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -6686,6 +7190,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -6765,6 +7278,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6866,6 +7388,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -6949,6 +7480,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7045,6 +7585,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7153,6 +7702,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -7244,6 +7802,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7353,6 +7920,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -7426,6 +8002,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7537,6 +8122,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Unexpected error. */
                 500: {
                     headers: {
@@ -7628,6 +8222,15 @@ export interface paths {
                 };
                 /** @description Not valid, or an app (connect apps in their flow). */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7731,6 +8334,15 @@ export interface paths {
                 };
                 /** @description Validation failed. */
                 422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -8383,11 +8995,11 @@ export interface components {
             canChange: boolean;
             /** @description ISO 8601. */
             createdAt: string;
-            /** @description Names only: never a key's id. */
+            /** @description Names only: never a key's id. An identity is shown no people: when it reads itself (GET /v2/identity) both are null. */
             createdBy: {
-                /** @description The name of the API key that made it. null: a person made it in the dashboard, or onecli login did (a sign-in's auth key has no API key behind it). */
+                /** @description The name of the API key that made it. null: a person made it in the dashboard, onecli login did (a sign-in's auth key has no API key behind it), or an identity reads itself. */
                 keyName: string | null;
-                /** @description The name of who made it, or their email. null: the account is gone. */
+                /** @description The name of who made it, or their email. null: the account is gone, or an identity reads itself. */
                 person: string | null;
             };
             description: string | null;
