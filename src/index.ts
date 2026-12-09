@@ -1,27 +1,41 @@
-export { OneCLI, OneCLIAgentSession } from "./client.js";
+export { OneCLI, OneCLIAgentSession, OneCLIIdentity } from "./client.js";
 export type {
   AccessRequestWaitOptions,
   OneCLIOptions,
   OneCLIAgentSessionOptions,
+  OneCLIIdentityOptions,
   SandboxOptions,
   TransportOptions,
 } from "./client.js";
 import type * as owner from "./owner.js";
+import type { IdentityStartAgentSessionInput, StartAgentSessionInput } from "./v2/types.js";
 
-// The groups of the owner part are made by `new OneCLI()` only, so each is
-// exported as a type: to name one, not to construct one. An alias, because a
-// class that is re-exported as a type still reads as a value in the built
-// declaration file.
+// The groups of the owner part and of the identity part are made by
+// `new OneCLI()` and `OneCLI.identity()` only, so each is exported as a
+// type: to name one, not to construct one. An alias, because a class that is
+// re-exported as a type still reads as a value in the built declaration file.
 export type AccessRequests = owner.AccessRequests;
 export type Activities = owner.Activities;
-export type AgentSessions = owner.AgentSessions;
+export type AgentSessions<Start extends IdentityStartAgentSessionInput = StartAgentSessionInput> =
+  owner.AgentSessions<Start>;
 export type Approvals = owner.Approvals;
+export type AuthKeys = owner.AuthKeys;
+export type Identities = owner.Identities;
 export type Keys = owner.Keys;
 export type OrgRules = owner.OrgRules;
+export type ServiceReads = owner.ServiceReads;
 export type Services = owner.Services;
+export type VaultReads = owner.VaultReads;
 export type Vaults = owner.Vaults;
-export type { DeleteServiceOptions, IdempotentOptions, VersionOptions } from "./owner.js";
+export type {
+  DeleteServiceOptions,
+  IdempotentOptions,
+  RevokeAuthKeyOptions,
+  RevokeKeyOptions,
+  VersionOptions,
+} from "./owner.js";
 export { AgentSession } from "./agent-session.js";
+export { CreatedAuthKey } from "./auth-key.js";
 export { SandboxSession } from "./sandbox-session.js";
 export { AgentSessionRequest } from "./agent-session-request.js";
 export type { AgentSessionRequestWaitOptions } from "./agent-session-request.js";

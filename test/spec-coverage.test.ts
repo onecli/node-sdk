@@ -1,18 +1,19 @@
 // Pins the SDK to the server's API description (openapi/v2.json).
 //
-// It calls every public method of both parts once against a fetch stub, then
+// It calls every public method of the three parts once against a fetch stub, then
 // checks the recorded calls against the operations of the spec. A wrong path
 // fails. So does a new operation that nobody looked at: add a method for it,
 // or name it in NOT_COVERED with the reason.
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OneCLI, TOKEN_PREFIXES, type OneCLIAgentSession } from "../src/index.js";
+import { OneCLI, TOKEN_PREFIXES, type OneCLIAgentSession, type OneCLIIdentity } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
 const KEY = ["oc", "key", "speccoverage0123456789"].join("_");
 const TOKEN = ["oc", "agent", "speccoverage0123456789"].join("_");
+const AUTH_KEY = ["oc", "auth", "speccoverage0123456789"].join("_");
 
 /**
  * One body that every SDK method can read: a page, a session with its own
@@ -98,7 +99,8 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "services.getPermissions": (oc) => oc.services.getPermissions("i1"),
   "services.setPermissions": (oc) => oc.services.setPermissions("i1", { service: "ask" }),
 
-  "agentSessions.list": (oc) => oc.agentSessions.list({ vault: "v1", q: "nightly", service: "i1", status: "live", limit: 5, cursor: "c1" }),
+  "agentSessions.list": (oc) =>
+    oc.agentSessions.list({ vault: "v1", q: "nightly", service: "i1", status: "live", identity: "d1", limit: 5, cursor: "c1" }),
   "agentSessions.iterate": (oc) => drain(oc.agentSessions.iterate()),
   "agentSessions.get": (oc) => oc.agentSessions.get("a1"),
   "agentSessions.create": (oc) => oc.agentSessions.create({ vaultId: "v1", services: "all" }),
@@ -120,7 +122,19 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "keys.list": (oc) => oc.keys.list({ limit: 5, cursor: "c1" }),
   "keys.iterate": (oc) => drain(oc.keys.iterate()),
   "keys.get": (oc) => oc.keys.get("k1"),
-  "keys.revoke": (oc) => oc.keys.revoke("k1"),
+  "keys.revoke": (oc) => oc.keys.revoke("k1", { revokeAuthKeys: true }),
+
+  "identities.list": (oc) => oc.identities.list("v1", { kind: "computer", limit: 5, cursor: "c1" }),
+  "identities.iterate": (oc) => drain(oc.identities.iterate("v1")),
+  "identities.create": (oc) => oc.identities.create("v1", { name: "ci", description: "The nightly run." }),
+  "identities.get": (oc) => oc.identities.get("d1"),
+  "identities.update": (oc) => oc.identities.update("d1", { name: "ci2", description: null, paused: true }),
+  "identities.delete": (oc) => oc.identities.delete("d1"),
+
+  "authKeys.list": (oc) => oc.authKeys.list("d1", { limit: 5, cursor: "c1" }),
+  "authKeys.iterate": (oc) => drain(oc.authKeys.iterate("d1")),
+  "authKeys.create": (oc) => oc.authKeys.create("d1", { name: "runner", expiresInDays: 30 }),
+  "authKeys.revoke": (oc) => oc.authKeys.revoke("d1", "k1", { endSessions: true }),
 
   "orgRules.list": (oc) => oc.orgRules.list(),
   "orgRules.get": (oc) => oc.orgRules.get("r1"),
@@ -156,6 +170,36 @@ const SESSION_CALLS: Record<string, (me: OneCLIAgentSession) => Promise<unknown>
   end: (me) => me.end(),
 };
 
+/**
+ * Every public method of the identity part. Its groups are the owner part's
+ * own classes, so the calls are made again here with an auth key: what the
+ * part offers is checked by name, and each path against the spec.
+ */
+const IDENTITY_CALLS: Record<string, (id: OneCLIIdentity) => Promise<unknown>> = {
+  me: (id) => id.me(),
+
+  "vaults.list": (id) => id.vaults.list({ q: "pr", limit: 5, cursor: "c1" }),
+  "vaults.iterate": (id) => drain(id.vaults.iterate()),
+  "vaults.get": (id) => id.vaults.get("v1"),
+  "vaults.getByName": (id) => id.vaults.getByName("Prod"),
+  "vaults.sources": (id) => id.vaults.sources("v1", { limit: 5, cursor: "c1" }),
+  "vaults.iterateSources": (id) => drain(id.vaults.iterateSources("v1")),
+
+  "services.list": (id) => id.services.list("v1", { limit: 5, cursor: "c1" }),
+  "services.iterate": (id) => drain(id.services.iterate("v1")),
+
+  "agentSessions.list": (id) => id.agentSessions.list({ vault: "v1", q: "nightly", status: "live", identity: "d1" }),
+  "agentSessions.iterate": (id) => drain(id.agentSessions.iterate()),
+  "agentSessions.get": (id) => id.agentSessions.get("a1"),
+  // No vault named: a vault's identity has one.
+  "agentSessions.create": (id) => id.agentSessions.create({ services: "all" }),
+  "agentSessions.rename": (id) => id.agentSessions.rename("a1", { name: "x" }),
+  "agentSessions.extend": (id) => id.agentSessions.extend("a1", { ttlSeconds: 600 }),
+  "agentSessions.addService": (id) => id.agentSessions.addService("a1", "i1"),
+  "agentSessions.removeService": (id) => id.agentSessions.removeService("a1", "i1"),
+  "agentSessions.end": (id) => id.agentSessions.end("a1"),
+};
+
 /** Not walked: `toJSON` makes no call. */
 const NOT_WALKED = new Set(["toJSON"]);
 
@@ -171,6 +215,8 @@ const NOT_COVERED: Record<string, string> = {
   "GET /v2/audit": "signed-in session only: the audit log.",
   "GET /v2/counts": "no SDK call yet: totals for the dashboard's overview.",
   "POST /v2/keys": "signed-in session only: a key can never make a key.",
+  "GET /v2/computers": "the CLI's own: a person's own computers, which `onecli login` makes. One is read, paused and removed with identities.get, update and delete.",
+  "DELETE /v2/identity/auth-key": "the CLI's own: `onecli logout` turns off the auth key `onecli login` made. Any other auth key is refused there (409).",
   "DELETE /v2/me/key": "the CLI's own: `onecli login` revokes the login key it replaces.",
   "GET /v2/me": "no SDK call yet: who the caller is and their organizations.",
   "PATCH /v2/me": "signed-in session only: a person changes their own name.",
@@ -199,6 +245,8 @@ interface Operation {
   query: string[];
   /** The names of the fields the operation's JSON body takes. null: it takes no body. */
   body: string[] | null;
+  /** The names of the security schemes the operation takes. */
+  security: string[];
   /**
    * What the operation says about an Idempotency-Key header: it takes one,
    * it refuses one, it has no such header, or it says something this test
@@ -244,6 +292,9 @@ const bodyFields = (spec: Record<string, unknown>, operation: Record<string, unk
   return isRecord(json) ? [...fieldNames(spec, json.schema)] : null;
 };
 
+const securityNames = (operation: Record<string, unknown>): string[] =>
+  Array.isArray(operation.security) ? operation.security.flatMap((s) => (isRecord(s) ? Object.keys(s) : [])) : [];
+
 /** The spec says in the header's own words whether a call takes a key. */
 const idempotencyKeyOf = (operation: Record<string, unknown>): Operation["idempotencyKey"] => {
   const parameters: unknown = operation.parameters;
@@ -277,6 +328,7 @@ const readOperations = (): Operation[] => {
         template,
         query: queryNames(operation),
         body: bodyFields(spec, operation),
+        security: securityNames(operation),
         idempotencyKey: idempotencyKeyOf(operation),
       });
     }
@@ -319,15 +371,20 @@ const methodNames = (target: object, prefix = ""): string[] => {
 
 const owner = (): OneCLI => new OneCLI({ key: KEY, url: URL_ });
 const session = (): OneCLIAgentSession => OneCLI.agentSession({ token: TOKEN, url: URL_ });
+const identity = (): OneCLIIdentity => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
+
+/** The security scheme of the spec that each part's credential answers to. */
+const SCHEME_OF = { [KEY]: "userBearer", [TOKEN]: "agentSessionBearer", [AUTH_KEY]: "identityBearer" };
 
 const operations = readOperations();
 const specKeys = operations.map((o) => o.key);
 
 describe("the SDK and openapi/v2.json", () => {
   let calls: RecordedCall[] = [];
+  let identityCalls: RecordedCall[] = [];
 
   beforeEach(async () => {
-    for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
+    for (const v of ["ONECLI_API_KEY", "ONECLI_AUTH_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
       vi.stubEnv(v, "");
     }
     calls = recordFetch(answerFor);
@@ -337,6 +394,10 @@ describe("the SDK and openapi/v2.json", () => {
     await requestSessionAndWait();
     const me = session();
     for (const call of Object.values(SESSION_CALLS)) await call(me);
+    const before = calls.length;
+    const id = identity();
+    for (const call of Object.values(IDENTITY_CALLS)) await call(id);
+    identityCalls = calls.slice(before);
   });
 
   afterEach(() => {
@@ -344,11 +405,30 @@ describe("the SDK and openapi/v2.json", () => {
     vi.unstubAllEnvs();
   });
 
-  it("calls every public method of both parts", () => {
+  it("calls every public method of the three parts", () => {
     expect(Object.keys(OWNER_CALLS).sort()).toEqual(methodNames(owner()));
     expect(Object.keys(SESSION_CALLS).sort()).toEqual(methodNames(session()));
+    expect(Object.keys(IDENTITY_CALLS).sort()).toEqual(methodNames(identity()));
     // One call or more for each method.
-    expect(calls.length).toBeGreaterThanOrEqual(Object.keys(OWNER_CALLS).length + Object.keys(SESSION_CALLS).length + 3);
+    expect(calls.length).toBeGreaterThanOrEqual(
+      Object.keys(OWNER_CALLS).length + Object.keys(SESSION_CALLS).length + Object.keys(IDENTITY_CALLS).length + 3,
+    );
+  });
+
+  it("sends each part's credential only to operations that take it", () => {
+    // The identity part offers a call only when the spec lets an auth key
+    // make it. The same holds for the other two parts and their credentials.
+    const wrong: string[] = [];
+    for (const call of calls) {
+      const bearer = call.headers.authorization?.replace("Bearer ", "");
+      const scheme = bearer === undefined ? undefined : SCHEME_OF[bearer];
+      const operation = operationOf(operations, call);
+      if (!operation || scheme === undefined) continue;
+      if (!operation.security.includes(scheme)) wrong.push(`${operation.key} does not take ${scheme}`);
+    }
+    expect(wrong).toEqual([]);
+    expect(identityCalls.length).toBeGreaterThanOrEqual(Object.keys(IDENTITY_CALLS).length);
+    for (const call of identityCalls) expect(call.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
   });
 
   it("sends every /v2 call to an operation of the spec", () => {

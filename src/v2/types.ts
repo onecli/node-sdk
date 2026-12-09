@@ -66,15 +66,15 @@ export type AgentSessionSummary = S["AgentSessionSummary"];
 export type AgentSessionDetails = S["AgentSession"];
 /**
  * live: its token works. paused: it is not over, but its token does not work
- * now, because the person who started it can no longer use this vault. It
- * works again by itself when they can, and until then it can still be
- * renamed, changed and ended. expired: its end date has passed. ended:
+ * now, because its starter can no longer use this vault: a person taken off
+ * it, or an identity that is paused. It works again by itself when the
+ * starter can, and until then it can still be renamed, changed and ended. expired: its end date has passed. ended:
  * someone ended it, or its key was revoked.
  */
 export type AgentSessionStatus = S["AgentSession"]["status"];
 /** One thing a session may use: a service of its vault, or a paired password manager. */
 export type AgentSessionService = S["AgentSessionService"];
-/** Who started the session, and through what. */
+/** Who or what started the session, and through what. `identity` is set when `via` is `identity`. */
 export type AgentSessionStartedBy = S["AgentSessionStartedBy"];
 /** The session's vault, as the session list shows it. */
 export type AgentSessionVault = S["AgentSession"]["vault"];
@@ -142,8 +142,13 @@ export type AgentSessionLifetime =
  * the vault later is not in the session.
  */
 export type AgentSessionServices = "all" | string[];
-export type StartAgentSessionInput = AgentSessionLabels &
-  AgentSessionVaultChoice &
+/** No vault named: the session starts on the one vault of a vault's identity. */
+export interface AgentSessionOwnVault {
+  vaultId?: never;
+  vaultName?: never;
+}
+type StartAgentSessionOn<VaultChoice> = AgentSessionLabels &
+  VaultChoice &
   AgentSessionLifetime & {
     /** Required. There is no default: a session uses what you name here. */
     services: AgentSessionServices;
@@ -155,6 +160,12 @@ export type StartAgentSessionInput = AgentSessionLabels &
      */
     home?: string;
   };
+export type StartAgentSessionInput = StartAgentSessionOn<AgentSessionVaultChoice>;
+/**
+ * A start by the identity part. A vault's identity may leave the vault out:
+ * it has one. A computer names one of its person's vaults.
+ */
+export type IdentityStartAgentSessionInput = StartAgentSessionOn<AgentSessionVaultChoice | AgentSessionOwnVault>;
 /** A new end for a live session, counted from now: exactly one of the three. */
 export type ExtendAgentSessionInput =
   | { ttlSeconds: number; expiresAt?: never; noExpiry?: never }
@@ -169,6 +180,8 @@ export interface ListAgentSessionsOptions extends PageOptions {
   service?: string;
   /** live: only sessions that are not over, live or paused. ended: only sessions that are over, ended or expired. */
   status?: "live" | "ended";
+  /** Only the sessions this identity started, by its id. One you cannot reach answers 404. */
+  identity?: string;
 }
 /**
  * What an agent session request says about the agent. These are words only:
@@ -228,6 +241,33 @@ export interface ApprovalList {
 
 // Keys
 export type Key = S["Key"];
+
+// Identities and their auth keys
+/**
+ * Something that starts agent sessions with an auth key and can do nothing
+ * else. `kind: "vault"`: it belongs to one vault and reaches that vault.
+ * `kind: "computer"`: a person's computer, made by `onecli login`, which
+ * reaches the vaults its person can use.
+ */
+export type Identity = S["Identity"];
+export type IdentityKind = Identity["kind"];
+export type IdentityInput = S["CreateIdentity"];
+/** Any of a new name, a new description, and `paused`. */
+export type IdentityUpdate = S["UpdateIdentity"];
+export interface ListIdentitiesOptions extends PageOptions {
+  /**
+   * vault (the default): the identities that belong to the vault. computer:
+   * the computers of the people who can use the vault.
+   */
+  kind?: IdentityKind;
+}
+/** An auth key as the lists show it. Never the key itself. */
+export type AuthKey = S["AuthKey"];
+export type AuthKeyInput = S["CreateAuthKey"];
+/** An auth key as the create call answers it, with the key shown once. */
+export type NewAuthKey = S["CreatedAuthKey"];
+/** What the identity part reads about itself: its identity, its organization and the auth key that called. */
+export type IdentitySelf = S["OwnIdentity"];
 
 // Organization rules
 export type OrgRule = S["OrgRule"];

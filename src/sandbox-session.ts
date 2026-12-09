@@ -43,8 +43,8 @@ export const UNKNOWN_TOKEN =
  * call's own next try, so a second try reads that.
  *
  * Not so for a paused session (401 `session_paused`): it is not over, and
- * it works again by itself when the person who started it can use its
- * vault again. Its own token cannot end it now, so that error is passed
+ * it works again by itself when what started it, a person or an identity,
+ * can use its vault again. Its own token cannot end it now, so that error is passed
  * on: a person or a key ends it with `agentSessions.end(id)`.
  *
  * Any other 401 (`unauthenticated`, or one with no OneCLI code, such as a

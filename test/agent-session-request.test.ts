@@ -28,7 +28,7 @@ const collected = startedSession(TOKEN, {
   runtime: "linux",
   provider: null,
   expiresAt: null,
-  startedBy: { via: "request", person: "Dana", keyName: null, yourKey: null },
+  startedBy: { via: "request", person: "Dana", keyName: null, yourKey: null, identity: null },
   gateway: { address: "gw.test:443", scheme: "https" },
 });
 

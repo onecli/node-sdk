@@ -10,6 +10,7 @@ import { TOKEN_CHARS } from "../src/token-prefixes.js";
 const ID = "abcdefgh2345";
 const SECRET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefg";
 const TOKEN = ["oc", "agent", ID, SECRET].join("_");
+const AUTH_KEY = ["oc", "auth", ID, SECRET].join("_");
 
 const envOf = (token: string): SessionEnvInput => ({
   token,
@@ -32,6 +33,18 @@ describe("one alphabet for a token", () => {
     expect(() => OneCLI.agentSession({ token: TOKEN })).not.toThrow();
     expect(buildSessionEnv(envOf(TOKEN)).ONECLI_AGENT_TOKEN).toBe(TOKEN);
     expect(redact(`before ${TOKEN} after`)).toBe("before [redacted] after");
+  });
+
+  it("an auth key of the real shape passes the identity part's check, and is hidden whole", () => {
+    expect(() => OneCLI.identity({ authKey: AUTH_KEY })).not.toThrow();
+    expect(redact(`before ${AUTH_KEY} after`)).toBe("before [redacted] after");
+    expect(redact(`https://api.test/v2/identity?key=${AUTH_KEY}`)).toBe("https://api.test/v2/identity?key=[redacted]");
+  });
+
+  it.each([".", "-"])("refuses an auth key with a %s in it: what the check lets through is hidden whole", (extra) => {
+    const bad = `${AUTH_KEY}${extra}tail`;
+    expect(() => OneCLI.identity({ authKey: bad })).toThrow("The auth key has characters a key never has.");
+    expect(redact(bad)).toBe(`[redacted]${extra}tail`);
   });
 
   // What a check lets through, redact hides whole: a character redact stops

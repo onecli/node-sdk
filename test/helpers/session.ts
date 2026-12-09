@@ -1,5 +1,15 @@
 // The server's answers for an agent session, as openapi/v2.json shapes them.
-import type { AccessRequest, AgentSessionSelf, StartedAgentSession } from "../../src/index.js";
+import type {
+  AccessRequest,
+  AgentSessionSelf,
+  AuthKey,
+  Identity,
+  IdentitySelf,
+  StartedAgentSession,
+} from "../../src/index.js";
+
+/** An identity's auth key for tests, made from parts so no key-shaped text is in a file. */
+export const authKeyOf = (tail: string): string => ["oc", "auth", tail].join("_");
 
 /** A session's token for tests, made from parts so no key-shaped text is in a file. */
 export const tokenOf = (tail: string): string => ["oc", "agent", tail].join("_");
@@ -14,7 +24,7 @@ export const startedSession = (token: string, change: Partial<StartedAgentSessio
   provider: "e2b",
   runtime: "docker",
   status: "live",
-  startedBy: { via: "key", person: "Dana", keyName: "ci", yourKey: null },
+  startedBy: { via: "key", person: "Dana", keyName: "ci", yourKey: null, identity: null },
   services: [{ id: "svc_1", kind: "api_key", name: "Stripe", app: null, shared: false }],
   serviceCount: 1,
   createdAt: "2026-12-07T12:00:00.000Z",
@@ -52,6 +62,42 @@ export const accessRequest = (change: Partial<AccessRequest> = {}): AccessReques
   createdAt: "2026-12-07T12:00:00.000Z",
   expiresAt: "2026-12-08T12:00:00.000Z",
   decidedAt: null,
+  ...change,
+});
+
+/** A vault's identity, as every identity route answers it. */
+export const identity = (change: Partial<Identity> = {}): Identity => ({
+  id: "idn_1",
+  kind: "vault",
+  name: "nightly-ci",
+  description: null,
+  vaultId: "vlt_1",
+  owner: null,
+  paused: false,
+  createdAt: "2026-12-07T12:00:00.000Z",
+  lastUsedAt: null,
+  authKeyCount: 1,
+  liveSessionCount: 0,
+  createdBy: { person: "Dana", keyName: null },
+  canChange: true,
+  ...change,
+});
+
+/** An auth key as the lists show it: never the key itself. */
+export const authKey = (change: Partial<AuthKey> = {}): AuthKey => ({
+  id: "ak_1",
+  name: "runner",
+  createdAt: "2026-12-07T12:00:00.000Z",
+  expiresAt: "2027-03-07T12:00:00.000Z",
+  lastUsedAt: null,
+  ...change,
+});
+
+/** What `GET /v2/identity` answers. An identity that reads itself may change nothing. */
+export const identitySelf = (change: Partial<IdentitySelf> = {}): IdentitySelf => ({
+  identity: identity({ canChange: false }),
+  organization: { id: "org_1", name: "Acme", slug: "acme" },
+  authKey: { id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z" },
   ...change,
 });
 

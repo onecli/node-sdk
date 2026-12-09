@@ -1,5 +1,6 @@
 import { checkHome, DEFAULT_HOME } from "./session-env.js";
 import { AgentSession } from "./agent-session.js";
+import { CreatedAuthKey } from "./auth-key.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import { type Http, IDEMPOTENCY_HEADER, type RequestOptions, seg } from "./http.js";
 import { lifetimeBody } from "./lifetime.js";
@@ -12,13 +13,21 @@ import type {
   ApprovalDecided,
   ApprovalDecision,
   ApprovalList,
+  AuthKey,
+  AuthKeyInput,
   CreateServiceInput,
   ExtendAgentSessionInput,
+  Identity,
+  IdentityInput,
+  IdentityStartAgentSessionInput,
+  IdentityUpdate,
   Key,
   ListAccessRequestsOptions,
   ListActivityOptions,
   ListAgentSessionsOptions,
+  ListIdentitiesOptions,
   ListServicesOptions,
+  NewAuthKey,
   ListVaultsOptions,
   OrgRule,
   OrgRuleCreate,
@@ -57,6 +66,18 @@ export interface VersionOptions extends RequestOptions {
   ifMatch?: number;
 }
 
+/** Options of `keys.revoke`. */
+export interface RevokeKeyOptions extends RequestOptions {
+  /** true: also revoke the auth keys this key made. Left out: they keep working. */
+  revokeAuthKeys?: boolean;
+}
+
+/** Options of `authKeys.revoke`. */
+export interface RevokeAuthKeyOptions extends RequestOptions {
+  /** true: also end the agent sessions this auth key started. Left out: they keep running. */
+  endSessions?: boolean;
+}
+
 /** Options of `services.delete`. */
 export interface DeleteServiceOptions extends RequestOptions {
   /** true: destroy a service that is already deleted, for good. */
@@ -92,6 +113,13 @@ const MAX_SEARCH = 100;
 const LOST_START =
   'The call may have run: a session may have started. Find it with agentSessions.list({ q: name, status: "live" }) and end it with agentSessions.end(id).';
 
+/** The owner part's rule for the vault of a start. */
+const NEEDS_ONE_VAULT = "agentSessions.create needs a vaultId or a vaultName, and not both.";
+
+/** For a new auth key whose answer never came: the key may exist with nobody holding it. */
+const LOST_AUTH_KEY =
+  "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
+
 /**
  * The one vault with exactly this name. The server's search finds every
  * vault whose name holds the text, so the exact ones are picked out here.
@@ -123,7 +151,8 @@ const vaultByName = async (http: Http, name: string, options?: RequestOptions): 
   return only;
 };
 
-export class Vaults {
+/** What anyone who reaches a vault may read of it. An identity may call these. */
+export class VaultReads {
   readonly #http: Http;
   constructor(http: Http) {
     this.#http = http;
@@ -144,6 +173,25 @@ export class Vaults {
    */
   getByName = (name: string, options?: RequestOptions): Promise<Vault> => vaultByName(this.#http, name, options);
 
+  /**
+   * One page of the password managers paired with a vault. A source's id is
+   * what `agentSessions.create` takes in `sourceIds`. Never the pairing data.
+   * `sessionsCanList` says whether a session can list the source in `sourceIds`.
+   */
+  sources = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<Source>> =>
+    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/sources`, query: { ...page }, options });
+
+  iterateSources = (vaultId: string, options?: RequestOptions): AsyncGenerator<Source> =>
+    paginate((cursor) => this.sources(vaultId, { cursor }, options));
+}
+
+export class Vaults extends VaultReads {
+  readonly #http: Http;
+  constructor(http: Http) {
+    super(http);
+    this.#http = http;
+  }
+
   create = (input: VaultInput, options?: IdempotentOptions): Promise<Vault> =>
     this.#http.json({
       method: "POST",
@@ -160,32 +208,21 @@ export class Vaults {
   /** Delete a vault with its services. Every agent session on it ends. */
   delete = (id: string, options?: RequestOptions): Promise<void> =>
     this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(id)}`, options });
-
-  /**
-   * One page of the password managers paired with a vault. A source's id is
-   * what `agentSessions.create` takes in `sourceIds`. Never the pairing data.
-   * `sessionsCanList` says whether a session can list the source in `sourceIds`.
-   * A key with `use` may call this.
-   */
-  sources = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<Source>> =>
-    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/sources`, query: { ...page }, options });
-
-  iterateSources = (vaultId: string, options?: RequestOptions): AsyncGenerator<Source> =>
-    paginate((cursor) => this.sources(vaultId, { cursor }, options));
 }
 
 const ifMatch = (o?: VersionOptions): Record<string, string> | undefined =>
   o?.ifMatch === undefined ? undefined : { "If-Match": `"${o.ifMatch}"` };
 
-export class Services {
+/** The list of a vault's services. An identity may call these. */
+export class ServiceReads {
   readonly #http: Http;
   constructor(http: Http) {
     this.#http = http;
   }
 
   /**
-   * The services of a vault. Never a value. A key with `use` may call this,
-   * to pick the ids `agentSessions.create` takes.
+   * The services of a vault. Never a value. Their ids are what
+   * `agentSessions.create` takes. For an identity, `deleted: true` answers 403.
    */
   list = (vaultId: string, query: ListServicesOptions = {}, options?: RequestOptions): Promise<Page<Service>> =>
     this.#http.json({
@@ -200,6 +237,14 @@ export class Services {
     query: Omit<ListServicesOptions, "cursor"> = {},
     options?: RequestOptions,
   ): AsyncGenerator<Service> => paginate((cursor) => this.list(vaultId, { ...query, cursor }, options));
+}
+
+export class Services extends ServiceReads {
+  readonly #http: Http;
+  constructor(http: Http) {
+    super(http);
+    this.#http = http;
+  }
 
   /** Add an API key or an LLM key to a vault. Apps are connected in their own flow. */
   create = (vaultId: string, input: CreateServiceInput, options?: IdempotentOptions): Promise<Service> =>
@@ -282,15 +327,23 @@ export class Services {
     this.#http.json({ method: "PUT", path: `/v2/services/${seg(id)}/permissions`, body: input, options });
 }
 
-export class AgentSessions {
+/**
+ * Agent sessions: start, read, change and end. Both the owner part and the
+ * identity part have it. `Start` is what `create` takes in that part.
+ */
+export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartAgentSessionInput> {
   readonly #http: Http;
-  constructor(http: Http) {
+  /** The identity part: a vault's identity has one vault, so a start may name none. */
+  readonly #vaultOptional: boolean;
+  constructor(http: Http, rules: { vaultOptional: boolean } = { vaultOptional: false }) {
     this.#http = http;
+    this.#vaultOptional = rules.vaultOptional;
   }
 
   /**
-   * The agent sessions on the vaults you can use, newest first. A session
-   * that ended or expired stays listed for 30 days. Never a token.
+   * The agent sessions on the vaults you can use, newest first. For an
+   * identity: only the sessions it started. A session that ended or expired
+   * stays listed for 30 days. Never a token.
    */
   list = (query: ListAgentSessionsOptions = {}, options?: RequestOptions): Promise<Page<AgentSessionSummary>> =>
     this.#http.json({ method: "GET", path: "/v2/agent-sessions", query: { ...query }, options });
@@ -318,8 +371,10 @@ export class AgentSessions {
    *
    * The session stops by itself after one hour unless you give `ttlSeconds`
    * or `expiresAt`. It runs until someone ends it only with `noExpiry: true`.
-   * With a key, a session never ends after the key does: `expiresAt` in the
-   * answer says when it ends.
+   * With a managing key, a session never ends after the key does:
+   * `expiresAt` in the answer says when it ends. With an identity's auth key
+   * the session is not tied to the key: the key's end or revoke does not end
+   * it. A vault's identity may leave the vault out.
    *
    * This call shows a token once. It sends no Idempotency-Key and is never
    * sent again after it may have run: a second send could start a second
@@ -333,13 +388,18 @@ export class AgentSessions {
    * is `"name_taken"`. The name of a session that ended or ran out is free
    * at once.
    */
-  create = async (input: StartAgentSessionInput, options?: RequestOptions): Promise<AgentSession> => {
+  create = async (input: Start, options?: RequestOptions): Promise<AgentSession> => {
     const { vaultId, vaultName, ttlSeconds, expiresAt, noExpiry, home, ...rest } = input;
     const byId = typeof vaultId === "string" && vaultId !== "";
     const byName = typeof vaultName === "string" && vaultName !== "";
-    if (byId === byName) {
-      throw new OneCLIError("agentSessions.create needs a vaultId or a vaultName, and not both.");
+    if (byId && byName) {
+      throw new OneCLIError(
+        this.#vaultOptional
+          ? "agentSessions.create takes a vaultId or a vaultName, not both."
+          : NEEDS_ONE_VAULT,
+      );
     }
+    if (!byId && !byName && !this.#vaultOptional) throw new OneCLIError(NEEDS_ONE_VAULT);
     // Everything that can be refused here is refused before anything is started.
     const sandboxHome = checkHome(home ?? DEFAULT_HOME);
     const lifetime = lifetimeBody({ ttlSeconds, expiresAt, noExpiry });
@@ -349,7 +409,7 @@ export class AgentSessions {
     const started = await this.#http.json<StartedAgentSession>({
       method: "POST",
       path: "/v2/agent-sessions",
-      body: { ...rest, ...(byId ? { vaultId } : { vaultName }), ...lifetime },
+      body: { ...rest, ...(byId ? { vaultId } : byName ? { vaultName } : {}), ...lifetime },
       ifLost: LOST_START,
       options,
     });
@@ -428,8 +488,9 @@ export class AgentSessions {
  * What live sessions ask a person for: one more service, or more time.
  *
  * Every call here asks a key for `approve`: the list and the read too, not
- * only the answer. A key with `use` or `manage` gets 403, so a key an agent
- * can reach never sees or answers what waits on a person.
+ * only the answer. A key with `manage` alone gets 403, and so does an
+ * identity's auth key: what an agent can reach never sees or answers what
+ * waits on a person.
  */
 export class AccessRequests {
   readonly #http: Http;
@@ -497,9 +558,129 @@ export class Keys {
   get = (id: string, options?: RequestOptions): Promise<Key> =>
     this.#http.json({ method: "GET", path: `/v2/keys/${seg(id)}`, options });
 
-  /** Turn one of your keys off for good. It stops at once. */
-  revoke = (id: string, options?: RequestOptions): Promise<void> =>
-    this.#http.json({ method: "DELETE", path: `/v2/keys/${seg(id)}`, options });
+  /**
+   * Turn one of your keys off for good. It stops at once, and the agent
+   * sessions it started end. The auth keys it made keep working, unless
+   * `revokeAuthKeys: true`.
+   */
+  revoke = (id: string, options: RevokeKeyOptions = {}): Promise<void> =>
+    this.#http.json({
+      method: "DELETE",
+      path: `/v2/keys/${seg(id)}`,
+      query: { revokeAuthKeys: options.revokeAuthKeys ? "true" : undefined },
+      options,
+    });
+}
+
+/**
+ * The identities of a vault, and a person's computers as a vault shows them.
+ * An identity starts agent sessions with an auth key and can do nothing else.
+ */
+export class Identities {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /**
+   * One page of a vault's identities, newest first. `kind: "computer"` lists
+   * the computers of the people who can use the vault instead. Never an auth key.
+   */
+  list = (vaultId: string, query: ListIdentitiesOptions = {}, options?: RequestOptions): Promise<Page<Identity>> =>
+    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/identities`, query: { ...query }, options });
+
+  iterate = (
+    vaultId: string,
+    query: Omit<ListIdentitiesOptions, "cursor"> = {},
+    options?: RequestOptions,
+  ): AsyncGenerator<Identity> => paginate((cursor) => this.list(vaultId, { ...query, cursor }, options));
+
+  /**
+   * Make an identity that belongs to a vault and reaches it. It has no auth
+   * key yet: `authKeys.create` makes one. A computer is never made here:
+   * `onecli login` makes it.
+   */
+  create = (vaultId: string, input: IdentityInput, options?: IdempotentOptions): Promise<Identity> =>
+    this.#http.json({
+      method: "POST",
+      path: `/v2/vaults/${seg(vaultId)}/identities`,
+      body: input,
+      headers: idem(options),
+      keyed: true,
+      options,
+    });
+
+  get = (id: string, options?: RequestOptions): Promise<Identity> =>
+    this.#http.json({ method: "GET", path: `/v2/identities/${seg(id)}`, options });
+
+  /**
+   * Rename, describe, pause or turn on an identity. `paused: true` refuses
+   * its auth keys and pauses its agent sessions at once. `paused: false`
+   * brings back the same keys and the sessions that are not over.
+   */
+  update = (id: string, input: IdentityUpdate, options?: RequestOptions): Promise<Identity> =>
+    this.#http.json({ method: "PATCH", path: `/v2/identities/${seg(id)}`, body: input, options });
+
+  /** Delete an identity for good. Its auth keys are revoked and the agent sessions it started end, at once. */
+  delete = (id: string, options?: RequestOptions): Promise<void> =>
+    this.#http.json({ method: "DELETE", path: `/v2/identities/${seg(id)}`, options });
+}
+
+/** The auth keys of an identity. An identity may hold several live ones, so one can replace another with no gap. */
+export class AuthKeys {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** Newest first: the live keys and the ones that ran out. A revoked key is not listed. Never the key itself. */
+  list = (identityId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<AuthKey>> =>
+    this.#http.json({
+      method: "GET",
+      path: `/v2/identities/${seg(identityId)}/auth-keys`,
+      query: { ...page },
+      options,
+    });
+
+  iterate = (identityId: string, options?: RequestOptions): AsyncGenerator<AuthKey> =>
+    paginate((cursor) => this.list(identityId, { cursor }, options));
+
+  /**
+   * Make an auth key for a vault's identity. It ends after `expiresInDays`
+   * (1 to 365, 90 when left out): there is no key that never ends. A
+   * computer's auth key is made only by `onecli login`: 409 here.
+   *
+   * This call shows the key once. It sends no Idempotency-Key and is never
+   * sent again after it may have run: a second send could make a second key.
+   * Do not put a retry of your own around it either. When it fails with no
+   * answer, a key may have been made that nobody holds: list the identity's
+   * auth keys, revoke the one with your name, and only then make another.
+   *
+   * Two live auth keys of one identity cannot have the same name: 409, and
+   * `error.details[0].issue` is `"name_taken"`.
+   */
+  create = async (identityId: string, input: AuthKeyInput, options?: RequestOptions): Promise<CreatedAuthKey> =>
+    new CreatedAuthKey(
+      await this.#http.json<NewAuthKey>({
+        method: "POST",
+        path: `/v2/identities/${seg(identityId)}/auth-keys`,
+        body: input,
+        ifLost: LOST_AUTH_KEY,
+        options,
+      }),
+    );
+
+  /**
+   * Turn one auth key off for good. It stops at once. The agent sessions it
+   * started keep running, unless `endSessions: true`.
+   */
+  revoke = (identityId: string, keyId: string, options: RevokeAuthKeyOptions = {}): Promise<void> =>
+    this.#http.json({
+      method: "DELETE",
+      path: `/v2/identities/${seg(identityId)}/auth-keys/${seg(keyId)}`,
+      query: { endSessions: options.endSessions ? "true" : undefined },
+      options,
+    });
 }
 
 /** Rules that hold for every vault of the organization. */

@@ -12,12 +12,25 @@ import type {
   AgentSessionService,
   AgentSessionStatus,
   AgentSessionSummary,
+  AgentSessions,
   ApiErrorCode,
+  AuthKey,
+  CreatedAuthKey,
   ExtendAgentSessionInput,
+  Identity,
+  IdentityKind,
+  IdentitySelf,
+  IdentityStartAgentSessionInput,
+  Key,
   OneCLI,
   OneCLIAgentSession,
   OneCLIApiError,
+  OneCLIIdentity,
   Page,
+  ServiceReads,
+  Services,
+  VaultReads,
+  Vaults,
   RequestSessionInput,
   SandboxSession,
   Service,
@@ -177,7 +190,103 @@ export const sessionShapes = async (
   void me.addService;
 };
 
+// The identity part: the reads and the sessions, and no way to manage.
+export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, signal: AbortSignal): Promise<void> => {
+  expectTypeOf(identity.me({ signal })).resolves.toEqualTypeOf<IdentitySelf>();
+  expectTypeOf(identity.vaults.list()).resolves.toEqualTypeOf<Page<Vault>>();
+  expectTypeOf(identity.vaults.getByName("Production")).resolves.toEqualTypeOf<Vault>();
+  expectTypeOf(identity.vaults.sources("v1")).resolves.toEqualTypeOf<Page<Source>>();
+  expectTypeOf(identity.services.list("v1")).resolves.toEqualTypeOf<Page<Service>>();
+
+  // A vault's identity has one vault, so a start may name none. Never both.
+  const own: IdentityStartAgentSessionInput = { services: "all" };
+  const byId: IdentityStartAgentSessionInput = { vaultId: "v1", services: ["s1"] };
+  const byName: IdentityStartAgentSessionInput = { vaultName: "Production", services: "all", ttlSeconds: 600 };
+  // @ts-expect-error not both a vaultId and a vaultName
+  const twoVaults: IdentityStartAgentSessionInput = { vaultId: "v1", vaultName: "Production", services: "all" };
+  // @ts-expect-error services is required here too
+  const noServices: IdentityStartAgentSessionInput = {};
+  void [own, byId, byName, twoVaults, noServices];
+  expectTypeOf(identity.agentSessions.create({ services: "all" }, { signal })).resolves.toEqualTypeOf<AgentSession>();
+  // @ts-expect-error the owner part needs a vault: a key has no vault of its own
+  void onecli.agentSessions.create({ services: "all" });
+
+  // @ts-expect-error an identity makes no vault
+  void identity.vaults.create;
+  // @ts-expect-error an identity renames no vault
+  void identity.vaults.rename;
+  // @ts-expect-error an identity deletes no vault
+  void identity.vaults.delete;
+  // @ts-expect-error an identity adds no service
+  void identity.services.create;
+  // @ts-expect-error an identity reads no service's details
+  void identity.services.get;
+  // @ts-expect-error an identity changes no service
+  void identity.services.update;
+  // @ts-expect-error an identity sets no value
+  void identity.services.setValue;
+  // @ts-expect-error an identity deletes no service
+  void identity.services.delete;
+  // @ts-expect-error an identity changes no permissions
+  void identity.services.setPermissions;
+  // @ts-expect-error an identity manages no identity
+  void identity.identities;
+  // @ts-expect-error an identity makes no auth key
+  void identity.authKeys;
+  // @ts-expect-error an identity reads no key
+  void identity.keys;
+  // @ts-expect-error an identity never sees what waits on a person
+  void identity.accessRequests;
+  // @ts-expect-error nor answers it
+  void identity.approvals;
+  // @ts-expect-error the auth key never goes into a sandbox: only a session has an env
+  void identity.sandbox;
+
+  // The owner part manages identities and their auth keys.
+  expectTypeOf(onecli.identities.list("v1", { kind: "computer" })).resolves.toEqualTypeOf<Page<Identity>>();
+  // @ts-expect-error the lists are by kind, no other word
+  void onecli.identities.list("v1", { kind: "laptop" });
+  expectTypeOf(onecli.identities.create("v1", { name: "ci" }, { idempotencyKey: "k" })).resolves.toEqualTypeOf<Identity>();
+  // @ts-expect-error a computer is never made here: the body takes no kind
+  void onecli.identities.create("v1", { name: "ci", kind: "computer" });
+  expectTypeOf(onecli.identities.update("d1", { paused: true })).resolves.toEqualTypeOf<Identity>();
+  expectTypeOf(onecli.authKeys.list("d1")).resolves.toEqualTypeOf<Page<AuthKey>>();
+  expectTypeOf(onecli.authKeys.create("d1", { name: "runner", expiresInDays: 30 })).resolves.toEqualTypeOf<CreatedAuthKey>();
+  // @ts-expect-error authKeys.create is sent once: it takes no idempotencyKey
+  void onecli.authKeys.create("d1", { name: "runner" }, { idempotencyKey: "k" });
+  expectTypeOf(onecli.authKeys.revoke("d1", "k1", { endSessions: true, signal })).resolves.toEqualTypeOf<void>();
+  expectTypeOf(onecli.keys.revoke("k1", { revokeAuthKeys: true })).resolves.toEqualTypeOf<void>();
+};
+
 describe("the types", () => {
+  it("give the identity part the reads of the owner part and none of its writes", () => {
+    expectTypeOf<OneCLIIdentity["vaults"]>().toEqualTypeOf<VaultReads>();
+    expectTypeOf<OneCLIIdentity["services"]>().toEqualTypeOf<ServiceReads>();
+    expectTypeOf<OneCLIIdentity["agentSessions"]>().toEqualTypeOf<AgentSessions<IdentityStartAgentSessionInput>>();
+    // The owner part's groups are the same reads, and the writes on top.
+    expectTypeOf<Vaults>().toExtend<VaultReads>();
+    expectTypeOf<Services>().toExtend<ServiceReads>();
+    expectTypeOf<keyof VaultReads>().toEqualTypeOf<"list" | "iterate" | "get" | "getByName" | "sources" | "iterateSources">();
+    expectTypeOf<keyof ServiceReads>().toEqualTypeOf<"list" | "iterate">();
+    expectTypeOf<VaultReads>().not.toHaveProperty("create");
+    expectTypeOf<ServiceReads>().not.toHaveProperty("create");
+    expectTypeOf<OneCLI["agentSessions"]>().toEqualTypeOf<AgentSessions>();
+  });
+
+  it("keep an auth key out of plain data, and name what started a session", () => {
+    expectTypeOf<AuthKey>().not.toHaveProperty("key");
+    expectTypeOf<CreatedAuthKey["key"]>().toEqualTypeOf<string>();
+    expectTypeOf<CreatedAuthKey["expiresAt"]>().toEqualTypeOf<string>();
+    expectTypeOf<IdentitySelf["authKey"]>().not.toHaveProperty("key");
+    expectTypeOf<IdentityKind>().toEqualTypeOf<"vault" | "computer">();
+    expectTypeOf<Identity["canChange"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<AgentSessionDetails["startedBy"]["via"]>().toEqualTypeOf<"dashboard" | "key" | "request" | "identity">();
+    expectTypeOf<NonNullable<AgentSessionDetails["startedBy"]["identity"]>["kind"]>().toEqualTypeOf<IdentityKind>();
+    // A key manages, approves, or both. Nothing else.
+    expectTypeOf<Key["permissions"][number]>().toEqualTypeOf<"manage" | "approve">();
+    expectTypeOf<Key["authKeyCount"]>().toEqualTypeOf<number>();
+  });
+
   it("give a started session every field of the server's answer but the token as data", () => {
     expectTypeOf<AgentSession>().toExtend<Omit<StartedAgentSession, "token" | "services">>();
     expectTypeOf<AgentSession["services"]>().toEqualTypeOf<readonly AgentSessionService[]>();

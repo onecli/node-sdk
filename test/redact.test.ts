@@ -3,7 +3,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { OneCLI, OneCLIApiError, OneCLIError, TOKEN_PREFIXES } from "../src/index.js";
 import { redact } from "../src/errors.js";
 import { jsonAnswer, recordFetch } from "./helpers/record.js";
-import { errorBody, sessionSelf, startedSession, tokenOf } from "./helpers/session.js";
+import { authKey, authKeyOf, errorBody, sessionSelf, startedSession, tokenOf } from "./helpers/session.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -18,6 +18,7 @@ describe("redact", () => {
   it.each([
     "oc_key_abcdefghijkl_0123456789",
     "oc_agent_abcdefghijkl_0123456789",
+    "oc_auth_abcdefghijkl_0123456789",
     "oc_poll_0123456789abcdef",
     "oc_scim_0123456789abcdef",
     // Keys made before the prefixes: `oc_` or `oc_org_` and 64 hex characters.
@@ -97,6 +98,9 @@ describe("redact", () => {
       () => new OneCLI({ key: tokenOf("abcdefgh") }),
       () => new OneCLI({ key: "oc_poll_abcdefgh" }),
       () => OneCLI.agentSession({ token: "not-a-token" }),
+      () => new OneCLI({ key: authKeyOf("abcdefgh") }),
+      () => OneCLI.identity({ authKey: "not-a-key" }),
+      () => OneCLI.identity({ authKey: tokenOf("abcdefgh") }),
     ].map((make) => {
       try {
         make();
@@ -108,6 +112,9 @@ describe("redact", () => {
     expect(messages[0]).toContain("needs a managing key (oc_key_...)");
     expect(messages[1]).toContain("needs a managing key (oc_key_...)");
     expect(messages[2]).toContain("an agent session's token (oc_agent_...)");
+    expect(messages[3]).toContain("needs a managing key (oc_key_...)");
+    expect(messages[4]).toContain("an identity's auth key (oc_auth_...)");
+    expect(messages[5]).toContain("an identity's auth key (oc_auth_...)");
     for (const m of messages) expect(m).not.toContain("[redacted]");
   });
 
@@ -118,19 +125,20 @@ describe("redact", () => {
     },
   );
 
-  it.each(["oc_poll_abc", "oc_scim_abc"])("the owner part refuses %s", (key) => {
+  it.each(["oc_poll_abc", "oc_scim_abc", "oc_auth_abc"])("the owner part refuses %s", (key) => {
     expect(() => new OneCLI({ key })).toThrow(/managing key/);
   });
 });
 
-// Every object of the package that holds a session's token or a poll token,
+// Every object of the package that holds a key, a session's token or a poll token,
 // made through the public client, and every way a program might print one.
 describe("an object that holds a token never shows it", () => {
   const URL_ = "https://api.test";
   const KEY = ["oc", "key", "redacttest0123456789"].join("_");
   const TOKEN = tokenOf("redacttest0123456789");
   const POLL = ["oc", "poll", "redacttest0123456789"].join("_");
-  const SECRETS = [TOKEN, POLL, KEY, "redacttest0123456789"];
+  const AUTH_KEY = authKeyOf("redacttest0123456789");
+  const SECRETS = [TOKEN, POLL, KEY, AUTH_KEY, "redacttest0123456789"];
 
   const requestStarted = {
     id: "asr_1",
@@ -144,6 +152,15 @@ describe("an object that holds a token never shows it", () => {
   const holders: Record<string, () => Promise<object>> = {
     "the owner part": async () => new OneCLI({ key: KEY, url: URL_ }),
     "the session's own part": async () => OneCLI.agentSession({ token: TOKEN, url: URL_ }),
+    "the identity part": async () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ }),
+    "CreatedAuthKey from authKeys.create": async () => {
+      recordFetch(() => jsonAnswer(201, { ...authKey(), key: AUTH_KEY }));
+      return new OneCLI({ key: KEY, url: URL_ }).authKeys.create("idn_1", { name: "runner" });
+    },
+    "AgentSession from the identity part": async () => {
+      recordFetch(() => jsonAnswer(201, startedSession(TOKEN)));
+      return OneCLI.identity({ authKey: AUTH_KEY, url: URL_ }).agentSessions.create({ services: "all" });
+    },
     "AgentSession from agentSessions.create": async () => {
       recordFetch(() => jsonAnswer(201, startedSession(TOKEN)));
       return new OneCLI({ key: KEY, url: URL_ }).agentSessions.create({ vaultId: "vlt_1", services: "all" });
@@ -194,8 +211,11 @@ describe("an object that holds a token never shows it", () => {
     ["request", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).request({ service: "github" })],
     ["end", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).end()],
     ["requestSession", () => OneCLI.requestSession({}, { url: URL_, maxRetries: 0 })],
+    ["authKeys.create", () => new OneCLI({ key: KEY, url: URL_, maxRetries: 0 }).authKeys.create("idn_1", { name: "runner" })],
+    ["the identity part's me", () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_, maxRetries: 0 }).me()],
+    ["the identity part's start", () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_, maxRetries: 0 }).agentSessions.create({ services: "all" })],
   ])("an error of %s that quotes a token back keeps it out of every view", async (_, call) => {
-    const quoted = `bad ${TOKEN} and ${POLL} with ${KEY} via https://x:${TOKEN}@gw.test:443`;
+    const quoted = `bad ${TOKEN} and ${POLL} with ${KEY} and ${AUTH_KEY} via https://x:${TOKEN}@gw.test:443`;
     recordFetch(() => jsonAnswer(400, { error: { ...(errorBody("bad_request", quoted) as { error: object }).error, details: [{ field: "f", issue: "i", message: quoted }] } }));
     const error: unknown = await call().then(
       () => new Error("no error"),
