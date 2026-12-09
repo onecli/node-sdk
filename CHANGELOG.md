@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.3.0](https://github.com/onecli/node-sdk/compare/v4.2.0...v4.3.0) (2026-12-09)
+
+
+### Features
+
+* services and agent sessions replace items and agents ([#69](https://github.com/onecli/node-sdk/issues/69)) ([8d3dd1f](https://github.com/onecli/node-sdk/commit/8d3dd1fafa18de2c4c420030d698584452991ab6))
+
 ## [4.2.0](https://github.com/onecli/node-sdk/compare/v4.1.0...v4.2.0) (2026-12-07)
 
 
