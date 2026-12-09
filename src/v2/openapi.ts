@@ -152,7 +152,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -246,7 +246,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1060,7 +1060,7 @@ export interface paths {
         };
         /**
          * List agent sessions
-         * @description The agent sessions on the vaults you can use, newest first. A session that ended or expired stays listed for 30 days. Never a token. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. A filter by a service you cannot see gives an empty page.
+         * @description The agent sessions on the vaults you can use, newest first. For an identity: only the sessions it started. A session that ended or expired stays listed for 30 days. Never a token. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. An identity named in ?identity= that you cannot reach is 404. A filter by a service you cannot see gives an empty page.
          */
         get: {
             parameters: {
@@ -1077,6 +1077,8 @@ export interface paths {
                     status?: "live" | "ended";
                     /** @description Only the sessions that were given this service or this source. Works together with vault, status and q. An id that names nothing you can see: an empty list. */
                     service?: string;
+                    /** @description Only the sessions this identity started. One you cannot reach: 404. */
+                    identity?: string;
                 };
                 header?: never;
                 path?: never;
@@ -1124,7 +1126,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such vault in this organization. */
+                /** @description No such vault in this organization, or no such identity that you can reach. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1156,7 +1158,7 @@ export interface paths {
         put?: never;
         /**
          * Start an agent session
-         * @description Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when.
+         * @description Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when. With an identity's auth key the session is not tied to the key: the key's end or revoke does not end it. A vault's identity may leave out the vault, and a vault it names must be its own.
          */
         post: {
             parameters: {
@@ -1301,7 +1303,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1361,7 +1363,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1442,7 +1444,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1542,7 +1544,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one). */
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -1629,7 +1631,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1638,7 +1640,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use. */
+                /** @description No such session on a vault you can use. For an identity: no such session that it started. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1671,7 +1673,7 @@ export interface paths {
         post?: never;
         /**
          * End an agent session
-         * @description Its token stops working at once. The session stays listed as ended for 30 days. Ending it again changes nothing. A key with use ends only the sessions it started.
+         * @description Its token stops working at once. The session stays listed as ended for 30 days. Ending it again changes nothing. An identity ends only the sessions it started.
          */
         delete: {
             parameters: {
@@ -1710,7 +1712,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1719,7 +1721,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use. */
+                /** @description No such session on a vault you can use. For an identity: no such session that it started. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1752,7 +1754,7 @@ export interface paths {
         head?: never;
         /**
          * Rename an agent session or move its end
-         * @description A session that is not over only (live or paused). A new end counts from now and replaces the old one. A key with use changes only the sessions it started.
+         * @description A session that is not over only (live or paused). A new end counts from now and replaces the old one. An identity changes only the sessions it started.
          */
         patch: {
             parameters: {
@@ -1797,7 +1799,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1806,7 +1808,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use. */
+                /** @description No such session on a vault you can use. For an identity: no such session that it started. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1897,7 +1899,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1988,7 +1990,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1997,7 +1999,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use. */
+                /** @description No such session on a vault you can use. For an identity: no such session that it started. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -2481,6 +2483,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/computers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your computers
+         * @description Your own computers in this organization, newest first: the identities onecli login made for you. Read, pause and remove one through /v2/identities/{id}.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of identities, each of kind computer. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Identity"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/counts": {
         parameters: {
             query?: never;
@@ -2626,6 +2721,757 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/identities/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read an identity
+         * @description One identity. A vault's identity: for whoever can use the vault. A computer: for its person, an organization admin, and whoever can use a vault its person can use.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The identity. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Identity"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete an identity
+         * @description Deletes it for good. Its auth keys are revoked and the agent sessions it started are ended, at once. Who may: as for PATCH.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename, describe, pause or turn on an identity
+         * @description A vault's identity: for whoever manages the vault. A computer: for its person or an organization admin. Pausing refuses its auth keys and pauses its agent sessions at once. Turning it on brings back the same keys and the sessions that are not over.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateIdentity"];
+                };
+            };
+            responses: {
+                /** @description The identity, as it is now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Identity"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Its owner already has an identity with this name. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v2/identities/{id}/auth-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List an identity's auth keys
+         * @description Its auth keys, newest first: the live ones and the ones that ran out. A revoked key is not listed. Never the key itself.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of auth keys. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AuthKey"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make an auth key for a vault's identity
+         * @description Makes an auth key and returns it once. For whoever manages the identity's vault. An identity may hold several live auth keys. A computer's auth key is made only by onecli login: 409 here.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAuthKey"];
+                };
+            };
+            responses: {
+                /** @description The new auth key, with the key itself shown once. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedAuthKey"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The identity already has a live auth key with this name (the first detail's issue is name_taken), or it is a computer. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make keys: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/identities/{id}/auth-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an auth key
+         * @description Turns one auth key off for good. It stops at once. The agent sessions it started keep running, unless endSessions=true. Who may: as for PATCH on the identity.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description true: also end the agent sessions this auth key started. Left out: false. */
+                    endSessions?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    /** @description The identity's id. */
+                    id: string;
+                    /** @description The auth key's id. */
+                    keyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such identity that you can reach, or no such key. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/identity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the identity you call as
+         * @description For an auth key: its identity, its organization, and the auth key that called. The vaults it reaches are listed by GET /v2/vaults.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The identity, its organization and the calling auth key. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnIdentity"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/identity/auth-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke the auth key you call with
+         * @description Turns off for good the auth key this call is made with, when onecli login made it (a computer's). It stops at once. The agent sessions it started keep running. A vault's identity's auth key is refused with 409, since it may be in use somewhere else: a person revokes it.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This auth key was not made by onecli login. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2908,11 +3754,14 @@ export interface paths {
         post?: never;
         /**
          * Revoke one of your keys
-         * @description Turns one of your own keys off for good. It stops at once.
+         * @description Turns one of your own keys off for good. It stops at once, and the agent sessions it started end. The auth keys it made keep working, unless revokeAuthKeys=true.
          */
         delete: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description true: also revoke the auth keys this key made. Left out: false. */
+                    revokeAuthKeys?: "true" | "false";
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -3202,7 +4051,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A signed-in browser session, or a key without use: only a key can revoke itself. */
+                /** @description A signed-in browser session, or a key without manage: only a key onecli login made can revoke itself. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5770,7 +6619,7 @@ export interface paths {
         };
         /**
          * List vaults
-         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it.
+         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it. For an identity: the vaults it reaches (a vault's identity: its one vault. a computer: its person's vaults), with no people: members is empty and memberCount is 0.
          */
         get: {
             parameters: {
@@ -5819,7 +6668,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -5949,7 +6798,7 @@ export interface paths {
         };
         /**
          * Read a vault
-         * @description One vault you can use.
+         * @description One vault you can use. For an identity: one it reaches, with no people (members is empty and memberCount is 0), and 404 for any other.
          */
         get: {
             parameters: {
@@ -6216,6 +7065,209 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v2/vaults/{id}/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a vault's identities
+         * @description One vault's identities, newest first. kind=vault (the default): the identities that belong to the vault. kind=computer: the computers of the people who can use the vault. Never an auth key.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                    /** @description Which list. Default: vault. */
+                    kind?: "vault" | "computer";
+                };
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of identities. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Identity"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make an identity for a vault
+         * @description Makes an identity that belongs to this vault and reaches it. It has no auth key yet: make one with POST /v2/identities/{id}/auth-keys. Only who manages the vault may. A computer is never made here: onecli login makes it.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateIdentity"];
+                };
+            };
+            responses: {
+                /** @description The new identity. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Identity"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault and may not manage it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The vault already has an identity with this name. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/vaults/{id}/logo": {
         parameters: {
             query?: never;
@@ -6406,7 +7458,7 @@ export interface paths {
         };
         /**
          * List a vault's services
-         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first.
+         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
          */
         get: {
             parameters: {
@@ -6609,7 +7661,7 @@ export interface paths {
         };
         /**
          * List a vault's sources
-         * @description The password managers paired with one vault, newest first. Never the pairing data.
+         * @description The password managers paired with one vault, newest first. Never the pairing data. An identity reads the sources of a vault it reaches, to choose them for a session.
          */
         get: {
             parameters: {
@@ -6814,7 +7866,7 @@ export interface components {
             services: components["schemas"]["AgentSessionService"][];
             startedBy: components["schemas"]["AgentSessionStartedBy"];
             /**
-             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
             status: "live" | "paused" | "expired" | "ended";
@@ -6931,17 +7983,29 @@ export interface components {
             shared: boolean;
         };
         AgentSessionStartedBy: {
+            identity: components["schemas"]["AgentSessionStartingIdentity"];
             /** @description The API key's name, for key. null otherwise. */
             keyName: string | null;
-            /** @description The member's name, else their email: who started it, or who approved its request. null: that account is gone, and the session works no more. */
+            /** @description The member's name, else their email: who started it, or who approved its request. For a computer: its person. null: a vault's identity started it, or that account is gone and the session works no more. */
             person: string | null;
             /**
-             * @description dashboard: a person in the dashboard. key: an API key (the CLI and the SDKs use one). request: a person approved the agent's own request.
+             * @description dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: an identity's auth key (onecli run on a signed-in computer, or a vault's identity).
              * @enum {string}
              */
-            via: "dashboard" | "key" | "request";
+            via: "dashboard" | "key" | "request" | "identity";
             yourKey: components["schemas"]["AgentSessionStartingKey"];
         };
+        /** @description For identity: the identity that started it. null otherwise. */
+        AgentSessionStartingIdentity: {
+            /** @description true: the identity was deleted, and this session ended. */
+            deleted: boolean;
+            id: string;
+            /** @enum {string} */
+            kind: "vault" | "computer";
+            name: string;
+            /** @description true: a person paused the identity, so this session is paused until it is turned on. */
+            paused: boolean;
+        } | null;
         /** @description For key, when that key is your own. null otherwise, so another person's key id is never told. */
         AgentSessionStartingKey: {
             /**
@@ -6985,7 +8049,7 @@ export interface components {
             serviceCount: number;
             startedBy: components["schemas"]["AgentSessionStartedBy"];
             /**
-             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
             status: "live" | "paused" | "expired" | "ended";
@@ -7121,18 +8185,23 @@ export interface components {
         };
         AuditEntry: {
             action: string;
-            /** @description The person who acted. null on a system row. */
+            /** @description The person who acted. null unless actorKind is user. */
             actor: {
                 email: string;
                 userId: string;
             } | null;
             /**
-             * @description user: a person acted. system: the platform acted on its own, named by systemActor.
+             * @description user: a person acted. system: the platform acted on its own, named by systemActor. identity: an identity acted, named by identity.
              * @enum {string}
              */
-            actorKind: "user" | "system";
+            actorKind: "user" | "system" | "identity";
             createdAt: string;
             id: string;
+            /** @description The identity that acted. null unless actorKind is identity. */
+            identity: {
+                id: string;
+                name: string;
+            } | null;
             /** @description What the action was about: ids and names, never a value. */
             metadata?: unknown;
             resource: string;
@@ -7140,6 +8209,16 @@ export interface components {
             status: string;
             systemActor: string | null;
             vaultId: string | null;
+        };
+        AuthKey: {
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description ISO 8601. An auth key always ends. */
+            expiresAt: string;
+            id: string;
+            /** @description ISO 8601, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            name: string;
         };
         /** @description A new name, a new end, or both. Send at most one of expiresIn, expiresAt and noExpiry. */
         ChangeAgentSession: {
@@ -7194,7 +8273,7 @@ export interface components {
             services: components["schemas"]["AgentSessionService"][];
             startedBy: components["schemas"]["AgentSessionStartedBy"];
             /**
-             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
             status: "live" | "paused" | "expired" | "ended";
@@ -7229,6 +8308,15 @@ export interface components {
             /** @description The vaults you can use. */
             vaults: number;
         };
+        CreateAuthKey: {
+            /** @description 1 to 365. Unset: 90 days. There is no never. */
+            expiresInDays?: number;
+            name: string;
+        };
+        CreateIdentity: {
+            description?: string;
+            name: string;
+        };
         CreateKey: {
             /** @description 1 to 365. Unset: 90 days. null: no expiry. */
             expiresInDays?: number | null;
@@ -7239,7 +8327,14 @@ export interface components {
              *       "manage"
              *     ]
              */
-            permissions: ("manage" | "use" | "approve")[];
+            permissions: ("manage" | "approve")[];
+        };
+        CreatedAuthKey: components["schemas"]["AuthKey"] & {
+            /**
+             * @description The auth key itself (oc_auth_...). Shown here once. Store it now: it cannot be read again.
+             * @example oc_auth_exampleexampl_example
+             */
+            key: string;
         };
         CreatedKey: components["schemas"]["Key"] & {
             /**
@@ -7281,12 +8376,51 @@ export interface components {
             /** @description The server's version. */
             version: string;
         };
+        Identity: {
+            /** @description Its auth keys that are neither revoked nor run out. */
+            authKeyCount: number;
+            /** @description Whether you may rename, pause, turn on and delete it, and for a vault's identity make and revoke its auth keys. Always false when an identity reads itself. */
+            canChange: boolean;
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description Names only: never a key's id. */
+            createdBy: {
+                /** @description The name of the API key that made it. null: no key. */
+                keyName: string | null;
+                /** @description The name of who made it, or their email. null: the account is gone. */
+                person: string | null;
+            };
+            description: string | null;
+            id: string;
+            /**
+             * @description vault: it belongs to one vault and reaches that vault. computer: a person's computer, made by onecli login, which reaches the vaults its person can use.
+             * @enum {string}
+             */
+            kind: "vault" | "computer";
+            /** @description ISO 8601, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            /** @description The agent sessions it started that are not over. */
+            liveSessionCount: number;
+            name: string;
+            /** @description A computer's person. null for a vault's identity. */
+            owner: {
+                email: string;
+                id: string;
+                name: string;
+            } | null;
+            /** @description true: a person paused it. Its auth keys are refused and its agent sessions are paused, until it is turned on again. */
+            paused: boolean;
+            /** @description The vault of a vault's identity. null for a computer. */
+            vaultId: string | null;
+        };
         Key: {
             /**
              * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
              * @example claude
              */
             agentKind: string | null;
+            /** @description The live auth keys this key made. Revoking the key leaves them working, unless revokeAuthKeys=true. */
+            authKeyCount: number;
             /** @description ISO 8601. */
             createdAt: string;
             /** @enum {string} */
@@ -7297,7 +8431,7 @@ export interface components {
             /** @description ISO 8601, to the minute. null: never used. */
             lastUsedAt: string | null;
             name: string;
-            permissions: ("manage" | "use" | "approve")[];
+            permissions: ("manage" | "approve")[];
         };
         Me: {
             /** @description The organization this call is scoped to. Null when the call named none: a signed-in person with no X-Organization-Id or X-Workspace-Id. */
@@ -7591,6 +8725,21 @@ export interface components {
         OrganizationName: {
             name: string;
         };
+        OwnIdentity: {
+            /** @description The auth key this call was made with. */
+            authKey: {
+                /** @description ISO 8601. */
+                expiresAt: string;
+                id: string;
+                name: string;
+            };
+            identity: components["schemas"]["Identity"];
+            organization: {
+                id: string;
+                name: string;
+                slug: string | null;
+            };
+        };
         PermissionSummary: {
             /** @description Tools always allowed. */
             allow: number;
@@ -7770,7 +8919,7 @@ export interface components {
             /** @description The pairing's state, as the gateway wrote it. Today always "paired": unpairing removes the row. */
             status: string;
         };
-        /** @description Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
+        /** @description Send exactly one of vaultId and vaultName (a vault's identity may send neither). Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
         StartAgentSession: {
             /**
              * Format: date-time
@@ -7808,7 +8957,7 @@ export interface components {
             services: "all" | string[];
             /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
             sourceIds?: string[];
-            /** @description The vault the session is on, by id. One you can use. Send this or vaultName. */
+            /** @description The vault the session is on, by id. One you can use. Send this or vaultName. Only a vault's identity may leave both out: the session is then on its own vault. */
             vaultId?: string;
             /** @description The vault by its name, any case, among the vaults you can use. Send this or vaultId. Two vaults of that name: 409. A name that none of the vaults you can use has: 404, whether or not another vault has it. */
             vaultName?: string;
@@ -7860,7 +9009,7 @@ export interface components {
             services: components["schemas"]["AgentSessionService"][];
             startedBy: components["schemas"]["AgentSessionStartedBy"];
             /**
-             * @description live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.
+             * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
              * @enum {string}
              */
             status: "live" | "paused" | "expired" | "ended";
@@ -7907,6 +9056,13 @@ export interface components {
             /** @description Human label from the app's catalog, e.g. "Search messages". The tool id when the catalog has none. */
             name: string;
             tool: string;
+        };
+        UpdateIdentity: {
+            /** @description null or empty: no description. */
+            description?: string | null;
+            name?: string;
+            /** @description true: pause it. false: turn it on again. */
+            paused?: boolean;
         };
         Usage: {
             /** @description One entry per day, oldest first, today last. A day with no request is there with 0. */

@@ -322,7 +322,7 @@
             "$ref": "#/components/schemas/AgentSessionStartedBy"
           },
           "status": {
-            "description": "live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.",
+            "description": "live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.",
             "enum": [
               "live",
               "paused",
@@ -711,6 +711,9 @@
       },
       "AgentSessionStartedBy": {
         "properties": {
+          "identity": {
+            "$ref": "#/components/schemas/AgentSessionStartingIdentity"
+          },
           "keyName": {
             "description": "The API key's name, for key. null otherwise.",
             "type": [
@@ -719,18 +722,19 @@
             ]
           },
           "person": {
-            "description": "The member's name, else their email: who started it, or who approved its request. null: that account is gone, and the session works no more.",
+            "description": "The member's name, else their email: who started it, or who approved its request. For a computer: its person. null: a vault's identity started it, or that account is gone and the session works no more.",
             "type": [
               "string",
               "null"
             ]
           },
           "via": {
-            "description": "dashboard: a person in the dashboard. key: an API key (the CLI and the SDKs use one). request: a person approved the agent's own request.",
+            "description": "dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: an identity's auth key (onecli run on a signed-in computer, or a vault's identity).",
             "enum": [
               "dashboard",
               "key",
-              "request"
+              "request",
+              "identity"
             ],
             "type": "string"
           },
@@ -742,9 +746,47 @@
           "via",
           "person",
           "keyName",
-          "yourKey"
+          "yourKey",
+          "identity"
         ],
         "type": "object"
+      },
+      "AgentSessionStartingIdentity": {
+        "description": "For identity: the identity that started it. null otherwise.",
+        "properties": {
+          "deleted": {
+            "description": "true: the identity was deleted, and this session ended.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "vault",
+              "computer"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "paused": {
+            "description": "true: a person paused the identity, so this session is paused until it is turned on.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "paused",
+          "deleted"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
       },
       "AgentSessionStartingKey": {
         "description": "For key, when that key is your own. null otherwise, so another person's key id is never told.",
@@ -848,7 +890,7 @@
             "$ref": "#/components/schemas/AgentSessionStartedBy"
           },
           "status": {
-            "description": "live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.",
+            "description": "live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.",
             "enum": [
               "live",
               "paused",
@@ -1274,7 +1316,7 @@
             "type": "string"
           },
           "actor": {
-            "description": "The person who acted. null on a system row.",
+            "description": "The person who acted. null unless actorKind is user.",
             "properties": {
               "email": {
                 "type": "string"
@@ -1293,10 +1335,11 @@
             ]
           },
           "actorKind": {
-            "description": "user: a person acted. system: the platform acted on its own, named by systemActor.",
+            "description": "user: a person acted. system: the platform acted on its own, named by systemActor. identity: an identity acted, named by identity.",
             "enum": [
               "user",
-              "system"
+              "system",
+              "identity"
             ],
             "type": "string"
           },
@@ -1305,6 +1348,25 @@
           },
           "id": {
             "type": "string"
+          },
+          "identity": {
+            "description": "The identity that acted. null unless actorKind is identity.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "metadata": {
             "description": "What the action was about: ids and names, never a value."
@@ -1341,7 +1403,41 @@
           "actorKind",
           "systemActor",
           "actor",
+          "identity",
           "vaultId"
+        ],
+        "type": "object"
+      },
+      "AuthKey": {
+        "properties": {
+          "createdAt": {
+            "description": "ISO 8601.",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "ISO 8601. An auth key always ends.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "ISO 8601, to the minute. null: never used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "expiresAt",
+          "lastUsedAt"
         ],
         "type": "object"
       },
@@ -1456,7 +1552,7 @@
             "$ref": "#/components/schemas/AgentSessionStartedBy"
           },
           "status": {
-            "description": "live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.",
+            "description": "live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.",
             "enum": [
               "live",
               "paused",
@@ -1569,6 +1665,44 @@
         ],
         "type": "object"
       },
+      "CreateAuthKey": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresInDays": {
+            "description": "1 to 365. Unset: 90 days. There is no never.",
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "CreateKey": {
         "properties": {
           "expiresInDays": {
@@ -1591,10 +1725,9 @@
             ],
             "description": "Default: manage only.",
             "items": {
-              "description": "manage: every call that takes a key, except reading and answering what waits on a person. use: reading the vaults you can use with their services and sources, starting agent sessions on them, changing and ending the sessions this key started, and revoking itself when onecli login made it. manage includes it. approve: reading and answering held calls (approvals) and access requests, and nothing else. A call that takes a signed-in session only refuses every key.",
+              "description": "manage: every call that takes a key, except reading and answering what waits on a person. approve: reading and answering held calls (approvals) and access requests, and nothing else. Neither includes the other. A call that takes a signed-in session only refuses every key.",
               "enum": [
                 "manage",
-                "use",
                 "approve"
               ],
               "type": "string"
@@ -1607,6 +1740,26 @@
           "name"
         ],
         "type": "object"
+      },
+      "CreatedAuthKey": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AuthKey"
+          },
+          {
+            "properties": {
+              "key": {
+                "description": "The auth key itself (oc_auth_...). Shown here once. Store it now: it cannot be read again.",
+                "example": "oc_auth_exampleexampl_example",
+                "type": "string"
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "CreatedKey": {
         "allOf": [
@@ -1752,6 +1905,127 @@
         ],
         "type": "object"
       },
+      "Identity": {
+        "properties": {
+          "authKeyCount": {
+            "description": "Its auth keys that are neither revoked nor run out.",
+            "type": "integer"
+          },
+          "canChange": {
+            "description": "Whether you may rename, pause, turn on and delete it, and for a vault's identity make and revoke its auth keys. Always false when an identity reads itself.",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "description": "ISO 8601.",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "Names only: never a key's id.",
+            "properties": {
+              "keyName": {
+                "description": "The name of the API key that made it. null: no key.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "person": {
+                "description": "The name of who made it, or their email. null: the account is gone.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "person",
+              "keyName"
+            ],
+            "type": "object"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "vault: it belongs to one vault and reaches that vault. computer: a person's computer, made by onecli login, which reaches the vaults its person can use.",
+            "enum": [
+              "vault",
+              "computer"
+            ],
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "ISO 8601, to the minute. null: never used.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "liveSessionCount": {
+            "description": "The agent sessions it started that are not over.",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "owner": {
+            "description": "A computer's person. null for a vault's identity.",
+            "properties": {
+              "email": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "email"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "paused": {
+            "description": "true: a person paused it. Its auth keys are refused and its agent sessions are paused, until it is turned on again.",
+            "type": "boolean"
+          },
+          "vaultId": {
+            "description": "The vault of a vault's identity. null for a computer.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "description",
+          "vaultId",
+          "owner",
+          "paused",
+          "createdAt",
+          "lastUsedAt",
+          "authKeyCount",
+          "liveSessionCount",
+          "createdBy",
+          "canChange"
+        ],
+        "type": "object"
+      },
       "Key": {
         "properties": {
           "agentKind": {
@@ -1761,6 +2035,10 @@
               "string",
               "null"
             ]
+          },
+          "authKeyCount": {
+            "description": "The live auth keys this key made. Revoking the key leaves them working, unless revokeAuthKeys=true.",
+            "type": "integer"
           },
           "createdAt": {
             "description": "ISO 8601.",
@@ -1797,10 +2075,9 @@
           },
           "permissions": {
             "items": {
-              "description": "manage: every call that takes a key, except reading and answering what waits on a person. use: reading the vaults you can use with their services and sources, starting agent sessions on them, changing and ending the sessions this key started, and revoking itself when onecli login made it. manage includes it. approve: reading and answering held calls (approvals) and access requests, and nothing else. A call that takes a signed-in session only refuses every key.",
+              "description": "manage: every call that takes a key, except reading and answering what waits on a person. approve: reading and answering held calls (approvals) and access requests, and nothing else. Neither includes the other. A call that takes a signed-in session only refuses every key.",
               "enum": [
                 "manage",
-                "use",
                 "approve"
               ],
               "type": "string"
@@ -1816,7 +2093,8 @@
           "agentKind",
           "createdAt",
           "expiresAt",
-          "lastUsedAt"
+          "lastUsedAt",
+          "authKeyCount"
         ],
         "type": "object"
       },
@@ -2999,6 +3277,62 @@
         ],
         "type": "object"
       },
+      "OwnIdentity": {
+        "properties": {
+          "authKey": {
+            "description": "The auth key this call was made with.",
+            "properties": {
+              "expiresAt": {
+                "description": "ISO 8601.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/Identity"
+          },
+          "organization": {
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "identity",
+          "organization",
+          "authKey"
+        ],
+        "type": "object"
+      },
       "PermissionSummary": {
         "properties": {
           "allow": {
@@ -3630,7 +3964,7 @@
       },
       "StartAgentSession": {
         "additionalProperties": false,
-        "description": "Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour.",
+        "description": "Send exactly one of vaultId and vaultName (a vault's identity may send neither). Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour.",
         "properties": {
           "expiresAt": {
             "description": "ISO 8601. When the session stops. 5 minutes to 90 days ahead.",
@@ -3709,7 +4043,7 @@
             "type": "array"
           },
           "vaultId": {
-            "description": "The vault the session is on, by id. One you can use. Send this or vaultName.",
+            "description": "The vault the session is on, by id. One you can use. Send this or vaultName. Only a vault's identity may leave both out: the session is then on its own vault.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
@@ -3829,7 +4163,7 @@
             "$ref": "#/components/schemas/AgentSessionStartedBy"
           },
           "status": {
-            "description": "live: its token works. paused: it is not over, but its token does not work now, because the person who started it can no longer use this vault. It works again by itself when they can, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, or its key was revoked. An expired or ended session stays listed for 30 days.",
+            "description": "live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.",
             "enum": [
               "live",
               "paused",
@@ -3970,6 +4304,29 @@
           "class",
           "level"
         ],
+        "type": "object"
+      },
+      "UpdateIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "null or empty: no description.",
+            "maxLength": 200,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "paused": {
+            "description": "true: pause it. false: turn it on again.",
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "Usage": {
@@ -4286,6 +4643,11 @@
         "scheme": "bearer",
         "type": "http"
       },
+      "identityBearer": {
+        "description": "An identity's auth key (oc_auth_...). It starts agent sessions on the vaults its identity reaches, changes and ends the ones it started, and nothing else.",
+        "scheme": "bearer",
+        "type": "http"
+      },
       "personSession": {
         "description": "A signed-in session, for a call that belongs to the person and to no organization. No key is accepted.",
         "scheme": "bearer",
@@ -4545,7 +4907,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "409": {
             "content": {
@@ -4647,7 +5009,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "403": {
             "content": {
@@ -5656,7 +6018,7 @@
     },
     "/v2/agent-sessions": {
       "get": {
-        "description": "The agent sessions on the vaults you can use, newest first. A session that ended or expired stays listed for 30 days. Never a token. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. A filter by a service you cannot see gives an empty page.",
+        "description": "The agent sessions on the vaults you can use, newest first. For an identity: only the sessions it started. A session that ended or expired stays listed for 30 days. Never a token. A vault named in ?vault= is fenced: 403 for one of your organization that you cannot use, 404 for any other. An identity named in ?identity= that you cannot reach is 404. A filter by a service you cannot see gives an empty page.",
         "parameters": [
           {
             "description": "How many rows, 1 to 100. Default 50.",
@@ -5732,6 +6094,18 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "Only the sessions this identity started. One you cannot reach: 404.",
+            "in": "query",
+            "name": "identity",
+            "required": false,
+            "schema": {
+              "description": "Only the sessions this identity started. One you cannot reach: 404.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -5802,7 +6176,7 @@
                 }
               }
             },
-            "description": "No such vault in this organization."
+            "description": "No such vault in this organization, or no such identity that you can reach."
           },
           "422": {
             "content": {
@@ -5828,20 +6202,24 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "List agent sessions",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
       "post": {
-        "description": "Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when.",
+        "description": "Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when. With an identity's auth key the session is not tied to the key: the key's end or revoke does not end it. A vault's identity may leave out the vault, and a vault it names must be its own.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -5960,15 +6338,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Start an agent session",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       }
@@ -5998,7 +6380,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "422": {
             "content": {
@@ -6064,7 +6446,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "422": {
             "content": {
@@ -6155,7 +6537,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "422": {
             "content": {
@@ -6289,7 +6671,7 @@
                 }
               }
             },
-            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when the person who started it can no longer use its vault (it works again by itself when they can: do not start a new one)."
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
           },
           "422": {
             "content": {
@@ -6327,7 +6709,7 @@
     },
     "/v2/agent-sessions/{id}": {
       "delete": {
-        "description": "Its token stops working at once. The session stays listed as ended for 30 days. Ending it again changes nothing. A key with use ends only the sessions it started.",
+        "description": "Its token stops working at once. The session stays listed as ended for 30 days. Ending it again changes nothing. An identity ends only the sessions it started.",
         "parameters": [
           {
             "description": "The session's id.",
@@ -6374,7 +6756,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "404": {
             "content": {
@@ -6384,7 +6766,7 @@
                 }
               }
             },
-            "description": "No such session on a vault you can use."
+            "description": "No such session on a vault you can use. For an identity: no such session that it started."
           },
           "422": {
             "content": {
@@ -6410,15 +6792,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "End an agent session",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
@@ -6477,7 +6863,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "404": {
             "content": {
@@ -6487,7 +6873,7 @@
                 }
               }
             },
-            "description": "No such session on a vault you can use."
+            "description": "No such session on a vault you can use. For an identity: no such session that it started."
           },
           "422": {
             "content": {
@@ -6513,20 +6899,24 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Read an agent session",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
       "patch": {
-        "description": "A session that is not over only (live or paused). A new end counts from now and replaces the old one. A key with use changes only the sessions it started.",
+        "description": "A session that is not over only (live or paused). A new end counts from now and replaces the old one. An identity changes only the sessions it started.",
         "parameters": [
           {
             "description": "The session's id.",
@@ -6590,7 +6980,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "404": {
             "content": {
@@ -6600,7 +6990,7 @@
                 }
               }
             },
-            "description": "No such session on a vault you can use."
+            "description": "No such session on a vault you can use. For an identity: no such session that it started."
           },
           "409": {
             "content": {
@@ -6636,15 +7026,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Rename an agent session or move its end",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       }
@@ -6710,7 +7104,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "404": {
             "content": {
@@ -6720,7 +7114,7 @@
                 }
               }
             },
-            "description": "No such session on a vault you can use."
+            "description": "No such session on a vault you can use. For an identity: no such session that it started."
           },
           "409": {
             "content": {
@@ -6756,15 +7150,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Take a service away from an agent session",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
@@ -6828,7 +7226,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "404": {
             "content": {
@@ -6874,15 +7272,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Add a service to an agent session",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       }
@@ -7485,6 +7887,133 @@
         }
       }
     },
+    "/v2/computers": {
+      "get": {
+        "description": "Your own computers in this organization, newest first: the identities onecli login made for you. Read, pause and remove one through /v2/identities/{id}.",
+        "parameters": [
+          {
+            "description": "How many rows, 1 to 100. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many rows, 1 to 100. Default 50.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The nextCursor of the previous page. Opaque.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "The nextCursor of the previous page. Opaque.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Identity"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "Pass as ?cursor= for the next page. null on the last.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of identities, each of kind computer."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "List your computers",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
     "/v2/counts": {
       "get": {
         "description": "Totals of the vaults and services you can use and of their agent sessions that are not over (live or paused), for the Overview.",
@@ -7615,6 +8144,906 @@
         "summary": "Health check",
         "x-onecli-access": {
           "credentials": []
+        }
+      }
+    },
+    "/v2/identities/{id}": {
+      "delete": {
+        "description": "Deletes it for good. Its auth keys are revoked and the agent sessions it started are ended, at once. Who may: as for PATCH.",
+        "parameters": [
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You can read this identity and may not change it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Delete an identity",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      },
+      "get": {
+        "description": "One identity. A vault's identity: for whoever can use the vault. A computer: for its person, an organization admin, and whoever can use a vault its person can use.",
+        "parameters": [
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "description": "The identity."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Read an identity",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      },
+      "patch": {
+        "description": "A vault's identity: for whoever manages the vault. A computer: for its person or an organization admin. Pausing refuses its auth keys and pauses its agent sessions at once. Turning it on brings back the same keys and the sessions that are not over.",
+        "parameters": [
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateIdentity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "description": "The identity, as it is now."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You can read this identity and may not change it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Its owner already has an identity with this name. The first detail's issue is name_taken."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Rename, describe, pause or turn on an identity",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/identities/{id}/auth-keys": {
+      "get": {
+        "description": "Its auth keys, newest first: the live ones and the ones that ran out. A revoked key is not listed. Never the key itself.",
+        "parameters": [
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many rows, 1 to 100. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many rows, 1 to 100. Default 50.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The nextCursor of the previous page. Opaque.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "The nextCursor of the previous page. Opaque.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/AuthKey"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "Pass as ?cursor= for the next page. null on the last.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of auth keys."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "List an identity's auth keys",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      },
+      "post": {
+        "description": "Makes an auth key and returns it once. For whoever manages the identity's vault. An identity may hold several live auth keys. A computer's auth key is made only by onecli login: 409 here.",
+        "parameters": [
+          {
+            "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAuthKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedAuthKey"
+                }
+              }
+            },
+            "description": "The new auth key, with the key itself shown once."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You can read this identity and may not change it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The identity already has a live auth key with this name (the first detail's issue is name_taken), or it is a computer."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This server cannot make keys: its CREDENTIAL_PEPPER_SECRET setting is missing or too short."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Make an auth key for a vault's identity",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/identities/{id}/auth-keys/{keyId}": {
+      "delete": {
+        "description": "Turns one auth key off for good. It stops at once. The agent sessions it started keep running, unless endSessions=true. Who may: as for PATCH on the identity.",
+        "parameters": [
+          {
+            "description": "The identity's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The identity's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The auth key's id.",
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "description": "The auth key's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: also end the agent sessions this auth key started. Left out: false.",
+            "in": "query",
+            "name": "endSessions",
+            "required": false,
+            "schema": {
+              "description": "true: also end the agent sessions this auth key started. Left out: false.",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You can read this identity and may not change it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such identity that you can reach, or no such key."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Revoke an auth key",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/identity": {
+      "get": {
+        "description": "For an auth key: its identity, its organization, and the auth key that called. The vaults it reaches are listed by GET /v2/vaults.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnIdentity"
+                }
+              }
+            },
+            "description": "The identity, its organization and the calling auth key."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "identityBearer": []
+          }
+        ],
+        "summary": "Read the identity you call as",
+        "x-onecli-access": {
+          "credentials": [
+            "identity"
+          ]
+        }
+      }
+    },
+    "/v2/identity/auth-key": {
+      "delete": {
+        "description": "Turns off for good the auth key this call is made with, when onecli login made it (a computer's). It stops at once. The agent sessions it started keep running. A vault's identity's auth key is refused with 409, since it may be in use somewhere else: a person revokes it.",
+        "responses": {
+          "204": {
+            "description": "Revoked."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This auth key was not made by onecli login."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "identityBearer": []
+          }
+        ],
+        "summary": "Revoke the auth key you call with",
+        "x-onecli-access": {
+          "credentials": [
+            "identity"
+          ]
         }
       }
     },
@@ -7867,7 +9296,7 @@
     },
     "/v2/keys/{id}": {
       "delete": {
-        "description": "Turns one of your own keys off for good. It stops at once.",
+        "description": "Turns one of your own keys off for good. It stops at once, and the agent sessions it started end. The auth keys it made keep working, unless revokeAuthKeys=true.",
         "parameters": [
           {
             "in": "path",
@@ -7876,6 +9305,20 @@
             "schema": {
               "maxLength": 64,
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "true: also revoke the auth keys this key made. Left out: false.",
+            "in": "query",
+            "name": "revokeAuthKeys",
+            "required": false,
+            "schema": {
+              "description": "true: also revoke the auth keys this key made. Left out: false.",
+              "enum": [
+                "true",
+                "false"
+              ],
               "type": "string"
             }
           }
@@ -8148,7 +9591,7 @@
             "key",
             "personSession"
           ],
-          "keyPermission": "use"
+          "keyPermission": "manage"
         }
       },
       "patch": {
@@ -8273,7 +9716,7 @@
                 }
               }
             },
-            "description": "A signed-in browser session, or a key without use: only a key can revoke itself."
+            "description": "A signed-in browser session, or a key without manage: only a key onecli login made can revoke itself."
           },
           "409": {
             "content": {
@@ -8317,7 +9760,7 @@
             "key",
             "personSession"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       }
@@ -11304,7 +12747,7 @@
     },
     "/v2/vaults": {
       "get": {
-        "description": "The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it.",
+        "description": "The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it. For an identity: the vaults it reaches (a vault's identity: its one vault. a computer: its person's vaults), with no people: members is empty and memberCount is 0.",
         "parameters": [
           {
             "description": "How many rows, 1 to 100. Default 50.",
@@ -11402,7 +12845,7 @@
                 }
               }
             },
-            "description": "Not allowed."
+            "description": "Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
           },
           "422": {
             "content": {
@@ -11428,15 +12871,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "List vaults",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
@@ -11661,7 +13108,7 @@
         }
       },
       "get": {
-        "description": "One vault you can use.",
+        "description": "One vault you can use. For an identity: one it reaches, with no people (members is empty and memberCount is 0), and 404 for any other.",
         "parameters": [
           {
             "description": "The vault's id.",
@@ -11751,15 +13198,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "Read a vault",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
@@ -11877,6 +13328,304 @@
           }
         ],
         "summary": "Rename a vault",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/vaults/{id}/identities": {
+      "get": {
+        "description": "One vault's identities, newest first. kind=vault (the default): the identities that belong to the vault. kind=computer: the computers of the people who can use the vault. Never an auth key.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many rows, 1 to 100. Default 50.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "description": "How many rows, 1 to 100. Default 50.",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The nextCursor of the previous page. Opaque.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "description": "The nextCursor of the previous page. Opaque.",
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Which list. Default: vault.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "vault",
+              "description": "Which list. Default: vault.",
+              "enum": [
+                "vault",
+                "computer"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/Identity"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "description": "Pass as ?cursor= for the next page. null on the last.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page of identities."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "List a vault's identities",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      },
+      "post": {
+        "description": "Makes an identity that belongs to this vault and reaches it. It has no auth key yet: make one with POST /v2/identities/{id}/auth-keys. Only who manages the vault may. A computer is never made here: onecli login makes it.",
+        "parameters": [
+          {
+            "description": "Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIdentity"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Identity"
+                }
+              }
+            },
+            "description": "The new identity."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You can use this vault and may not manage it."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The vault already has an identity with this name. The first detail's issue is name_taken."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Make an identity for a vault",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -12115,7 +13864,7 @@
     },
     "/v2/vaults/{id}/services": {
       "get": {
-        "description": "The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first.",
+        "description": "The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).",
         "parameters": [
           {
             "description": "The vault's id.",
@@ -12263,15 +14012,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "List a vault's services",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       },
@@ -12412,7 +14165,7 @@
     },
     "/v2/vaults/{id}/sources": {
       "get": {
-        "description": "The password managers paired with one vault, newest first. Never the pairing data.",
+        "description": "The password managers paired with one vault, newest first. Never the pairing data. An identity reads the sources of a vault it reaches, to choose them for a session.",
         "parameters": [
           {
             "description": "The vault's id.",
@@ -12546,15 +14299,19 @@
         "security": [
           {
             "userBearer": []
+          },
+          {
+            "identityBearer": []
           }
         ],
         "summary": "List a vault's sources",
         "x-onecli-access": {
           "credentials": [
             "key",
-            "personSession"
+            "personSession",
+            "identity"
           ],
-          "keyPermission": "use",
+          "keyPermission": "manage",
           "role": "member"
         }
       }
