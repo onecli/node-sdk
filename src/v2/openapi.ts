@@ -300,7 +300,7 @@ export interface paths {
         head?: never;
         /**
          * Allow or deny an access request
-         * @description For a person who can use the vault, or a key with approve. Once: a request that was answered or expired is 409. One case is not: the same decision sent again by the same person (a call whose answer was lost) is 200 with the request as it is, and nothing is decided twice. Another decision, or another person, is 409. A request of a session that is paused (the person who started it cannot use the vault now) stays pending and can be allowed: the service is added or the end is moved, and the session reaches nothing until it works again.
+         * @description For a person who can use the vault, or a key with approve. Once: a request that was answered or expired is 409. One case is not: the same decision sent again by the same person (a call whose answer was lost) is 200 with the request as it is, and nothing is decided twice. Another decision, or another person, is 409. A request of a session that is paused (what started it cannot use the vault now) stays pending and can be allowed: the service is added or the end is moved, and the session reaches nothing until it works again.
          */
         patch: {
             parameters: {
@@ -8385,7 +8385,7 @@ export interface components {
             createdAt: string;
             /** @description Names only: never a key's id. */
             createdBy: {
-                /** @description The name of the API key that made it. null: no key. */
+                /** @description The name of the API key that made it. null: a person made it in the dashboard, or onecli login did (a sign-in's auth key has no API key behind it). */
                 keyName: string | null;
                 /** @description The name of who made it, or their email. null: the account is gone. */
                 person: string | null;
@@ -8419,7 +8419,7 @@ export interface components {
              * @example claude
              */
             agentKind: string | null;
-            /** @description The live auth keys this key made. Revoking the key leaves them working, unless revokeAuthKeys=true. */
+            /** @description The live auth keys this key made. Revoking the key leaves them working, unless revokeAuthKeys=true. The auth key of a sign-in (onecli login) is not counted: the sign-in made it, not the API key it also made. */
             authKeyCount: number;
             /** @description ISO 8601. */
             createdAt: string;
