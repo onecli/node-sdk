@@ -208,7 +208,7 @@ describe("an object that holds a token never shows it", () => {
   it.each([
     ["agentSessions.create", () => new OneCLI({ key: KEY, url: URL_, maxRetries: 0 }).agentSessions.create({ vaultId: "v", services: "all" })],
     ["the session's own status", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).status()],
-    ["request", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).request({ service: "github" })],
+    ["check", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).check("GET", "https://api.example.com/x")],
     ["end", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).end()],
     ["requestSession", () => OneCLI.requestSession({}, { url: URL_, maxRetries: 0 })],
     ["authKeys.create", () => new OneCLI({ key: KEY, url: URL_, maxRetries: 0 }).authKeys.create("idn_1", { name: "runner" })],

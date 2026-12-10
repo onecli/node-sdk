@@ -46,52 +46,46 @@ describe("parseGatewayError", () => {
     expect(parsed?.error).toBe("service_not_found");
   });
 
-  it("narrows not_in_session with the service to ask for and the line that asks", () => {
+  it("narrows not_in_session with the service and the page where a person adds it", () => {
     const parsed = parseGatewayError({
       error: "not_in_session",
       message: "The vault has a Gmail service, but this agent session does not include it.",
       provider: "gmail",
       service_id: "svc_1",
-      request_command: "onecli request svc_1",
       manage_url: `${DASH}/v/v1?session=s1`,
     });
     if (parsed?.error === "not_in_session") {
       expect(parsed.service_id).toBe("svc_1");
-      expect(parsed.request_command).toBe("onecli request svc_1");
       expect(parsed.manage_url).toContain("?session=s1");
     } else {
       expect.unreachable("expected not_in_session");
     }
   });
 
-  it("narrows no_service for a known app: the app, the line that asks, the link that adds it", () => {
+  it("narrows no_service for a known app: the app and the link that adds it", () => {
     const parsed = parseGatewayError({
       error: "no_service",
       message: "Resend is not in this agent session's vault.",
       provider: "resend",
       hostname: "api.resend.com",
-      request_command: "onecli request resend",
       connect_url: `${DASH}/v/v1?add=resend`,
     });
     if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
-    expect(parsed.request_command).toBe("onecli request resend");
     expect(parsed.provider).toBe("resend");
     expect(parsed.connect_url).toBe(`${DASH}/v/v1?add=resend`);
     expect(parsed.secret_url).toBeUndefined();
   });
 
-  it("narrows no_service for any other host: the host, the line that asks, the new key link", () => {
+  it("narrows no_service for any other host: the host and the new key link", () => {
     const parsed = parseGatewayError({
       error: "no_service",
       message: "Nothing in this agent session's vault serves api.example.com.",
       hostname: "api.example.com",
       path: "/v1/charges",
-      request_command: "onecli request api.example.com",
       secret_url: `${DASH}/v/v1?add=api%2Eexample%2Ecom`,
     });
     if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
     expect(parsed.hostname).toBe("api.example.com");
-    expect(parsed.request_command).toBe("onecli request api.example.com");
     expect(parsed.secret_url).toContain("?add=");
     expect(parsed.provider).toBeUndefined();
   });

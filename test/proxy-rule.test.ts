@@ -167,12 +167,12 @@ describe("the SDK's own calls, with the gateway as the environment's proxy", () 
 
   it("send a body and read the answer's JSON", async () => {
     connectShell();
-    answer = json(201, { id: "areq_1", status: "pending" });
+    answer = json(200, { decision: "allowed" });
     const me = OneCLI.agentSession({ token: TOKEN, url: origin, maxRetries: 0 });
-    await me.request({ service: "svc_1" });
+    await expect(me.check("GET", "https://api.example.com/x")).resolves.toMatchObject({ decision: "allowed" });
     expect(apiSaw).toHaveLength(1);
     expect(apiSaw[0]?.line).toMatch(/^POST \/v2\//);
-    expect(JSON.parse(apiSaw[0]?.body ?? "{}")).toMatchObject({ service: "svc_1" });
+    expect(JSON.parse(apiSaw[0]?.body ?? "{}")).toMatchObject({ method: "GET", url: "https://api.example.com/x" });
   });
 
   it("refuse a redirect, as fetch is told to", async () => {

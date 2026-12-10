@@ -195,40 +195,6 @@ export type RequestSessionInput = Pick<AgentSessionLabels, "name" | "runtime" | 
   home?: string;
 };
 
-// Access requests
-/** A live session asks a person for one more service, or for more time. */
-export type AccessRequest = S["AccessRequest"];
-export type AccessRequestKind = AccessRequest["kind"];
-export type AccessRequestStatus = AccessRequest["status"];
-/** What a session asks for: one more service, or more time. Never both. */
-export type AccessRequestAsk =
-  | {
-      /** The id of a service of the vault, an app's id (`github`), or a host (`api.example.com`). */
-      service: string;
-      moreSeconds?: never;
-      /** Why, for the person who answers. At most 500 characters. */
-      reason?: string;
-    }
-  | {
-      /** How much longer the session asks to run, in seconds. */
-      moreSeconds: number;
-      service?: never;
-      /** Why, for the person who answers. At most 500 characters. */
-      reason?: string;
-    };
-export interface ListAccessRequestsOptions extends PageOptions {
-  /** Only requests on this vault. */
-  vault?: string;
-  /** Only what this agent session asked for. */
-  session?: string;
-  /** Only requests in this state. `pending`: the ones that wait for an answer. Left out: every state. */
-  status?: AccessRequest["status"];
-}
-export interface AllowAccessRequestInput {
-  /** For a request that named what the vault lacked (`wanted`): the service you added for it. */
-  serviceId?: string;
-}
-
 // Approvals
 export type Approval = S["Approval"];
 export type ApprovalDecision = S["ApprovalDecision"]["decision"];

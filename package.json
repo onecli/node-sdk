@@ -1,7 +1,7 @@
 {
   "name": "@onecli-sh/sdk",
   "version": "4.5.0",
-  "description": "Official Node.js SDK for OneCLI: manage vaults and services, start agent sessions for the services you choose, and let an agent see what it can use and ask for more.",
+  "description": "Official Node.js SDK for OneCLI: manage vaults and services, start agent sessions for the services you choose, and let an agent see what it can use.",
   "type": "commonjs",
   "sideEffects": false,
   "main": "./lib/index.js",

@@ -3,8 +3,6 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
-  AccessRequest,
-  AccessRequestAsk,
   OwnService,
   AgentSession,
   AgentSessionDetails,
@@ -125,15 +123,6 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
   void [longer, untilThen, noEnd, nothing, twoEnds];
   expectTypeOf(onecli.agentSessions.extend("s1", longer)).resolves.toEqualTypeOf<AgentSessionDetails>();
 
-  // Access requests, as a person or a key with approve answers them.
-  // @ts-expect-error a state the server does not have
-  void onecli.accessRequests.list({ status: "waiting" });
-  expectTypeOf(onecli.accessRequests.list({ vault: "v1", session: "s1", status: "pending" }, { signal })).resolves.toEqualTypeOf<Page<AccessRequest>>();
-  expectTypeOf(onecli.accessRequests.get("r1")).resolves.toEqualTypeOf<AccessRequest>();
-  expectTypeOf(onecli.accessRequests.allow("r1")).resolves.toEqualTypeOf<AccessRequest>();
-  expectTypeOf(onecli.accessRequests.allow("r1", { serviceId: "svc1" }, { signal })).resolves.toEqualTypeOf<AccessRequest>();
-  expectTypeOf(onecli.accessRequests.deny("r1", { signal })).resolves.toEqualTypeOf<AccessRequest>();
-
   // The per-call options are the last argument of every kind of method.
   expectTypeOf(onecli.vaults.list({ q: "pr" }, { signal })).resolves.toEqualTypeOf<Page<Vault>>();
   expectTypeOf(onecli.vaults.getByName("Production", { timeout: 2000 })).resolves.toEqualTypeOf<Vault>();
@@ -173,19 +162,6 @@ export const sessionShapes = async (
   expectTypeOf(me.services({ limit: 5 })).resolves.toEqualTypeOf<Page<OwnService>>();
   expectTypeOf(me.end()).resolves.toEqualTypeOf<void>();
 
-  // A session asks for one more service, or for more time. Never both, never neither.
-  const forService: AccessRequestAsk = { service: "github", reason: "to open the pull request" };
-  const forTime: AccessRequestAsk = { moreSeconds: 3600 };
-  // @ts-expect-error not both a service and more time
-  const both: AccessRequestAsk = { service: "github", moreSeconds: 3600 };
-  // @ts-expect-error one of the two is required
-  const neither: AccessRequestAsk = { reason: "please" };
-  void [forService, forTime, both, neither];
-  expectTypeOf(me.request(forService, { signal })).resolves.toEqualTypeOf<AccessRequest>();
-  expectTypeOf(me.getRequest("r1")).resolves.toEqualTypeOf<AccessRequest>();
-  expectTypeOf(me.waitForRequest("r1", { timeoutSeconds: 60, signal })).resolves.toEqualTypeOf<AccessRequest>();
-  // @ts-expect-error request takes what to ask for, not a bare word
-  void me.request("github");
   // @ts-expect-error a session can never give itself a service
   void me.addService;
 };
@@ -235,9 +211,7 @@ export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, s
   void identity.authKeys;
   // @ts-expect-error an identity reads no key
   void identity.keys;
-  // @ts-expect-error an identity never sees what waits on a person
-  void identity.accessRequests;
-  // @ts-expect-error nor answers it
+  // @ts-expect-error an identity never answers what waits on a person
   void identity.approvals;
   // @ts-expect-error the auth key never goes into a sandbox: only a session has an env
   void identity.sandbox;
