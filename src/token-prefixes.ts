@@ -7,8 +7,10 @@
 export const TOKEN_PREFIXES = {
   /** A managing key. */
   managing: "oc_key_",
-  /** An identity's auth key. */
+  /** A machine identity's auth key. */
   authKey: "oc_auth_",
+  /** A device key, made by `onecli login`. */
+  device: "oc_device_",
   /** An agent session's token. */
   session: "oc_agent_",
   /** The token an agent session request is read with. */

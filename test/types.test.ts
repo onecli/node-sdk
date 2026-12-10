@@ -17,11 +17,11 @@ import type {
   AuthKey,
   CreatedAuthKey,
   ExtendAgentSessionInput,
-  Identity,
   IdentityKind,
   IdentitySelf,
   IdentityStartAgentSessionInput,
   Key,
+  Machine,
   OneCLI,
   OneCLIAgentSession,
   OneCLIApiError,
@@ -198,7 +198,7 @@ export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, s
   expectTypeOf(identity.vaults.sources("v1")).resolves.toEqualTypeOf<Page<Source>>();
   expectTypeOf(identity.services.list("v1")).resolves.toEqualTypeOf<Page<Service>>();
 
-  // A vault's identity has one vault, so a start may name none. Never both.
+  // A machine has one vault, so a start may name none. Never both.
   const own: IdentityStartAgentSessionInput = { services: "all" };
   const byId: IdentityStartAgentSessionInput = { vaultId: "v1", services: ["s1"] };
   const byName: IdentityStartAgentSessionInput = { vaultName: "Production", services: "all", ttlSeconds: 600 };
@@ -229,8 +229,8 @@ export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, s
   void identity.services.delete;
   // @ts-expect-error an identity changes no permissions
   void identity.services.setPermissions;
-  // @ts-expect-error an identity manages no identity
-  void identity.identities;
+  // @ts-expect-error an identity manages no machine
+  void identity.machines;
   // @ts-expect-error an identity makes no auth key
   void identity.authKeys;
   // @ts-expect-error an identity reads no key
@@ -242,14 +242,16 @@ export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, s
   // @ts-expect-error the auth key never goes into a sandbox: only a session has an env
   void identity.sandbox;
 
-  // The owner part manages identities and their auth keys.
-  expectTypeOf(onecli.identities.list("v1", { kind: "computer" })).resolves.toEqualTypeOf<Page<Identity>>();
-  // @ts-expect-error the lists are by kind, no other word
-  void onecli.identities.list("v1", { kind: "laptop" });
-  expectTypeOf(onecli.identities.create("v1", { name: "ci" }, { idempotencyKey: "k" })).resolves.toEqualTypeOf<Identity>();
-  // @ts-expect-error a computer is never made here: the body takes no kind
-  void onecli.identities.create("v1", { name: "ci", kind: "computer" });
-  expectTypeOf(onecli.identities.update("d1", { paused: true })).resolves.toEqualTypeOf<Identity>();
+  // The owner part manages machines and their auth keys.
+  expectTypeOf(onecli.machines.list("v1", { limit: 5 })).resolves.toEqualTypeOf<Page<Machine>>();
+  // @ts-expect-error a vault's list holds machines only: there is no kind
+  void onecli.machines.list("v1", { kind: "device" });
+  expectTypeOf(onecli.machines.create("v1", { name: "ci" }, { idempotencyKey: "k" })).resolves.toEqualTypeOf<Machine>();
+  // @ts-expect-error the body takes no kind
+  void onecli.machines.create("v1", { name: "ci", kind: "device" });
+  expectTypeOf(onecli.machines.update("d1", { paused: true })).resolves.toEqualTypeOf<Machine>();
+  // @ts-expect-error identities is gone: it is machines
+  void onecli.identities;
   expectTypeOf(onecli.authKeys.list("d1")).resolves.toEqualTypeOf<Page<AuthKey>>();
   expectTypeOf(onecli.authKeys.create("d1", { name: "runner", expiresInDays: 30 })).resolves.toEqualTypeOf<CreatedAuthKey>();
   // @ts-expect-error authKeys.create is sent once: it takes no idempotencyKey
@@ -277,9 +279,13 @@ describe("the types", () => {
     expectTypeOf<AuthKey>().not.toHaveProperty("key");
     expectTypeOf<CreatedAuthKey["key"]>().toEqualTypeOf<string>();
     expectTypeOf<CreatedAuthKey["expiresAt"]>().toEqualTypeOf<string>();
-    expectTypeOf<IdentitySelf["authKey"]>().not.toHaveProperty("key");
-    expectTypeOf<IdentityKind>().toEqualTypeOf<"vault" | "computer">();
-    expectTypeOf<Identity["canChange"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<IdentitySelf["key"]>().not.toHaveProperty("key");
+    expectTypeOf<IdentityKind>().toEqualTypeOf<"machine" | "device">();
+    expectTypeOf<Machine["canChange"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Machine["vaultId"]>().toEqualTypeOf<string>();
+    expectTypeOf<Machine>().not.toHaveProperty("kind");
+    expectTypeOf<Machine>().not.toHaveProperty("owner");
+    expectTypeOf<Key>().not.toHaveProperty("agentKind");
     expectTypeOf<AgentSessionDetails["startedBy"]["via"]>().toEqualTypeOf<"dashboard" | "key" | "request" | "identity">();
     expectTypeOf<NonNullable<AgentSessionDetails["startedBy"]["identity"]>["kind"]>().toEqualTypeOf<IdentityKind>();
     // A key manages, approves, or both. Nothing else.

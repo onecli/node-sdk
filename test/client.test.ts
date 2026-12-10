@@ -109,9 +109,9 @@ describe("the wrong key fails at once", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("the owner part refuses an identity's auth key, and names the identity part", () => {
+  it("the owner part refuses a machine's auth key, and names the identity part", () => {
     expect(() => new OneCLI({ key: AUTH_KEY })).toThrow(
-      "This is an identity's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
+      "This is a machine's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );
     vi.stubEnv("ONECLI_API_KEY", AUTH_KEY);
     expect(() => new OneCLI()).toThrow(/OneCLI\.identity\(\)/);
@@ -120,14 +120,14 @@ describe("the wrong key fails at once", () => {
 
   it.each([KEY, "some-other-word", `oc_${"0123456789abcdef".repeat(4)}`])("the identity part refuses %s", (authKey) => {
     expect(() => OneCLI.identity({ authKey })).toThrow(
-      "OneCLI.identity() needs an identity's auth key (oc_auth_...). For a managing key use new OneCLI({ key }).",
+      "OneCLI.identity() needs a machine's auth key (oc_auth_...) or a device key (oc_device_...). For a managing key use new OneCLI({ key }).",
     );
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("the identity part refuses an agent session's token, and names the session's own part", () => {
     expect(() => OneCLI.identity({ authKey: TOKEN })).toThrow(
-      "This is an agent session's token. Use OneCLI.agentSession() for the session's own part. OneCLI.identity({ authKey }) needs an identity's auth key (oc_auth_...).",
+      "This is an agent session's token. Use OneCLI.agentSession() for the session's own part. OneCLI.identity({ authKey }) needs a machine's auth key (oc_auth_...) or a device key (oc_device_...).",
     );
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -159,7 +159,18 @@ describe("the wrong key fails at once", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("the session's own part refuses an identity's auth key", () => {
+  it("a device key works on the identity part and on the owner part", async () => {
+    const deviceKey = ["oc", "device", "abcdefghijkl", "devicesecret0123456789"].join("_");
+    answer(json(200, {}), json(200, {}));
+    await OneCLI.identity({ authKey: deviceKey, url: URL_ }).me();
+    await new OneCLI({ key: deviceKey, url: URL_ }).vaults.get("v1");
+    expect(vi.mocked(fetch).mock.calls.map((c) => new Headers(c[1]?.headers).get("authorization"))).toEqual([
+      `Bearer ${deviceKey}`,
+      `Bearer ${deviceKey}`,
+    ]);
+  });
+
+  it("the session's own part refuses a machine's auth key", () => {
     expect(() => OneCLI.agentSession({ token: AUTH_KEY })).toThrow(/an agent session's token \(oc_agent_\.\.\.\)/);
     expect(fetch).not.toHaveBeenCalled();
   });

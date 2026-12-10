@@ -20,7 +20,7 @@ export type AgentSessions<Start extends IdentityStartAgentSessionInput = StartAg
   owner.AgentSessions<Start>;
 export type Approvals = owner.Approvals;
 export type AuthKeys = owner.AuthKeys;
-export type Identities = owner.Identities;
+export type Machines = owner.Machines;
 export type Keys = owner.Keys;
 export type OrgRules = owner.OrgRules;
 export type ServiceReads = owner.ServiceReads;

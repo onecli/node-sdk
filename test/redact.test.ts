@@ -113,8 +113,8 @@ describe("redact", () => {
     expect(messages[1]).toContain("needs a managing key (oc_key_...)");
     expect(messages[2]).toContain("an agent session's token (oc_agent_...)");
     expect(messages[3]).toContain("needs a managing key (oc_key_...)");
-    expect(messages[4]).toContain("an identity's auth key (oc_auth_...)");
-    expect(messages[5]).toContain("an identity's auth key (oc_auth_...)");
+    expect(messages[4]).toContain("a machine's auth key (oc_auth_...)");
+    expect(messages[5]).toContain("a machine's auth key (oc_auth_...)");
     for (const m of messages) expect(m).not.toContain("[redacted]");
   });
 

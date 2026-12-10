@@ -8,10 +8,10 @@
 // organization, to prove it cannot see what this test makes.
 //
 // It makes one vault, two API key services, two agent sessions and one
-// identity with one auth key, and ends or deletes them all. Run: pnpm test:live
+// machine with one auth key, and ends or deletes them all. Run: pnpm test:live
 //
 // The identity part has a block of its own, skipped unless ONECLI_LIVE_URL
-// and ONECLI_LIVE_AUTH_KEY are set: an auth key of a vault's identity. It
+// and ONECLI_LIVE_AUTH_KEY are set: a machine's auth key. It
 // starts one session with no service and ends it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -21,6 +21,7 @@ import {
   OneCLIApiError,
   OneCLIError,
   SandboxSession,
+  TOKEN_PREFIXES,
   type AccessRequest,
   type ListAgentSessionsOptions,
   type OneCLIIdentity,
@@ -35,6 +36,8 @@ const otherKey = process.env.ONECLI_LIVE_KEY_OTHER;
 const liveAuthKey = process.env.ONECLI_LIVE_AUTH_KEY;
 const run = url && key ? describe : describe.skip;
 const runIdentity = url && liveAuthKey ? describe : describe.skip;
+// A device key (from onecli login) starts sessions as its device, an API key as its person.
+const startedVia = key?.startsWith(TOKEN_PREFIXES.device) ? "identity" : "key";
 
 /**
  * A managing call sent by hand with any bearer: the SDK's identity part has
@@ -183,7 +186,7 @@ run("live: the owner part and a session's own part", () => {
     expect(session.status).toBe("live");
     expect(session.vaultId).toBe(vault.id);
     expect(session.services.map((s) => s.id)).toEqual([given.id]);
-    expect(session.startedBy.via).toBe("key");
+    expect(session.startedBy.via).toBe(startedVia);
     expect(typeof session.gateway.address).toBe("string");
     expect((await oc.agentSessions.list({ vault: vault.id, status: "live" })).data.map((s) => s.id)).toContain(session.id);
     expect((await oc.vaults.get(vault.id)).sessionCount).toBe(1);
@@ -432,13 +435,12 @@ run("live: the owner part and a session's own part", () => {
     expect(walkedRequests.sort()).toEqual(all);
   });
 
-  it("makes an identity and an auth key, starts a session with it, and a revoked key answers 401", async () => {
+  it("makes a machine and an auth key, starts a session with it, and a revoked key answers 401", async () => {
     if (!vault || !given) throw new Error("setup failed");
-    const made = await oc.identities.create(vault.id, { name: `${tag}-identity`, description: "Made by the SDK's live test." });
+    const made = await oc.machines.create(vault.id, { name: `${tag}-machine`, description: "Made by the SDK's live test." });
     try {
-      expect(made).toMatchObject({ kind: "vault", vaultId: vault.id, owner: null, paused: false, authKeyCount: 0 });
-      expect((await oc.identities.list(vault.id)).data.map((i) => i.id)).toEqual([made.id]);
-      expect((await oc.identities.list(vault.id, { kind: "computer" })).data.map((i) => i.id)).not.toContain(made.id);
+      expect(made).toMatchObject({ vaultId: vault.id, paused: false, authKeyCount: 0 });
+      expect((await oc.machines.list(vault.id)).data.map((i) => i.id)).toEqual([made.id]);
 
       const authKey = await oc.authKeys.create(made.id, { name: `${tag}-key`, expiresInDays: 1 });
       expect(authKey).toBeInstanceOf(CreatedAuthKey);
@@ -456,8 +458,8 @@ run("live: the owner part and a session's own part", () => {
 
       const identity = OneCLI.identity({ authKey: authKey.key, url });
       const me = await identity.me();
-      expect(me.identity).toMatchObject({ id: made.id, kind: "vault", vaultId: vault.id, canChange: false });
-      expect(me.authKey).toMatchObject({ id: authKey.id, expiresAt: authKey.expiresAt });
+      expect(me.identity).toMatchObject({ id: made.id, kind: "machine", vaultId: vault.id });
+      expect(me.key).toMatchObject({ id: authKey.id, expiresAt: authKey.expiresAt });
       // It reaches its one vault, and sees names, never a value.
       expect((await identity.vaults.list()).data.map((v) => v.id)).toEqual([vault.id]);
       expect(JSON.stringify((await identity.services.list(vault.id)).data)).not.toContain(`live-test-value-${tag}`);
@@ -466,11 +468,11 @@ run("live: the owner part and a session's own part", () => {
       expect(refused.status).toBe(403);
       expect(JSON.stringify(await refused.json())).toContain("identity_not_allowed");
 
-      // No vault named: the identity has one.
+      // No vault named: a machine has one.
       const started = await identity.agentSessions.create({ services: [given.id], name: `${tag}-by-identity`, ttlSeconds: 600 });
       try {
         expect(started.vaultId).toBe(vault.id);
-        expect(started.startedBy).toMatchObject({ via: "identity", person: null, identity: { id: made.id, kind: "vault" } });
+        expect(started.startedBy).toMatchObject({ via: "identity", person: null, identity: { id: made.id, kind: "machine" } });
         // It lists only what it started, and the owner finds those by the identity.
         expect((await identity.agentSessions.list()).data.map((s) => s.id)).toEqual([started.id]);
         expect((await oc.agentSessions.list({ identity: made.id })).data.map((s) => s.id)).toEqual([started.id]);
@@ -485,14 +487,14 @@ run("live: the owner part and a session's own part", () => {
         await oc.agentSessions.end(started.id).catch(() => undefined);
       }
     } finally {
-      // Deleting the identity revokes its keys and ends its sessions. No
+      // Deleting the machine revokes its keys and ends its sessions. No
       // check here: one that fails in a finally would hide the first error.
-      await oc.identities.delete(made.id).then(
-        () => cleanup.push(`identity ${made.id}: deleted`),
-        (error: unknown) => cleanup.push(`identity ${made.id}: not deleted (${String(error)})`),
+      await oc.machines.delete(made.id).then(
+        () => cleanup.push(`machine ${made.id}: deleted`),
+        (error: unknown) => cleanup.push(`machine ${made.id}: not deleted (${String(error)})`),
       );
     }
-    expect(await statusOf(oc.identities.get(made.id))).toBe(404);
+    expect(await statusOf(oc.machines.get(made.id))).toBe(404);
   });
 
   (otherKey ? it : it.skip)("another organization's key cannot see what this test made", async () => {
@@ -506,7 +508,7 @@ run("live: the owner part and a session's own part", () => {
   });
 });
 
-runIdentity("live: the identity part, with an auth key of a vault's identity", () => {
+runIdentity("live: the identity part, with a machine's auth key", () => {
   // Made in beforeAll: with no auth key the part throws, and a skipped block still reads its body.
   let identity: OneCLIIdentity;
   beforeAll(() => {
@@ -515,10 +517,10 @@ runIdentity("live: the identity part, with an auth key of a vault's identity", (
 
   it("me answers the identity, its organization and the calling auth key", async () => {
     const me = await identity.me();
-    expect(me.identity).toMatchObject({ kind: "vault", paused: false, canChange: false });
+    expect(me.identity).toMatchObject({ kind: "machine" });
     expect(typeof me.identity.vaultId).toBe("string");
     expect(typeof me.organization.id).toBe("string");
-    expect(Date.parse(me.authKey.expiresAt)).toBeGreaterThan(Date.now());
+    expect(Date.parse(me.key.expiresAt)).toBeGreaterThan(Date.now());
     expect(JSON.stringify(me)).not.toContain(liveAuthKey);
   });
 

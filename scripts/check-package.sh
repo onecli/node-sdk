@@ -129,7 +129,7 @@ echo "exports: the type files and the code export the same values"
 consumer() {
   cat << 'EOF'
 import { AgentSession, CreatedAuthKey, OneCLI, OneCLIAgentSession, OneCLIApiError, OneCLIIdentity } from "@onecli-sh/sdk";
-import type { AccessRequest, AgentSessionDetails, Identity, IdentitySelf, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
+import type { AccessRequest, AgentSessionDetails, IdentitySelf, Machine, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
 declare const token: string;
@@ -151,16 +151,16 @@ export const run = async (): Promise<string[]> => {
   return [...page.data.map((vault) => vault.name), read.id, self.vault.id, asked.url];
 };
 
-// The identity part, and the owner part's identities and auth keys.
-export const identities = async (authKey: string): Promise<string[]> => {
+// The identity part, and the owner part's machines and auth keys.
+export const machines = async (authKey: string): Promise<string[]> => {
   const identity: OneCLIIdentity = OneCLI.identity({ authKey });
   const me: IdentitySelf = await identity.me();
   const session: AgentSession = await identity.agentSessions.create({ services: "all" });
   const onecli = new OneCLI({ key });
-  const computers: Page<Identity> = await onecli.identities.list("v1", { kind: "computer" });
+  const listed: Page<Machine> = await onecli.machines.list("v1", { limit: 5 });
   const made: CreatedAuthKey = await onecli.authKeys.create(me.identity.id, { name: "runner", expiresInDays: 30 });
   await onecli.authKeys.revoke(me.identity.id, made.id, { endSessions: true });
-  return [session.id, made.key, made.expiresAt, ...computers.data.map((computer) => computer.name)];
+  return [session.id, made.key, made.expiresAt, ...listed.data.map((machine) => machine.name)];
 };
 
 // The sandbox flow, in a project whose own lib is plain ES2022.

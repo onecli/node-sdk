@@ -43,7 +43,7 @@ describe("one alphabet for a token", () => {
 
   it.each([".", "-"])("refuses an auth key with a %s in it: what the check lets through is hidden whole", (extra) => {
     const bad = `${AUTH_KEY}${extra}tail`;
-    expect(() => OneCLI.identity({ authKey: bad })).toThrow("The auth key has characters a key never has.");
+    expect(() => OneCLI.identity({ authKey: bad })).toThrow("The key has characters a key never has.");
     expect(redact(bad)).toBe(`[redacted]${extra}tail`);
   });
 

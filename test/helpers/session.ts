@@ -3,12 +3,12 @@ import type {
   AccessRequest,
   AgentSessionSelf,
   AuthKey,
-  Identity,
   IdentitySelf,
+  Machine,
   StartedAgentSession,
 } from "../../src/index.js";
 
-/** An identity's auth key for tests, made from parts so no key-shaped text is in a file. */
+/** A machine's auth key for tests, made from parts so no key-shaped text is in a file. */
 export const authKeyOf = (tail: string): string => ["oc", "auth", tail].join("_");
 
 /** A session's token for tests, made from parts so no key-shaped text is in a file. */
@@ -65,14 +65,12 @@ export const accessRequest = (change: Partial<AccessRequest> = {}): AccessReques
   ...change,
 });
 
-/** A vault's identity, as every identity route answers it. */
-export const identity = (change: Partial<Identity> = {}): Identity => ({
+/** A vault's machine, as every machine route answers it. */
+export const machine = (change: Partial<Machine> = {}): Machine => ({
   id: "idn_1",
-  kind: "vault",
   name: "nightly-ci",
   description: null,
   vaultId: "vlt_1",
-  owner: null,
   paused: false,
   createdAt: "2026-12-07T12:00:00.000Z",
   lastUsedAt: null,
@@ -93,11 +91,11 @@ export const authKey = (change: Partial<AuthKey> = {}): AuthKey => ({
   ...change,
 });
 
-/** What `GET /v2/identity` answers. An identity that reads itself may change nothing and is not told who made it. */
+/** What `GET /v2/identity` answers for a machine's auth key. */
 export const identitySelf = (change: Partial<IdentitySelf> = {}): IdentitySelf => ({
-  identity: identity({ canChange: false, createdBy: { person: null, keyName: null } }),
+  identity: { id: "idn_1", kind: "machine", name: "nightly-ci", vaultId: "vlt_1" },
   organization: { id: "org_1", name: "Acme", slug: "acme" },
-  authKey: { id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z" },
+  key: { id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z" },
   ...change,
 });
 
