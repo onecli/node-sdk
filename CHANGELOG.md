@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.6.0](https://github.com/onecli/node-sdk/compare/v4.5.0...v4.6.0) (2026-12-10)
+
+
+### Features
+
+* remove access requests ([#76](https://github.com/onecli/node-sdk/issues/76)) ([434bcde](https://github.com/onecli/node-sdk/commit/434bcde184ba05f44c977b93ea8b20cc5483807d))
+
 ## [4.5.0](https://github.com/onecli/node-sdk/compare/v4.4.0...v4.5.0) (2026-12-10)
 
 
