@@ -4,7 +4,7 @@ import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OneCLI, OneCLIApiError, OneCLIError, SandboxSession } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
-import { accessRequest, errorBody, sessionSelf, tokenOf } from "./helpers/session.js";
+import { errorBody, sessionSelf, tokenOf } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 const TOKEN = tokenOf("heldtoken0123456789");
@@ -95,7 +95,7 @@ describe("status and services", () => {
 
   it("has no owner calls", () => {
     const part = me();
-    for (const name of ["vaults", "agentSessions", "accessRequests", "keys"]) {
+    for (const name of ["vaults", "agentSessions", "keys"]) {
       expect(name in part).toBe(false);
     }
   });
@@ -127,164 +127,10 @@ describe("check", () => {
   });
 });
 
-describe("request", () => {
-  it("asks for a service by id, app or host, and answers the request with the link for a person", async () => {
-    const calls = recordFetch(() => jsonAnswer(201, accessRequest()));
-    const asked = await me().request({ service: " github ", reason: "to open the pull request" });
-    expect(asked).toEqual(accessRequest());
-    expect(asked.url).toBe("https://app.test/v/vlt_1?request=req_1");
-    expect(lines(calls)).toEqual(["POST /v2/access-requests"]);
-    expect(calls[0]?.body).toEqual({ service: "github", reason: "to open the pull request" });
-    expect(calls[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
-  });
-
-  it("asks for more time", async () => {
-    const calls = recordFetch(() => jsonAnswer(201, accessRequest({ kind: "time", service: null, moreSeconds: 3600 })));
-    const asked = await me().request({ moreSeconds: 3600 });
-    expect(asked.kind).toBe("time");
-    expect(calls[0]?.body).toEqual({ moreSeconds: 3600 });
-  });
-
-  it("answers the first request when the same thing is asked again (200)", async () => {
-    recordFetch(() => jsonAnswer(200, accessRequest()));
-    await expect(me().request({ service: "github" })).resolves.toMatchObject({ id: "req_1", status: "pending" });
-  });
-
-  it("sends no Idempotency-Key: the server refuses one here", async () => {
-    const calls = recordFetch(() => jsonAnswer(201, accessRequest()));
-    await me().request({ service: "github" });
-    expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
-  });
-
-  it.each<[string, unknown]>([
-    ["nothing", {}],
-    ["both a service and more time", { service: "github", moreSeconds: 600 }],
-    ["an empty service", { service: "  " }],
-    ["a service that is too long", { service: "a".repeat(256) }],
-    ["under a minute", { moreSeconds: 59 }],
-    ["over 90 days", { moreSeconds: 7_776_001 }],
-    ["half a second", { moreSeconds: 60.5 }],
-    ["an empty reason", { service: "github", reason: "" }],
-    ["a reason that is too long", { service: "github", reason: "a".repeat(501) }],
-  ])("refuses %s before any call", (_, ask) => {
-    const calls = recordFetch();
-    expect(() => me().request(JSON.parse(JSON.stringify(ask)))).toThrow(OneCLIError);
-    expect(calls).toEqual([]);
-  });
-
+describe("what a session cannot do", () => {
   it("can never give itself a service: the part has no call that adds one", () => {
     const part = me();
     for (const name of ["addService", "extend", "allow", "create"]) expect(name in part).toBe(false);
-  });
-});
-
-describe("getRequest and waitForRequest", () => {
-  const fakeTime = (): void => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
-  };
-
-  it("getRequest reads one request with the session's token", async () => {
-    const calls = recordFetch(() => jsonAnswer(200, accessRequest({ status: "allowed" })));
-    await expect(me().getRequest("req_1")).resolves.toMatchObject({ status: "allowed" });
-    expect(lines(calls)).toEqual(["GET /v2/access-requests/req_1"]);
-  });
-
-  it("answers at once when a person already answered", async () => {
-    const calls = recordFetch(() => jsonAnswer(200, accessRequest({ status: "denied" })));
-    await expect(me().waitForRequest("req_1")).resolves.toMatchObject({ status: "denied" });
-    expect(calls).toHaveLength(1);
-  });
-
-  it("reads every 3 seconds until a person answers", async () => {
-    fakeTime();
-    let reads = 0;
-    const calls = recordFetch(() => {
-      reads += 1;
-      return jsonAnswer(200, accessRequest({ status: reads < 3 ? "pending" : "allowed" }));
-    });
-    const waited = me().waitForRequest("req_1");
-    await vi.advanceTimersByTimeAsync(2_999);
-    expect(calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(calls).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(3_000);
-    await expect(waited).resolves.toMatchObject({ status: "allowed" });
-    expect(calls).toHaveLength(3);
-  });
-
-  it.each(["denied", "expired"] as const)("answers a %s request as data, never as an error", async (status) => {
-    recordFetch(() => jsonAnswer(200, accessRequest({ status })));
-    await expect(me().waitForRequest("req_1")).resolves.toMatchObject({ status });
-  });
-
-  it("waits 15 minutes by default, then answers the request still pending", async () => {
-    fakeTime();
-    const calls = recordFetch(() => jsonAnswer(200, accessRequest()));
-    const waited = me().waitForRequest("req_1");
-    let done = false;
-    void waited.then(() => {
-      done = true;
-    });
-    await vi.advanceTimersByTimeAsync(15 * 60_000 - 1);
-    expect(done).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(waited).resolves.toMatchObject({ status: "pending" });
-    expect(calls.length).toBeGreaterThan(290);
-  });
-
-  it("takes its own timeoutSeconds, and 0 reads once", async () => {
-    fakeTime();
-    const calls = recordFetch(() => jsonAnswer(200, accessRequest()));
-    const waited = me().waitForRequest("req_1", { timeoutSeconds: 5 });
-    await vi.advanceTimersByTimeAsync(5_000);
-    await expect(waited).resolves.toMatchObject({ status: "pending" });
-    expect(calls).toHaveLength(3);
-    await expect(me().waitForRequest("req_1", { timeoutSeconds: 0 })).resolves.toMatchObject({ status: "pending" });
-    expect(calls).toHaveLength(4);
-  });
-
-  it("waits as long as the server says after a 429, and goes on", async () => {
-    fakeTime();
-    let reads = 0;
-    const calls = recordFetch(() => {
-      reads += 1;
-      return reads === 1
-        ? jsonAnswer(429, errorBody("rate_limited"), { "retry-after": "20" })
-        : jsonAnswer(200, accessRequest({ status: "allowed" }));
-    });
-    const waited = me({ maxRetries: 0 }).waitForRequest("req_1");
-    await vi.advanceTimersByTimeAsync(19_999);
-    expect(calls).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(waited).resolves.toMatchObject({ status: "allowed" });
-  });
-
-  it("passes any other failure on: a request that is not this session's is 404", async () => {
-    recordFetch(() => jsonAnswer(404, errorBody("not_found")));
-    const error = await caught(me().waitForRequest("req_9"));
-    expect(error).toBeInstanceOf(OneCLIApiError);
-    expect(error).toMatchObject({ statusCode: 404 });
-  });
-
-  it("stops at once when the signal aborts", async () => {
-    fakeTime();
-    recordFetch(() => jsonAnswer(200, accessRequest()));
-    const controller = new AbortController();
-    const waited = caught(me().waitForRequest("req_1", { signal: controller.signal }));
-    await vi.advanceTimersByTimeAsync(1_000);
-    controller.abort();
-    await vi.advanceTimersByTimeAsync(0);
-    const error = await waited;
-    expect(error).toBeInstanceOf(OneCLIError);
-    expect(String(error)).toContain("cancelled");
-  });
-
-  it("refuses a bad timeoutSeconds or id before any call", async () => {
-    const calls = recordFetch();
-    await expect(me().waitForRequest("req_1", { timeoutSeconds: -1 })).rejects.toThrow(OneCLIError);
-    await expect(me().waitForRequest("req_1", { timeoutSeconds: Number.NaN })).rejects.toThrow(OneCLIError);
-    await expect(me().waitForRequest("")).rejects.toThrow(OneCLIError);
-    expect(calls).toEqual([]);
   });
 });
 

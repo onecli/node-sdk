@@ -17,8 +17,7 @@ const AUTH_KEY = ["oc", "auth", "speccoverage0123456789"].join("_");
 
 /**
  * One body that every SDK method can read: a page, a session with its own
- * vault and gateway, an access request that a person already answered, a new
- * auth key.
+ * vault and gateway, a new auth key.
  */
 const BODY = {
   data: [],
@@ -112,12 +111,6 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "agentSessions.removeService": (oc) => oc.agentSessions.removeService("a1", "i1"),
   "agentSessions.end": (oc) => oc.agentSessions.end("a1"),
 
-  "accessRequests.list": (oc) => oc.accessRequests.list({ vault: "v1", session: "a1", status: "pending", limit: 5, cursor: "c1" }),
-  "accessRequests.iterate": (oc) => drain(oc.accessRequests.iterate()),
-  "accessRequests.get": (oc) => oc.accessRequests.get("q1"),
-  "accessRequests.allow": (oc) => oc.accessRequests.allow("q1", { serviceId: "i1" }),
-  "accessRequests.deny": (oc) => oc.accessRequests.deny("q1"),
-
   "approvals.list": (oc) => oc.approvals.list({ vault: "v1" }),
   "approvals.decide": (oc) => oc.approvals.decide("p1", { vault: "v1", decision: "approve" }),
 
@@ -166,9 +159,6 @@ const SESSION_CALLS: Record<string, (me: OneCLIAgentSession) => Promise<unknown>
   services: (me) => me.services({ limit: 5, cursor: "c1" }),
   iterateServices: (me) => drain(me.iterateServices()),
   check: (me) => me.check("GET", "https://api.example.com/x"),
-  request: (me) => me.request({ service: "github" }),
-  getRequest: (me) => me.getRequest("q1"),
-  waitForRequest: (me) => me.waitForRequest("q1"),
   end: (me) => me.end(),
 };
 

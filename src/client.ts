@@ -6,15 +6,11 @@ import {
   DEFAULT_URL,
   Http,
   type HttpSettings,
-  realClock,
   type RequestOptions,
   type ResponseInfo,
-  seg,
 } from "./http.js";
 import { assertAuthKey, assertSessionToken, assertOwnerKey } from "./keys.js";
-import { MAX_TTL_SECONDS } from "./lifetime.js";
 import {
-  AccessRequests,
   Activities,
   AgentSessions,
   Approvals,
@@ -31,8 +27,6 @@ import {
 import { DEFAULT_MAX_RETRIES } from "./retry.js";
 import { endOwnSession, SandboxSession } from "./sandbox-session.js";
 import type {
-  AccessRequest,
-  AccessRequestAsk,
   SessionCheck,
   SessionCheckUnknown,
   OwnService,
@@ -116,29 +110,10 @@ const env = (name: string): string | undefined => {
   return v === undefined || v === "" ? undefined : v;
 };
 
-/** Options of `OneCLIAgentSession#waitForRequest`. */
-export interface AccessRequestWaitOptions {
-  /**
-   * How long to wait for a person's answer, in seconds. Default 900 (15
-   * minutes), as `onecli request` waits. The request itself lives 24 hours.
-   */
-  timeoutSeconds?: number;
-  /** Stops the wait at once, during a read or between two. */
-  signal?: AbortSignal;
-}
-
-/** The least time a session may ask for. */
-const MIN_MORE_SECONDS = 60;
-/** How long `waitForRequest` waits unless told otherwise, as `onecli request` does. */
-const DEFAULT_REQUEST_WAIT_SECONDS = 15 * 60;
-/** The server asks for a few seconds between two reads of one request. */
-const REQUEST_POLL_MS = 3_000;
-
 /**
  * The session's own part: what an agent can do with its session's token. It
- * sees the services the session was given, never a value, and it can ask a
- * person for one more service or for more time. It can never give itself
- * either.
+ * sees the services the session was given, never a value. It cannot ask for
+ * more: a person adds a service or moves the end on the session's page.
  */
 export class OneCLIAgentSession {
   readonly #http: Http;
@@ -227,89 +202,6 @@ export class OneCLIAgentSession {
   };
 
   /**
-   * Ask a person for one more service, or for more time (`onecli request`).
-   * `service` is the id of a service of the vault, an app's id like
-   * `github`, or a host like `api.example.com`. Show the answer's `url` to
-   * your person, then `waitForRequest(answer.id)`. Asking again for the same
-   * thing while it is pending answers the first request. It never asks for a
-   * key, and nothing is given until a person allows it.
-   */
-  request = (ask: AccessRequestAsk, options?: RequestOptions): Promise<AccessRequest> => {
-    const service = typeof ask.service === "string" ? ask.service.trim() : undefined;
-    const moreSeconds = ask.moreSeconds;
-    if ((service === undefined) === (moreSeconds === undefined)) {
-      throw new OneCLIError("request: ask for a service or for moreSeconds, and not both.");
-    }
-    if (service !== undefined && (service === "" || service.length > 255)) {
-      throw new OneCLIError("request: name a service by its id, an app like github or a host like api.example.com.");
-    }
-    if (
-      moreSeconds !== undefined &&
-      (!Number.isInteger(moreSeconds) || moreSeconds < MIN_MORE_SECONDS || moreSeconds > MAX_TTL_SECONDS)
-    ) {
-      throw new OneCLIError(
-        `request: moreSeconds must be a whole number of seconds from ${MIN_MORE_SECONDS} to ${MAX_TTL_SECONDS} (90 days).`,
-      );
-    }
-    if (ask.reason !== undefined && (typeof ask.reason !== "string" || ask.reason === "" || ask.reason.length > 500)) {
-      throw new OneCLIError("request: the reason must be 1 to 500 characters, or left out.");
-    }
-    return this.#http.json({
-      method: "POST",
-      path: "/v2/access-requests",
-      body: {
-        ...(service === undefined ? { moreSeconds } : { service }),
-        ...(ask.reason === undefined ? {} : { reason: ask.reason }),
-      },
-      options,
-    });
-  };
-
-  /** One of this session's own access requests, as it stands now. */
-  getRequest = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
-    this.#http.json({ method: "GET", path: `/v2/access-requests/${seg(id)}`, options });
-
-  /**
-   * Read one of this session's access requests every few seconds until a
-   * person answers it, and answer it as it stands then: `allowed`, `denied`
-   * or `expired`. When `timeoutSeconds` pass first, the answer is the
-   * request still `pending`: read `status`, this never throws for an answer
-   * you did not hope for. An allowed service works on the next call through
-   * the gateway.
-   */
-  waitForRequest = async (id: string, options: AccessRequestWaitOptions = {}): Promise<AccessRequest> => {
-    const { timeoutSeconds = DEFAULT_REQUEST_WAIT_SECONDS, signal } = options;
-    if (typeof timeoutSeconds !== "number" || !Number.isFinite(timeoutSeconds) || timeoutSeconds < 0) {
-      throw new OneCLIError("waitForRequest: timeoutSeconds must be a number of seconds, 0 or more.");
-    }
-    const path = `/v2/access-requests/${seg(id)}`;
-    const request: RequestOptions = signal ? { signal } : {};
-    const deadline = realClock.now() + timeoutSeconds * 1000;
-    let pollEveryMs = REQUEST_POLL_MS;
-    for (;;) {
-      let current: AccessRequest | undefined;
-      try {
-        current = await this.#http.json<AccessRequest>({ method: "GET", path, options: request });
-        if (current.status !== "pending") return current;
-      } catch (error) {
-        // Too many reads: wait as long as the server says, and go on.
-        if (!(error instanceof OneCLIApiError) || error.statusCode !== 429) throw error;
-        pollEveryMs = Math.max(pollEveryMs, (error.retryAfter ?? 0) * 1000);
-      }
-      const left = deadline - realClock.now();
-      if (left <= 0) {
-        if (current) return current;
-        throw new OneCLIError("The wait for the access request ended before the server answered a read.");
-      }
-      try {
-        await realClock.sleep(Math.min(pollEveryMs, left), signal);
-      } catch {
-        throw new OneCLIError("The wait for the access request was cancelled.");
-      }
-    }
-  };
-
-  /**
    * End this session (`onecli disconnect`). Its token stops working at once
    * for new requests. A connection already open stops on its next request.
    * Everything else the session has open is closed: a response still
@@ -372,7 +264,7 @@ export class OneCLIIdentity {
 
 /**
  * The owner part: made with a managing key. It manages vaults, their
- * services, machine identities and their auth keys, agent sessions, access requests
+ * services, machine identities and their auth keys, agent sessions
  * and approvals on `/v2`. `OneCLI.identity()` makes the identity part, and
  * `OneCLI.agentSession()` the session's own part.
  */
@@ -381,7 +273,6 @@ export class OneCLI {
   readonly vaults: Vaults;
   readonly services: Services;
   readonly agentSessions: AgentSessions;
-  readonly accessRequests: AccessRequests;
   readonly approvals: Approvals;
   readonly keys: Keys;
   readonly machines: Machines;
@@ -397,7 +288,6 @@ export class OneCLI {
     this.vaults = new Vaults(this.#http);
     this.services = new Services(this.#http);
     this.agentSessions = new AgentSessions(this.#http);
-    this.accessRequests = new AccessRequests(this.#http);
     this.approvals = new Approvals(this.#http);
     this.keys = new Keys(this.#http);
     this.machines = new Machines(this.#http);

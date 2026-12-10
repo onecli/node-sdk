@@ -1,6 +1,5 @@
 // The server's answers for an agent session, as openapi/v2.json shapes them.
 import type {
-  AccessRequest,
   AgentSessionSelf,
   AuthKey,
   IdentitySelf,
@@ -43,25 +42,6 @@ export const sessionSelf = (change: Partial<AgentSessionSelf> = {}): AgentSessio
   expiresAt: "2026-12-07T13:00:00.000Z",
   vault: { id: "vlt_1", name: "Production" },
   gateway: { address: "gw.test:443", scheme: "https" },
-  ...change,
-});
-
-/** An access request, as every access request route answers it. */
-export const accessRequest = (change: Partial<AccessRequest> = {}): AccessRequest => ({
-  id: "req_1",
-  vaultId: "vlt_1",
-  sessionId: "ses_1",
-  sessionName: "research-bot",
-  kind: "service",
-  service: { id: "svc_2", name: "GitHub", kind: "app", app: "github" },
-  wanted: null,
-  moreSeconds: null,
-  reason: null,
-  status: "pending",
-  url: "https://app.test/v/vlt_1?request=req_1",
-  createdAt: "2026-12-07T12:00:00.000Z",
-  expiresAt: "2026-12-08T12:00:00.000Z",
-  decidedAt: null,
   ...change,
 });
 

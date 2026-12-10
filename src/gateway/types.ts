@@ -75,17 +75,14 @@ export interface ServiceNeedsReconnectError {
 
 /**
  * 401/403 (the upstream status is kept): the vault has a service for this
- * host, and the session was not given it. Run `request_command`
- * (`onecli request <service id>`) to ask a person for it, or from code,
- * `OneCLI.agentSession().request({ service: service_id })`. `manage_url`
- * opens the session's page.
+ * host, and the session was not given it. A person can add it on the
+ * session's page, `manage_url`.
  */
 export interface NotInSessionError {
   error: "not_in_session";
   message: string;
   provider: string;
   service_id: string;
-  request_command: string;
   manage_url: string;
 }
 
@@ -126,16 +123,14 @@ export interface CredentialUnavailableError {
 
 /**
  * 401/403 (the upstream status is kept): the vault has nothing for this
- * host. Run `request_command` (`onecli request <app or host>`) to ask a
- * person for it. For a known app, `provider` names it and `connect_url`
- * adds it. For any other host, `path` is set and `secret_url` opens the new
- * key form.
+ * host. A person can add it: for a known app, `provider` names it and
+ * `connect_url` adds it. For any other host, `path` is set and `secret_url`
+ * opens the new key form.
  */
 export interface NoServiceError {
   error: "no_service";
   message: string;
   hostname: string;
-  request_command: string;
   provider?: string;
   connect_url?: string;
   path?: string;

@@ -6,11 +6,9 @@ import { type Http, IDEMPOTENCY_HEADER, type RequestOptions, seg } from "./http.
 import { lifetimeBody } from "./lifetime.js";
 import { tokenKind } from "./token-prefixes.js";
 import type {
-  AccessRequest,
   Activity,
   AgentSessionDetails,
   AgentSessionSummary,
-  AllowAccessRequestInput,
   ApprovalDecided,
   ApprovalDecision,
   ApprovalList,
@@ -20,7 +18,6 @@ import type {
   ExtendAgentSessionInput,
   IdentityStartAgentSessionInput,
   Key,
-  ListAccessRequestsOptions,
   ListActivityOptions,
   ListAgentSessionsOptions,
   ListServicesOptions,
@@ -513,61 +510,6 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
       throw error;
     }
   };
-}
-
-/**
- * What live sessions ask a person for: one more service, or more time.
- *
- * Every call here asks a key for `approve`: the list and the read too, not
- * only the answer. A key with `manage` alone gets 403, and so does a
- * machine's auth key: what an agent can reach never sees or answers what
- * waits on a person.
- */
-export class AccessRequests {
-  readonly #http: Http;
-  constructor(http: Http) {
-    this.#http = http;
-  }
-
-  /**
-   * The requests on the vaults you can use, in every state, newest first.
-   * `status: "pending"` gives only the ones that wait for an answer. A key
-   * needs `approve`.
-   */
-  list = (query: ListAccessRequestsOptions = {}, options?: RequestOptions): Promise<Page<AccessRequest>> =>
-    this.#http.json({ method: "GET", path: "/v2/access-requests", query: { ...query }, options });
-
-  iterate = (
-    query: Omit<ListAccessRequestsOptions, "cursor"> = {},
-    options?: RequestOptions,
-  ): AsyncGenerator<AccessRequest> => paginate((cursor) => this.list({ ...query, cursor }, options));
-
-  /** One request, as it stands now. A key needs `approve`. */
-  get = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
-    this.#http.json({ method: "GET", path: `/v2/access-requests/${seg(id)}`, options });
-
-  /**
-   * Allow a request: the service is added to the session, or the session's
-   * end moves forward. For a request that named what the vault lacked
-   * (`wanted`), give the `serviceId` you added for it. A key needs `approve`.
-   * A request that was answered or expired is refused (409).
-   */
-  allow = (id: string, input: AllowAccessRequestInput = {}, options?: RequestOptions): Promise<AccessRequest> =>
-    this.#http.json({
-      method: "PATCH",
-      path: `/v2/access-requests/${seg(id)}`,
-      body: { decision: "allow", ...(input.serviceId === undefined ? {} : { serviceId: input.serviceId }) },
-      options,
-    });
-
-  /** Deny a request. Nothing changes for the session. A key needs `approve`. */
-  deny = (id: string, options?: RequestOptions): Promise<AccessRequest> =>
-    this.#http.json({
-      method: "PATCH",
-      path: `/v2/access-requests/${seg(id)}`,
-      body: { decision: "deny" },
-      options,
-    });
 }
 
 const iso = (d: Date | string | undefined): string | undefined => (d instanceof Date ? d.toISOString() : d);

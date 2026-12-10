@@ -1,10 +1,6 @@
 // Live test against a real OneCLI API. Skipped unless ONECLI_LIVE_URL and
-// ONECLI_LIVE_KEY are set. ONECLI_LIVE_KEY is a key with manage and WITHOUT
-// approve: the test proves such a key cannot see or answer an access
-// request, and it stops before its first case when the key has approve. Two
-// more keys are optional: ONECLI_LIVE_KEY_APPROVE, a key with approve of the
-// same organization, to answer an access request (that case is skipped
-// without it), and ONECLI_LIVE_KEY_OTHER, a managing key of another
+// ONECLI_LIVE_KEY are set. ONECLI_LIVE_KEY is a key with manage. One more
+// key is optional: ONECLI_LIVE_KEY_OTHER, a managing key of another
 // organization, to prove it cannot see what this test makes.
 //
 // It makes one vault, two API key services, two agent sessions and one
@@ -22,7 +18,6 @@ import {
   OneCLIError,
   SandboxSession,
   TOKEN_PREFIXES,
-  type AccessRequest,
   type ListAgentSessionsOptions,
   type OneCLIIdentity,
   type Service,
@@ -31,7 +26,6 @@ import {
 
 const url = process.env.ONECLI_LIVE_URL;
 const key = process.env.ONECLI_LIVE_KEY;
-const approveKey = process.env.ONECLI_LIVE_KEY_APPROVE;
 const otherKey = process.env.ONECLI_LIVE_KEY_OTHER;
 const liveAuthKey = process.env.ONECLI_LIVE_AUTH_KEY;
 const run = url && key ? describe : describe.skip;
@@ -78,8 +72,6 @@ run("live: the owner part and a session's own part", () => {
   let held: Service | undefined;
   let session: AgentSession | undefined;
   let sandboxSession: AgentSession | undefined;
-  let asked: AccessRequest | undefined;
-  let more: AccessRequest | undefined;
   const cleanup: string[] = [];
 
   const newKey = (vaultId: string, name: string, hostPattern: string): Promise<Service> =>
@@ -90,37 +82,6 @@ run("live: the owner part and a session's own part", () => {
       hostPattern,
       injectionConfig: { headerName: "X-Live-Test" },
     });
-
-  // The keys must be the ones the cases assume, or a right answer reads as a bug.
-  // `mayList` is what the key should be able to do with the access request list.
-  const checkKey = async (name: string, client: OneCLI, mayList: boolean, wrong: string): Promise<void> => {
-    let status: number;
-    try {
-      status = await statusOf(client.accessRequests.list({ limit: 1 }));
-    } catch (error) {
-      throw new Error(`Could not check ${name}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    if (status === (mayList ? 200 : 403)) return;
-    if (status === (mayList ? 403 : 200)) throw new Error(wrong);
-    throw new Error(`Could not check ${name}: the server answered ${status} to the access request list.`);
-  };
-
-  beforeAll(async () => {
-    await checkKey(
-      "ONECLI_LIVE_KEY",
-      oc,
-      false,
-      "ONECLI_LIVE_KEY has approve. Give a key with manage only, and put a key with approve in ONECLI_LIVE_KEY_APPROVE.",
-    );
-    if (approveKey) {
-      await checkKey(
-        "ONECLI_LIVE_KEY_APPROVE",
-        new OneCLI({ key: approveKey, url }),
-        true,
-        "ONECLI_LIVE_KEY_APPROVE cannot list access requests. Give a key with approve.",
-      );
-    }
-  });
 
   afterAll(async () => {
     for (const started of [sandboxSession, session]) {
@@ -224,54 +185,13 @@ run("live: the owner part and a session's own part", () => {
     expect(["no_service", "unknown"]).toContain(none.decision);
   });
 
-  it("the session asks for the other service, and asking again answers the same request", async () => {
-    if (!session || !vault || !held) throw new Error("setup failed");
-    const me = OneCLI.agentSession({ token: session.token, url });
-    asked = await me.request({ service: held.id, reason: "live test" });
-    expect(asked).toMatchObject({ kind: "service", status: "pending", sessionId: session.id, vaultId: vault.id });
-    expect(asked.service?.id).toBe(held.id);
-    expect(asked.url).toContain(`/v/${vault.id}?request=${asked.id}`);
-    expect((await me.request({ service: held.id })).id).toBe(asked.id);
-    expect((await me.getRequest(asked.id)).status).toBe("pending");
-    expect((await me.waitForRequest(asked.id, { timeoutSeconds: 0 })).status).toBe("pending");
-    // The session cannot give itself the service.
+  it("the session cannot give itself a service", async () => {
+    if (!session || !held) throw new Error("setup failed");
     const raw = await fetch(`${url}/v2/agent-sessions/${session.id}/services/${held.id}`, {
       method: "PUT",
       headers: { Authorization: `Bearer ${session.token}` },
     });
     expect([401, 403]).toContain(raw.status);
-  });
-
-  it("a key with manage cannot see or answer the request", async () => {
-    if (!asked) throw new Error("setup failed");
-    expect(await statusOf(oc.accessRequests.list())).toBe(403);
-    expect(await statusOf(oc.accessRequests.allow(asked.id))).toBe(403);
-  });
-
-  (approveKey ? it : it.skip)("a key with approve allows it, and the session can use the service", async () => {
-    if (!session || !asked || !held || !vault) throw new Error("setup failed");
-    const approver = new OneCLI({ key: approveKey, url });
-    expect((await approver.accessRequests.list({ vault: vault.id })).data.map((r) => r.id)).toContain(asked.id);
-    expect((await approver.accessRequests.allow(asked.id)).status).toBe("allowed");
-    expect(await statusOf(approver.accessRequests.deny(asked.id))).toBe(409);
-    const me = OneCLI.agentSession({ token: session.token, url });
-    expect((await me.waitForRequest(asked.id, { timeoutSeconds: 30 })).status).toBe("allowed");
-    expect((await me.services()).data.map((s) => s.id).sort()).toEqual([session.services[0]?.id, held.id].sort());
-  });
-
-  (approveKey ? it : it.skip)("a session asks for more time and a key with approve denies it", async () => {
-    if (!session) throw new Error("setup failed");
-    const approver = new OneCLI({ key: approveKey, url });
-    const me = OneCLI.agentSession({ token: session.token, url });
-    const before = (await oc.agentSessions.get(session.id)).expiresAt;
-    expect(before).not.toBeNull();
-    more = await me.request({ moreSeconds: 600, reason: "live test" });
-    expect(more).toMatchObject({ kind: "time", status: "pending", moreSeconds: 600, sessionId: session.id, service: null });
-    expect((await approver.accessRequests.deny(more.id)).status).toBe("denied");
-    expect(await statusOf(approver.accessRequests.allow(more.id))).toBe(409);
-    expect((await me.waitForRequest(more.id, { timeoutSeconds: 30 })).status).toBe("denied");
-    // Its end did not move.
-    expect((await oc.agentSessions.get(session.id)).expiresAt).toBe(before);
   });
 
   it("the owner adds and removes a service, renames the session and moves its end", async () => {
@@ -293,7 +213,7 @@ run("live: the owner part and a session's own part", () => {
   it("the session's token cannot reach an owner call", async () => {
     if (!session) throw new Error("setup failed");
     // The client refuses it before any call. Prove the server refuses it too.
-    for (const path of ["/v2/vaults", "/v2/agent-sessions", "/v2/access-requests"]) {
+    for (const path of ["/v2/vaults", "/v2/agent-sessions"]) {
       const raw = await fetch(`${url}${path}`, { headers: { Authorization: `Bearer ${session.token}` } });
       expect([401, 403]).toContain(raw.status);
     }
@@ -421,18 +341,6 @@ run("live: the owner part and a session's own part", () => {
     for await (const s of oc.agentSessions.iterate({ vault: vaultId, limit: 1 })) walked.push(s.id);
     expect(walked.sort()).toEqual(both);
 
-    if (!approveKey || !asked || !more) return;
-    const approver = new OneCLI({ key: approveKey, url });
-    const requests = async (status?: AccessRequest["status"]): Promise<string[]> =>
-      (await approver.accessRequests.list({ session: live, status })).data.map((r) => r.id).sort();
-    const all = [asked.id, more.id].sort();
-    expect(await requests()).toEqual(all);
-    expect(await requests("allowed")).toEqual([asked.id]);
-    expect(await requests("denied")).toEqual([more.id]);
-    expect(await requests("pending")).toEqual([]);
-    const walkedRequests: string[] = [];
-    for await (const r of approver.accessRequests.iterate({ session: live, limit: 1 })) walkedRequests.push(r.id);
-    expect(walkedRequests.sort()).toEqual(all);
   });
 
   it("makes a machine and an auth key, starts a session with it, and a revoked key answers 401", async () => {

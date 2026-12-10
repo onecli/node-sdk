@@ -42,9 +42,9 @@ A vault holds **services**: keys and app connections. An **agent session** is a 
 
 | Part | Made with | Key | Can |
 | --- | --- | --- | --- |
-| Owner | `new OneCLI({ key })` | a managing key (`oc_key_...`) | manage vaults and services, machines and their auth keys, start and end agent sessions, answer requests |
+| Owner | `new OneCLI({ key })` | a managing key (`oc_key_...`) | manage vaults and services, machines and their auth keys, start and end agent sessions, answer held calls |
 | Identity | `OneCLI.identity()` | a machine's auth key (`oc_auth_...`) or a device key (`oc_device_...`) | start agent sessions on the vaults it reaches, change and end the ones it started, read those vaults and their services. Nothing else |
-| The session's own | `OneCLI.agentSession()` | the session's token (`oc_agent_...`) | see the services it was given, check a call, ask a person for one more service or more time, set up a sandbox, end itself |
+| The session's own | `OneCLI.agentSession()` | the session's token (`oc_agent_...`) | see the services it was given, check a call, set up a sandbox, end itself |
 
 A key of the wrong kind throws at once, before any network call, and the message names the right part. The server checks every call anyway: a session's token and an auth key never reach a managing call, and a session can never give itself a service or more time.
 
@@ -52,7 +52,7 @@ No key at all? [`OneCLI.requestSession()`](#an-agent-that-asks-for-a-session-wit
 
 ## Start a session with an auth key
 
-Code that only starts agent sessions, such as a CI job or a server that runs agents in sandboxes, should hold an auth key and not a managing key. An auth key cannot read a value, change a vault, make a key or answer a request, so a leaked one costs far less.
+Code that only starts agent sessions, such as a CI job or a server that runs agents in sandboxes, should hold an auth key and not a managing key. An auth key cannot read a value, change a vault, make a key or answer a held call, so a leaked one costs far less.
 
 A person who manages a vault makes a machine for it and an auth key in the dashboard, or with the [owner part](#machines-and-auth-keys). Keep the auth key in `ONECLI_AUTH_KEY`, beside your own code.
 
@@ -141,7 +141,7 @@ await sandbox.exec("curl https://api.stripe.com/v1/balance"); // the gateway add
 
 Leaving `services` out is a type error. Sent anyway from plain JavaScript, the server refuses the call with 422 and starts nothing. The SDK never reads a missing list as `"all"`.
 
-Each of a session's services says whether it is `shared`: `true` for a service of the organization that is shared with the vault. Such a service is not the vault's own, so `services.list(vaultId)` does not list it. A session's services can change while it runs: `agentSessions.addService(id, serviceId)` and `agentSessions.removeService(id, serviceId)`, or a person [allows a request](#access-requests) the session made.
+Each of a session's services says whether it is `shared`: `true` for a service of the organization that is shared with the vault. Such a service is not the vault's own, so `services.list(vaultId)` does not list it. A session's services can change while it runs: `agentSessions.addService(id, serviceId)` and `agentSessions.removeService(id, serviceId)`. An agent cannot ask for more: a person adds the service, or starts a new session.
 
 ### What the session gives you
 
@@ -281,13 +281,6 @@ for await (const service of me.iterateServices()) { // onecli services
 const verdict = await me.check("POST", "https://api.stripe.com/v1/charges"); // onecli check
 // verdict.decision: allowed | blocked | needs_approval | no_service | destination_refused | unknown
 
-const asked = await me.request({ service: "github", reason: "to open the pull request" }); // onecli request
-console.log(`Please open ${asked.url}`); // a link for the agent's person
-const answer = await me.waitForRequest(asked.id); // until a person answers, 15 minutes at most
-if (answer.status === "allowed") {
-  // The next call through the gateway uses the service.
-}
-
 const settings = await me.sandbox(); // env, setupCommand and allowHosts, for a sandbox you start
 await me.end(); // onecli disconnect
 ```
@@ -296,38 +289,13 @@ await me.end(); // onecli disconnect
 | --- | --- |
 | `status()` | The session: its name, its vault, when it ends, where its gateway is. |
 | `services({ limit?, cursor? })`, `iterateServices()` | The services the session was given, with what each allows. Never a value. |
-| `check(method, url)` | What the gateway would decide for one call, with nothing sent. `no_service` with `code: "not_in_session"` means the vault has a service for the host that the session was not given: `service.id` names it, and `request({ service: service.id })` asks for it. With `code: "permission_not_set"` or `"permission_never"` the session has the service and the vault withholds its credential: the call would go out with none, there is nothing to ask for, and only a person can change the permission. |
-| `request({ service, reason? })` | Asks a person for one more service: the id of a service of the vault, an app's id like `github`, or a host like `api.example.com`. |
-| `request({ moreSeconds, reason? })` | Asks a person for more time, 60 seconds to 90 days. A session with no end date cannot ask (422). |
-| `getRequest(id)` | One of the session's own requests, as it stands now. |
-| `waitForRequest(id, { timeoutSeconds?, signal? })` | Reads the request every 3 seconds until a person answers. It answers the request as `allowed`, `denied` or `expired`, and never throws for an answer you did not hope for: read `status`. After `timeoutSeconds` (default 900) it answers the request still `pending`. |
+| `check(method, url)` | What the gateway would decide for one call, with nothing sent. `no_service` with `code: "not_in_session"` means the vault has a service for the host that the session was not given: `service.id` names it, and a person can add it on the session's page. With `code: "permission_not_set"` or `"permission_never"` the session has the service and the vault withholds its credential: the call would go out with none, there is nothing to ask for, and only a person can change the permission. |
 | `sandbox({ home? })` | See [A token you already hold](#a-token-you-already-hold). |
 | `end()` | Ends the session. Its token stops working at once for new requests. A connection already open stops on its next request. Everything else the session has open is closed: a response still streaming, a WebSocket, a tunnel, a database connection. Closing starts within 10 seconds, or within 70 seconds if the gateway could not be told. A response still streaming arrives broken, not whole. One that ends within a second of starting may still arrive whole. `fetch` throws `TypeError: terminated`. A database statement in flight is cancelled. Safe to call twice: a session the API says is over (`session_over`) counts as done. Any other 401 throws the server's error with one sentence added: the server does not know this token, so the SDK cannot tell that the session ended (a wrong `ONECLI_URL` answers that way while the session lives on). |
-
-A request waits 24 hours for an answer, then reads `expired`. Asking again for the same thing while it is pending answers the first request. Only a person answers, or a key with `approve` that a person made for that: nothing here lets an agent allow its own request.
 
 The SDK's own calls to the OneCLI API never go through the gateway. Where the proxy variables name the gateway (a session's token in the proxy URL, as in a shell that `onecli connect` set up), the SDK calls the API directly, so a paused or ended session reads `session_paused` or `session_over` and not a proxy error. Any other proxy, such as a company's, is used as before.
 
 Inside `onecli run` the agent holds no token, so the SDK's session part cannot be used there: use the onecli commands. Under --enforce nothing but the gateway is reachable, so the SDK cannot call the OneCLI API at all.
-
-## Access requests
-
-What live sessions asked for, on the owner part. **Every call here asks a key for `approve`**, the list and the read too. A key with `manage` alone gets 403, and so does a machine's auth key: what a machine holds for an agent can neither see nor answer what waits on a person.
-
-```typescript
-const approver = new OneCLI({ key: process.env.ONECLI_APPROVE_KEY });
-
-for await (const request of approver.accessRequests.iterate({ vault: vault.id, status: "pending" })) {
-  console.log(request.id, request.sessionName, request.kind, request.service?.name ?? request.wanted ?? request.moreSeconds);
-}
-await approver.accessRequests.allow(requestId); // adds the service to the session, or moves its end
-await approver.accessRequests.deny(otherRequestId);
-```
-
-- `reason` and `wanted` are words an agent wrote. Show them as plain text, never as a link or as markup.
-- A request for something the vault lacks has `service: null` and `wanted` (an app's id or a host). Add the service to the vault, then `allow(id, { serviceId })`.
-- Allowing more time moves the session's end forward by `moreSeconds`, never past 90 days from now.
-- A request that was answered or has expired is refused (409), and so is one whose session is over.
 
 ## What the gateway says
 
@@ -341,10 +309,10 @@ if (!res.ok) {
   const refused = parseGatewayError(await res.json().catch(() => null));
   if (refused?.error === "not_in_session") {
     // The vault has a service for this host, and the session was not given it.
-    await me.request({ service: refused.service_id });
+    // Tell your person: they can add it on the session's page, refused.manage_url.
   } else if (refused?.error === "no_service") {
-    // The vault has nothing for this host. refused.request_command is the line to run: onecli request <app or host>
-    await me.request({ service: refused.provider ?? refused.hostname });
+    // The vault has nothing for this host. Tell your person: they can add it at
+    // refused.connect_url (a known app) or refused.secret_url (any other host).
   } else if (refused?.error === "multiple_services") {
     // Send it again with { [SERVICE_ID_HEADER]: refused.services[0].id }
   }
@@ -353,10 +321,10 @@ if (!res.ok) {
 
 | Code | Means |
 | --- | --- |
-| `not_in_session` | The vault has a service for this host, and the session does not include it. Carries `service_id`, `request_command` and `manage_url`. |
+| `not_in_session` | The vault has a service for this host, and the session does not include it. Carries `service_id` and `manage_url`, where a person can add it to the session. |
 | `permission_not_set` | The session includes a service for this host, but the vault has set no permission for it, so the call went out without its credential. Carries `service_id` and `manage_url`, where a person sets it. |
 | `permission_never` | The session includes a service for this host, but the vault is set to never give it to agents, so the call went out without its credential. Carries `service_id` and `manage_url`. Only a person can change that. When a tool of the service is set above never, that tool still works (a tool at ask waits for your person), and every other call to the service is refused with 403 `blocked_by_policy`. |
-| `no_service` | The vault has nothing for this host. Carries `request_command`, and `connect_url` (a known app) or `secret_url` (any other host). |
+| `no_service` | The vault has nothing for this host. Carries `connect_url` (a known app) or `secret_url` (any other host), where a person can add it. |
 | `multiple_services` | More than one service of the session serves the call. Send it again with the `x-onecli-service-id` header (`SERVICE_ID_HEADER`). |
 | `service_not_found`, `service_host_mismatch`, `service_needs_reconnect` | The named service is not the session's for this host (pick from `services`, and when that list is empty send the call without the header), the call went to another host than the service is bound to, or the app must be signed in again. |
 | `unauthenticated` | No token, or one that does not work: also a new connection of a session that is paused, ended or expired. |
@@ -389,7 +357,6 @@ The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services tha
 | `agentSessions.create({ vaultId or vaultName, services, sourceIds?, name?, runtime?, provider?, kind?, ttlSeconds? or expiresAt? or noExpiry?, home? })` | `POST /v2/agent-sessions` |
 | `agentSessions.get(id)`, `agentSessions.rename(id, { name })`, `agentSessions.extend(id, { ttlSeconds or expiresAt or noExpiry })`, `agentSessions.end(id)` | `/v2/agent-sessions/:id` |
 | `agentSessions.addService(id, serviceId)`, `agentSessions.removeService(id, serviceId)` (a service's id or a source's) | `PUT`, `DELETE /v2/agent-sessions/:id/services/:serviceId` |
-| `accessRequests.list({ vault?, session?, status? })` (every state unless `status` is given), `.iterate()`, `.get(id)`, `.allow(id, { serviceId? })`, `.deny(id)` (a key needs `approve`) | `/v2/access-requests` |
 | `approvals.list({ vault? })`, `approvals.decide(id, { vault, decision })` (a key needs `approve`) | `/v2/approvals` |
 | `machines.list(vaultId, { limit?, cursor? })`, `machines.iterate(vaultId)` | `GET /v2/vaults/:id/machines` |
 | `machines.create(vaultId, { name, description? })` | `POST /v2/vaults/:id/machines` |
@@ -407,8 +374,8 @@ What a key may do:
 
 | Permission | Reaches |
 | --- | --- |
-| `manage` | Everything on the vaults its person can use, short of answering requests. A session it starts never ends after the key does. |
-| `approve` | Held calls (`approvals`) and access requests (`accessRequests`). No other permission includes it. |
+| `manage` | Everything on the vaults its person can use, short of answering held calls. A session it starts never ends after the key does. |
+| `approve` | Held calls (`approvals`). No other permission includes it. |
 
 A key has `manage`, `approve` or both. For code that only starts sessions there is no key permission: use a [machine's auth key](#start-a-session-with-an-auth-key).
 
@@ -500,8 +467,7 @@ pnpm run check:types    # Check that the types resolve for every kind of consume
 pnpm run check:package  # Pack, install the tarball in an empty project, load it and type-check it
 pnpm run sync:spec   # Copy openapi/v2.json from ../onecli-cloud (origin/main) and regenerate
 CHECK=1 pnpm run sync:spec  # Exit 1 when the copy is out of date
-ONECLI_LIVE_URL=... ONECLI_LIVE_KEY=... pnpm run test:live  # Live test, ends and deletes what it makes. The key has manage and not approve.
-# ONECLI_LIVE_KEY_APPROVE=...  a key with approve, to answer an access request (skipped without it)
+ONECLI_LIVE_URL=... ONECLI_LIVE_KEY=... pnpm run test:live  # Live test, ends and deletes what it makes. The key has manage.
 # ONECLI_LIVE_KEY_OTHER=...    a key of another organization, to prove it sees nothing (skipped without it)
 # ONECLI_LIVE_AUTH_KEY=...     an auth key of a vault's machine, for the identity part (skipped without it)
 ```

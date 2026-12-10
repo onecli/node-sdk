@@ -1,10 +1,10 @@
-// agentSessions and accessRequests on the owner part, a vault by name, and the
+// agentSessions on the owner part, a vault by name, and the
 // client's retry options, through the public client against a fetch stub.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentSession, OneCLI, OneCLIApiError, OneCLIError } from "../src/index.js";
 import type { OneCLIIdentity, OneCLIOptions, ResponseInfo, StartAgentSessionInput } from "../src/index.js";
 import { jsonAnswer, recordFetch, type Answer, type RecordedCall } from "./helpers/record.js";
-import { accessRequest, authKeyOf, errorBody, startedSession, tokenOf } from "./helpers/session.js";
+import { authKeyOf, errorBody, startedSession, tokenOf } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
@@ -534,55 +534,6 @@ describe("agentSessions: list, get, rename, extend, services, end", () => {
     expect(() => sessions.end("..")).toThrow(OneCLIError);
     expect(() => sessions.addService("ses_1", "")).toThrow("An id is required.");
     expect(() => sessions.removeService("", "svc_1")).toThrow("An id is required.");
-    expect(calls).toEqual([]);
-  });
-});
-
-describe("accessRequests", () => {
-  it("lists what waits, on every vault or on one, and walks every page", async () => {
-    const calls = recordFetch(inOrder(page([accessRequest()]), page([accessRequest()], "c2"), page([])));
-    const requests = owner().accessRequests;
-    await expect(requests.list({ vault: "vlt_1", limit: 5 })).resolves.toEqual({ data: [accessRequest()], nextCursor: null });
-    const ids: string[] = [];
-    for await (const request of requests.iterate()) ids.push(request.id);
-    expect(ids).toEqual(["req_1"]);
-    expect(calls.map(line)).toEqual([
-      "GET /v2/access-requests?vault=vlt_1&limit=5",
-      "GET /v2/access-requests",
-      "GET /v2/access-requests?cursor=c2",
-    ]);
-  });
-
-  it("get reads one", async () => {
-    const calls = recordFetch(inOrder(jsonAnswer(200, accessRequest())));
-    await expect(owner().accessRequests.get("req_1")).resolves.toEqual(accessRequest());
-    expect(calls.map(line)).toEqual(["GET /v2/access-requests/req_1"]);
-  });
-
-  it("allow and deny send the decision, and allow may name the service that was added", async () => {
-    const allowed = accessRequest({ status: "allowed", decidedAt: "2026-12-07T12:05:00.000Z" });
-    const calls = recordFetch(() => jsonAnswer(200, allowed));
-    const requests = owner().accessRequests;
-    await expect(requests.allow("req_1")).resolves.toEqual(allowed);
-    await requests.allow("req_1", { serviceId: "svc_9" });
-    await requests.deny("req_1");
-    expect(calls.map((call) => `${line(call)} ${JSON.stringify(call.body)}`)).toEqual([
-      'PATCH /v2/access-requests/req_1 {"decision":"allow"}',
-      'PATCH /v2/access-requests/req_1 {"decision":"allow","serviceId":"svc_9"}',
-      'PATCH /v2/access-requests/req_1 {"decision":"deny"}',
-    ]);
-  });
-
-  it("passes on the 409 of a request that was already answered, and the 403 of a key without approve", async () => {
-    recordFetch(inOrder(jsonAnswer(409, errorBody("conflict")), jsonAnswer(403, errorBody("forbidden"))));
-    await expect(owner().accessRequests.allow("req_1")).rejects.toMatchObject({ statusCode: 409 });
-    await expect(owner().accessRequests.list()).rejects.toMatchObject({ statusCode: 403, code: "forbidden" });
-  });
-
-  it("refuses an empty id before any call", () => {
-    const calls = recordFetch();
-    expect(() => owner().accessRequests.allow("")).toThrow("An id is required.");
-    expect(() => owner().accessRequests.deny("")).toThrow("An id is required.");
     expect(calls).toEqual([]);
   });
 });

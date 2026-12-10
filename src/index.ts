@@ -1,6 +1,5 @@
 export { OneCLI, OneCLIAgentSession, OneCLIIdentity } from "./client.js";
 export type {
-  AccessRequestWaitOptions,
   OneCLIOptions,
   OneCLIAgentSessionOptions,
   OneCLIIdentityOptions,
@@ -14,7 +13,6 @@ import type { IdentityStartAgentSessionInput, StartAgentSessionInput } from "./v
 // `new OneCLI()` and `OneCLI.identity()` only, so each is exported as a
 // type: to name one, not to construct one. An alias, because a class that is
 // re-exported as a type still reads as a value in the built declaration file.
-export type AccessRequests = owner.AccessRequests;
 export type Activities = owner.Activities;
 export type AgentSessions<Start extends IdentityStartAgentSessionInput = StartAgentSessionInput> =
   owner.AgentSessions<Start>;

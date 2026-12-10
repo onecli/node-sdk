@@ -129,7 +129,7 @@ echo "exports: the type files and the code export the same values"
 consumer() {
   cat << 'EOF'
 import { AgentSession, CreatedAuthKey, OneCLI, OneCLIAgentSession, OneCLIApiError, OneCLIIdentity } from "@onecli-sh/sdk";
-import type { AccessRequest, AgentSessionDetails, IdentitySelf, Machine, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
+import type { AgentSessionDetails, IdentitySelf, Machine, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
 declare const token: string;
@@ -141,14 +141,13 @@ export const run = async (): Promise<string[]> => {
   const read: AgentSessionDetails = await onecli.agentSessions.get("s1");
   const me: OneCLIAgentSession = OneCLI.agentSession({ token });
   const self = await me.status();
-  const asked: AccessRequest = await me.request({ service: "github" });
   try {
     await onecli.health();
   } catch (error) {
     if (error instanceof OneCLIApiError) return [error.code];
     throw error;
   }
-  return [...page.data.map((vault) => vault.name), read.id, self.vault.id, asked.url];
+  return [...page.data.map((vault) => vault.name), read.id, self.vault.id];
 };
 
 // The identity part, and the owner part's machines and auth keys.
