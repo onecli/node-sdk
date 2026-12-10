@@ -137,11 +137,6 @@ const EMPTY_VAULT =
 const LOST_AUTH_KEY =
   "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
 
-/**
- * The one vault with exactly this name. The server's search finds every
- * vault whose name holds the text, so the exact ones are picked out here.
- * Names are not unique: more than one match is an error that lists the ids.
- */
 /** Whether an answer of `authKeys.create` holds the auth key it was made to show. */
 const holdsAuthKey = (answer: unknown): answer is NewAuthKey =>
   typeof answer === "object" &&
@@ -150,6 +145,11 @@ const holdsAuthKey = (answer: unknown): answer is NewAuthKey =>
   typeof answer.key === "string" &&
   tokenKind(answer.key) === "authKey";
 
+/**
+ * The one vault with exactly this name. The server's search finds every
+ * vault whose name holds the text, so the exact ones are picked out here.
+ * Names are not unique: more than one match is an error that lists the ids.
+ */
 const vaultByName = async (http: Http, name: string, options?: RequestOptions): Promise<Vault> => {
   const wanted = typeof name === "string" ? name.trim() : "";
   if (wanted === "") throw new OneCLIError("A vault name is required.");
