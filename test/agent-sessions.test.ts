@@ -332,11 +332,14 @@ describe("agentSessions.create on the identity part", () => {
     },
   );
 
-  it("a 2xx answer that cannot be read says a session may have started", async () => {
-    const calls = recordFetch(() => new Response("<html>", { status: 201 }));
+  it.each([
+    ["no body", (): Response => new Response(null, { status: 201 }), "OneCLI answered with no body."],
+    ["a body that is not JSON", (): Response => new Response("<html>", { status: 201 }), "OneCLI answered with a body that is not JSON."],
+  ])("a 2xx answer with %s says a session may have started", async (_, answer, words) => {
+    const calls = recordFetch(answer);
     const error = await caught(identity().agentSessions.create({ services: "all" }));
     expect(error).toBeInstanceOf(OneCLIError);
-    expect(String(error)).toContain("OneCLI answered with a body that is not JSON. The call may have run: a session may have started.");
+    expect(String(error)).toContain(`${words} The call may have run: a session may have started.`);
     expect(calls).toHaveLength(1);
   });
 

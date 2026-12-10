@@ -220,6 +220,34 @@ describe("an answer that never came", () => {
   });
 });
 
+describe("a 2xx answer with no body", () => {
+  const empty = (): Response => new Response(null, { status: 201 });
+
+  it("a request: says one may have started", async () => {
+    const calls = recordFetch(empty);
+    const error = await caught(askForSession());
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect((error as Error).message.endsWith(
+      "OneCLI answered with no body. The call may have run: a request may have started. No session starts from it unless a person approves it, and it ends by itself after 15 minutes.",
+    )).toBe(true);
+    expect(calls.map(line)).toEqual(["POST /v2/agent-session-requests"]);
+  });
+
+  it("a poll: says the session may have started with its token in that answer", async () => {
+    const calls = recordFetch(inOrder(jsonAnswer(201, started), empty));
+    const request = await askForSession();
+    const waited = caught(request.wait());
+    await vi.advanceTimersByTimeAsync(5000);
+    const error = await waited;
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect((error as Error).message.endsWith(
+      'OneCLI answered with no body. The call may have run: the session may have started, with its token in the answer that was lost. Call wait() again. If the session started, a person finds it with agentSessions.list({ q: name, status: "live" }) and ends it with agentSessions.end(id).',
+    )).toBe(true);
+    expect(String(error)).not.toContain(POLL);
+    expect(calls.map(line)).toEqual(["POST /v2/agent-session-requests", "POST /v2/agent-session-requests/asr_1/token"]);
+  });
+});
+
 describe("wait", () => {
   it("polls each interval until the person approves, and answers the session", async () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started), pending(), pending(), jsonAnswer(200, collected)));
