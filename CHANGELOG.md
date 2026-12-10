@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.5.0](https://github.com/onecli/node-sdk/compare/v4.4.0...v4.5.0) (2026-12-10)
+
+
+### Features
+
+* machines replace identities, and device keys ([#74](https://github.com/onecli/node-sdk/issues/74)) ([7ccdd11](https://github.com/onecli/node-sdk/commit/7ccdd117f3e4b9f4ff3c94e259ef3cc57d966f21))
+
 ## [4.4.0](https://github.com/onecli/node-sdk/compare/v4.3.0...v4.4.0) (2026-12-10)
 
 
