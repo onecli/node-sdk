@@ -1,5 +1,5 @@
 /**
- * The kinds of token the two parts tell apart, in one place. A key with
+ * The kinds of token the three parts tell apart, in one place. A key with
  * another shape is none of them and goes to the server as a managing key.
  * A test holds this list against every prefix openapi/v2.json names, and
  * checks that `redact` hides each one.
@@ -7,6 +7,8 @@
 export const TOKEN_PREFIXES = {
   /** A managing key. */
   managing: "oc_key_",
+  /** An identity's auth key. */
+  authKey: "oc_auth_",
   /** An agent session's token. */
   session: "oc_agent_",
   /** The token an agent session request is read with. */
@@ -19,8 +21,8 @@ export const TOKEN_PREFIXES = {
  * The characters a token has after its prefix, as the server makes one: an
  * id, an underscore and a secret, all letters and digits. No dot and no
  * dash. The one alphabet for every place that reads a token: the check of a
- * session's token, the check before one goes into a sandbox's environment,
- * and `redact`. So what a check lets through is hidden whole.
+ * session's token and of an auth key, the check before a token goes into a
+ * sandbox's environment, and `redact`. So what a check lets through is hidden whole.
  */
 export const TOKEN_CHARS = "A-Za-z0-9_";
 

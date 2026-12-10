@@ -1,7 +1,7 @@
 import { directFetch } from "./direct-fetch.js";
 import { OneCLIApiError, OneCLIError, OneCLIRequestError } from "./errors.js";
 import { gatewayWouldProxy } from "./proxy-rule.js";
-import { checkMaxRetries, shouldRetry, waitMs } from "./retry.js";
+import { checkMaxRetries, deletedByEarlierTry, mayHaveRun, shouldRetry, waitMs } from "./retry.js";
 import type { Outcome, RetryMethod } from "./retry.js";
 import type { ApiErrorBody } from "./v2/types.js";
 
@@ -154,7 +154,7 @@ interface Wire {
 }
 
 /**
- * The transport shared by both parts. It holds the bearer in a private field,
+ * The transport shared by every part. It holds the bearer in a private field,
  * so the key or token never shows in `JSON.stringify`, `util.inspect` or an
  * error message.
  */
@@ -210,14 +210,21 @@ export class Http {
   json = async <T>(req: HttpRequest): Promise<T> => {
     const { res, url, text } = await this.#send(req);
     if (!res.ok) throw apiError(res, url, text);
-    if (res.status === 204 || text === "") return undefined as T;
-    try {
-      return JSON.parse(text) as T;
-    } catch {
-      throw new OneCLIRequestError("OneCLI answered with a body that is not JSON.", {
+    // A call that carries `ifLost` shows something once. It ran, so an answer
+    // that cannot be read says how to find what it made.
+    const unread = (message: string): OneCLIRequestError =>
+      new OneCLIRequestError(req.ifLost === undefined ? message : `${message} ${req.ifLost}`, {
         url,
         statusCode: res.status,
       });
+    if (res.status === 204 || text === "") {
+      if (req.ifLost !== undefined) throw unread("OneCLI answered with no body.");
+      return undefined as T;
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw unread("OneCLI answered with a body that is not JSON.");
     }
   };
 
@@ -242,6 +249,9 @@ export class Http {
    * The retry loop. One deadline is set at the start, `timeout` for each try
    * the call may make, and the waits between tries come out of it: a call
    * never takes longer than `timeout x (maxRetries + 1)`.
+   *
+   * A DELETE that is sent again and answers 404 is done: see
+   * `deletedByEarlierTry`.
    */
   #send = async (req: HttpRequest): Promise<Answer> => {
     const timeout = checkTimeout(req.options?.timeout ?? this.timeout);
@@ -271,6 +281,7 @@ export class Http {
     const keyed = req.method === "POST" && wire.headers[IDEMPOTENCY_HEADER] !== undefined;
 
     const deadline = this.#clock.now() + timeout * (maxRetries + 1);
+    let earlierTryMayHaveRun = false;
     for (let attempt = 1; ; attempt += 1) {
       const started = this.#clock.now();
       const result = await this.#once(url, wire, Math.max(1, Math.min(timeout, deadline - started)), signal);
@@ -281,6 +292,12 @@ export class Http {
         result.kind === "answer"
           ? { kind: "status", status: result.res.status, replayed: result.res.headers.get(REPLAYED_HEADER) === "true" }
           : { kind: "no_answer" };
+      // What a DELETE promises is that the thing is gone. So this 404 is the
+      // call's success, and it answers as a 204 does.
+      if (deletedByEarlierTry(req.method, outcome, earlierTryMayHaveRun)) {
+        return { res: new Response(null, { status: 204 }), url, text: "" };
+      }
+      earlierTryMayHaveRun ||= mayHaveRun(outcome);
       if (attempt <= maxRetries && shouldRetry({ method: req.method, keyed, attempt, outcome })) {
         const wait = waitMs(attempt, result.kind === "answer" ? retryAfterOf(result.res) : null, this.#clock.random);
         if (this.#clock.now() + wait < deadline) {

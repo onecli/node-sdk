@@ -3,7 +3,9 @@ import {
   backoffMs,
   checkMaxRetries,
   DEFAULT_MAX_RETRIES,
+  deletedByEarlierTry,
   isRepeatable,
+  mayHaveRun,
   shouldRetry,
   waitMs,
   type Outcome,
@@ -107,5 +109,32 @@ describe("maxRetries", () => {
 
   it.each([-1, 1.5, 11, Number.NaN, Number.POSITIVE_INFINITY])("refuses %s", (value) => {
     expect(() => checkMaxRetries(value)).toThrow("maxRetries must be a whole number from 0 to 10.");
+  });
+});
+
+describe("a DELETE that an earlier try may have done", () => {
+  const status = (code: number): Outcome => ({ kind: "status", status: code, replayed: false });
+
+  it.each([
+    [{ kind: "no_answer" } satisfies Outcome, true],
+    [status(502), true],
+    [status(503), true],
+    [status(504), true],
+    // The limiter answered before the call ran.
+    [status(429), false],
+    [status(500), false],
+    [status(404), false],
+  ])("a try that ended as %j may have run: %s", (outcome, expected) => {
+    expect(mayHaveRun(outcome)).toBe(expected);
+  });
+
+  it("counts a 404 as done only for a DELETE with such an earlier try", () => {
+    expect(deletedByEarlierTry("DELETE", status(404), true)).toBe(true);
+    expect(deletedByEarlierTry("DELETE", status(404), false)).toBe(false);
+    expect(deletedByEarlierTry("DELETE", status(403), true)).toBe(false);
+    expect(deletedByEarlierTry("DELETE", { kind: "no_answer" }, true)).toBe(false);
+    for (const method of ["GET", "PUT", "PATCH", "POST"] satisfies RetryMethod[]) {
+      expect(deletedByEarlierTry(method, status(404), true)).toBe(false);
+    }
   });
 });

@@ -267,7 +267,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     {
       error: "session_paused",
       message:
-        "This agent session is paused: the person who started it cannot use its vault now. Nothing was sent. It works again when they can. Tell your person.",
+        "This agent session is paused: what started it cannot use its vault now. Nothing was sent. It works again when it can. Tell your person.",
     },
     { error: "throttled", message: "Too many refused tokens from this address." },
     {

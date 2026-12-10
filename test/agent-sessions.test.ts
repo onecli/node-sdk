@@ -2,14 +2,15 @@
 // client's retry options, through the public client against a fetch stub.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentSession, OneCLI, OneCLIApiError, OneCLIError } from "../src/index.js";
-import type { OneCLIOptions, ResponseInfo, StartAgentSessionInput } from "../src/index.js";
+import type { OneCLIIdentity, OneCLIOptions, ResponseInfo, StartAgentSessionInput } from "../src/index.js";
 import { jsonAnswer, recordFetch, type Answer, type RecordedCall } from "./helpers/record.js";
-import { accessRequest, errorBody, startedSession, tokenOf } from "./helpers/session.js";
+import { accessRequest, authKeyOf, errorBody, startedSession, tokenOf } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
 const KEY = ["oc", "key", "sessionstest0123456789"].join("_");
 const TOKEN = tokenOf("sessionstest0123456789");
+const AUTH_KEY = authKeyOf("sessionstest0123456789");
 
 const started = startedSession(TOKEN, { gateway: { address: "gw.test:443", scheme: "https" } });
 const { token: _never, gateway: _gateway, ...details } = started;
@@ -37,6 +38,7 @@ const line = (call: RecordedCall): string => {
 };
 
 const owner = (options: OneCLIOptions = {}): OneCLI => new OneCLI({ key: KEY, url: URL_, ...options });
+const identity = (): OneCLIIdentity => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 
 /** Answer the queued responses in order, then fail the test's call. */
 const inOrder = (...answers: Array<Response | Answer>): Answer => {
@@ -54,7 +56,7 @@ const caught = async (work: Promise<unknown>): Promise<unknown> => work.then(() 
 const loose = (input: unknown): StartAgentSessionInput => JSON.parse(JSON.stringify(input));
 
 beforeEach(() => {
-  for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
+  for (const v of ["ONECLI_API_KEY", "ONECLI_AUTH_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
     vi.stubEnv(v, "");
   }
 });
@@ -276,6 +278,112 @@ describe("agentSessions.create", () => {
   });
 });
 
+describe("agentSessions.create on the identity part", () => {
+  const byIdentity = startedSession(TOKEN, {
+    gateway: { address: "gw.test:443", scheme: "https" },
+    startedBy: {
+      via: "identity",
+      person: null,
+      keyName: null,
+      yourKey: null,
+      identity: { id: "idn_1", name: "nightly-ci", kind: "vault", paused: false, deleted: false },
+    },
+  });
+
+  it("starts with no vault named: a vault's identity has one, and the server picks it", async () => {
+    const calls = recordFetch(inOrder(jsonAnswer(201, byIdentity)));
+    const session = await identity().agentSessions.create({ services: "all", name: "nightly" });
+    expect(calls.map(line)).toEqual(["POST /v2/agent-sessions"]);
+    expect(calls[0]?.body).toEqual({ services: "all", name: "nightly" });
+    expect(calls[0]?.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
+    expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
+    expect(session).toBeInstanceOf(AgentSession);
+    expect(session.startedBy.identity).toEqual({ id: "idn_1", name: "nightly-ci", kind: "vault", paused: false, deleted: false });
+  });
+
+  it("sends the vault that was given, by id or by name: a computer names one", async () => {
+    const calls = recordFetch(() => jsonAnswer(201, byIdentity));
+    await identity().agentSessions.create({ vaultId: "vlt_1", services: ["svc_1"] });
+    await identity().agentSessions.create({ vaultName: "Production", services: "all" });
+    expect(calls.map((c) => c.body)).toEqual([
+      { vaultId: "vlt_1", services: ["svc_1"] },
+      { vaultName: "Production", services: "all" },
+    ]);
+  });
+
+  it("refuses both a vaultId and a vaultName before any call", async () => {
+    const calls = recordFetch();
+    const error = await caught(identity().agentSessions.create(loose({ vaultId: "v", vaultName: "n", services: "all" })));
+    expect(error).toMatchObject({ message: "agentSessions.create takes a vaultId or a vaultName, not both." });
+    expect(calls).toEqual([]);
+  });
+
+  it.each([{ vaultId: "" }, { vaultName: "" }, { vaultId: 7 }, { vaultId: null }, { vaultId: "", vaultName: "" }])(
+    "refuses a vault that is given and names nothing (%j): only both left out means its own vault",
+    async (vault) => {
+      const calls = recordFetch();
+      const error = await caught(identity().agentSessions.create(loose({ ...vault, services: "all" })));
+      expect(error).toBeInstanceOf(OneCLIError);
+      expect(error).toMatchObject({
+        message:
+          "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the identity's own vault.",
+      });
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["no body", (): Response => new Response(null, { status: 201 }), "OneCLI answered with no body."],
+    ["a body that is not JSON", (): Response => new Response("<html>", { status: 201 }), "OneCLI answered with a body that is not JSON."],
+  ])("a 2xx answer with %s says a session may have started", async (_, answer, words) => {
+    const calls = recordFetch(answer);
+    const error = await caught(identity().agentSessions.create({ services: "all" }));
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(String(error)).toContain(`${words} The call may have run: a session may have started.`);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("the owner part still refuses a start with no vault, before any call", async () => {
+    const calls = recordFetch();
+    const error = await caught(owner().agentSessions.create(loose({ services: "all" })));
+    expect(error).toMatchObject({ message: "agentSessions.create needs a vaultId or a vaultName, and not both." });
+    expect(calls).toEqual([]);
+  });
+
+  it("is never sent twice when the answer is lost, and ends its session with the auth key", async () => {
+    let tries = 0;
+    const calls = recordFetch((call) => {
+      if (call.method === "DELETE") return jsonAnswer(204, null);
+      tries += 1;
+      if (tries === 1) throw new TypeError("fetch failed");
+      return jsonAnswer(201, byIdentity);
+    });
+    const error = await caught(identity().agentSessions.create({ services: "all" }));
+    expect(String(error)).toContain("The call may have run: a session may have started.");
+    expect(calls).toHaveLength(1);
+    const session = await identity().agentSessions.create({ services: "all" });
+    await session.end();
+    expect(calls.map(line)).toEqual(["POST /v2/agent-sessions", "POST /v2/agent-sessions", "DELETE /v2/agent-sessions/ses_1"]);
+    expect(calls[2]?.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
+  });
+
+  it("passes on the server's 403 for a paused identity and 404 for a vault it does not reach", async () => {
+    recordFetch(
+      inOrder(
+        jsonAnswer(403, { error: { code: "forbidden", message: "This identity is paused.", details: [{ field: "", issue: "identity_paused", message: "Paused." }], requestId: null } }),
+        jsonAnswer(404, errorBody("not_found")),
+      ),
+    );
+    const paused = await caught(identity().agentSessions.create({ services: "all" }));
+    expect(paused).toBeInstanceOf(OneCLIApiError);
+    expect(paused).toMatchObject({ statusCode: 403, code: "forbidden", details: [{ issue: "identity_paused" }] });
+    await expect(identity().agentSessions.create({ vaultId: "vlt_other", services: "all" })).rejects.toMatchObject({
+      statusCode: 404,
+      code: "not_found",
+    });
+  });
+});
+
 describe("the session's end, after agentSessions.create", () => {
   it("ends this session with the key, once, however often it is called", async () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started), jsonAnswer(204, null)));
@@ -313,16 +421,19 @@ describe("the session's end, after agentSessions.create", () => {
 
 describe("agentSessions: list, get, rename, extend, services, end", () => {
   it("lists with its filters and walks every page", async () => {
-    const calls = recordFetch(inOrder(page([details], "c2"), page([details], "c2"), page([details])));
+    const calls = recordFetch(inOrder(page([details], "c2"), page([details], "c2"), page([details]), page([])));
     const sessions = owner().agentSessions;
     await sessions.list({ vault: "vlt_1", q: "box", service: "svc_1", status: "live", limit: 5 });
     const ids: string[] = [];
     for await (const session of sessions.iterate({ status: "ended" })) ids.push(session.id);
     expect(ids).toEqual(["ses_1", "ses_1"]);
+    await sessions.list({ identity: "idn_1", status: "live" });
     expect(calls.map(line)).toEqual([
       "GET /v2/agent-sessions?vault=vlt_1&q=box&service=svc_1&status=live&limit=5",
       "GET /v2/agent-sessions?status=ended",
       "GET /v2/agent-sessions?status=ended&cursor=c2",
+      // Only what one identity started.
+      "GET /v2/agent-sessions?identity=idn_1&status=live",
     ]);
   });
 

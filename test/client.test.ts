@@ -6,6 +6,7 @@ import {
   OneCLIAgentSession,
   OneCLIApiError,
   OneCLIError,
+  OneCLIIdentity,
   OneCLIRequestError,
   SDK_VERSION,
 } from "../src/index.js";
@@ -15,6 +16,7 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 
 const KEY = "oc_key_ownersecret0123456789";
 const TOKEN = "oc_agent_sessionsecret0123456789";
+const AUTH_KEY = ["oc", "auth", "identitysecret0123456789"].join("_");
 const URL_ = "https://api.test";
 
 interface Call {
@@ -40,7 +42,7 @@ const answer = (...r: Array<Response | ((c: Call) => Response)>): void => {
 beforeEach(() => {
   calls = [];
   answers = [];
-  for (const v of ["ONECLI_API_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
+  for (const v of ["ONECLI_API_KEY", "ONECLI_AUTH_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
     vi.stubEnv(v, "");
   }
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -65,6 +67,7 @@ afterEach(() => {
 
 const owner = () => new OneCLI({ key: KEY, url: URL_ });
 const session = () => OneCLI.agentSession({ token: TOKEN, url: URL_ });
+const identity = () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 
 const vault = {
   id: "v1", name: "Prod", slug: null, logoUrl: null, sessionCount: 0, serviceCount: 0,
@@ -88,19 +91,104 @@ describe("the client header", () => {
   });
 
   it("sends the bearer of the part, and none on public calls", async () => {
-    answer(json(200, vault), json(200, self), json(200, { status: "ok", version: "x", timestamp: "t" }));
+    answer(json(200, vault), json(200, self), json(200, { status: "ok", version: "x", timestamp: "t" }), json(200, vault));
     await owner().vaults.get("v1");
     await session().status();
     await owner().health();
+    await identity().vaults.get("v1");
     expect(calls[0]?.headers.authorization).toBe(`Bearer ${KEY}`);
     expect(calls[1]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
     expect(calls[2]?.headers.authorization).toBeUndefined();
+    expect(calls[3]?.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
   });
 });
 
 describe("the wrong key fails at once", () => {
   it("the owner part refuses an agent session's token", () => {
     expect(() => new OneCLI({ key: TOKEN })).toThrow(/OneCLI\.agentSession\(\)/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("the owner part refuses an identity's auth key, and names the identity part", () => {
+    expect(() => new OneCLI({ key: AUTH_KEY })).toThrow(
+      "This is an identity's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
+    );
+    vi.stubEnv("ONECLI_API_KEY", AUTH_KEY);
+    expect(() => new OneCLI()).toThrow(/OneCLI\.identity\(\)/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([KEY, "some-other-word", `oc_${"0123456789abcdef".repeat(4)}`])("the identity part refuses %s", (authKey) => {
+    expect(() => OneCLI.identity({ authKey })).toThrow(
+      "OneCLI.identity() needs an identity's auth key (oc_auth_...). For a managing key use new OneCLI({ key }).",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("the identity part refuses an agent session's token, and names the session's own part", () => {
+    expect(() => OneCLI.identity({ authKey: TOKEN })).toThrow(
+      "This is an agent session's token. Use OneCLI.agentSession() for the session's own part. OneCLI.identity({ authKey }) needs an identity's auth key (oc_auth_...).",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "", "   "])("the identity part needs an auth key: %j is none", (authKey) => {
+    expect(() => OneCLI.identity({ authKey })).toThrow(
+      "No auth key: pass one to OneCLI.identity({ authKey }) or set ONECLI_AUTH_KEY.",
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  // A caller with no type checker: a secret file read as bytes, a number.
+  it.each([
+    ["key", (value: never) => new OneCLI({ key: value })],
+    ["authKey", (value: never) => OneCLI.identity({ authKey: value })],
+    ["token", (value: never) => OneCLI.agentSession({ token: value })],
+  ])("%s that is not text is refused with the package's own error", (name, make) => {
+    const wrong: Array<[unknown, string]> = [[Buffer.from(AUTH_KEY), "object"], [7, "number"], [true, "boolean"]];
+    for (const [value, kind] of wrong) {
+      let error: unknown;
+      try {
+        make(value as never);
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(OneCLIError);
+      expect(error).toMatchObject({ message: `${name} must be a string, not ${kind}.` });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("the session's own part refuses an identity's auth key", () => {
+    expect(() => OneCLI.agentSession({ token: AUTH_KEY })).toThrow(/an agent session's token \(oc_agent_\.\.\.\)/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("the identity part reads its auth key and its address from the environment", async () => {
+    vi.stubEnv("ONECLI_AUTH_KEY", AUTH_KEY);
+    vi.stubEnv("ONECLI_API_HOST", "https://host.test");
+    answer(json(200, {}), json(200, {}), json(200, {}));
+    expect(OneCLI.identity()).toBeInstanceOf(OneCLIIdentity);
+    // ONECLI_API_HOST is what the CLI on the same machine reads.
+    await OneCLI.identity().me();
+    // ONECLI_URL wins over it, and the option over both.
+    vi.stubEnv("ONECLI_URL", URL_);
+    await OneCLI.identity().me();
+    await OneCLI.identity({ url: "https://option.test" }).me();
+    expect(calls.map((c) => c.url)).toEqual([
+      "https://host.test/v2/identity",
+      `${URL_}/v2/identity`,
+      "https://option.test/v2/identity",
+    ]);
+    for (const c of calls) expect(c.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
+  });
+
+  it("the owner part never reads ONECLI_AUTH_KEY, and the identity part never reads ONECLI_API_KEY", async () => {
+    vi.stubEnv("ONECLI_AUTH_KEY", AUTH_KEY);
+    await expect(new OneCLI({ url: URL_ }).vaults.list()).rejects.toThrow(/^No key/);
+    vi.stubEnv("ONECLI_AUTH_KEY", "");
+    vi.stubEnv("ONECLI_API_KEY", KEY);
+    expect(() => OneCLI.identity()).toThrow(/^No auth key/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -265,11 +353,12 @@ describe("errors", () => {
 });
 
 describe("no key, token or proxy URL with a token leaks", () => {
-  const secrets = [KEY, TOKEN, "oc_agent_fromserver", "s3cretpass"];
+  const secrets = [KEY, TOKEN, AUTH_KEY, "oc_agent_fromserver", "s3cretpass"];
   const leaks = (text: string) => secrets.filter((s) => text.includes(s));
 
   it("from a client's toString, toJSON or inspect", () => {
-    for (const c of [owner(), session()]) {
+    expect(JSON.stringify(identity())).toBe(JSON.stringify({ part: "identity", url: URL_ }));
+    for (const c of [owner(), session(), identity()]) {
       expect(leaks(JSON.stringify(c))).toEqual([]);
       expect(leaks(String(c))).toEqual([]);
       expect(leaks(inspect(c, { depth: 10, showHidden: true }))).toEqual([]);
@@ -277,11 +366,13 @@ describe("no key, token or proxy URL with a token leaks", () => {
   });
 
   it("from an error that echoes a token or a proxy URL", async () => {
-    const msg = `bad ${TOKEN} via http://x:oc_agent_fromserver@gw:10255 and https://u:s3cretpass@h`;
-    answer(json(400, { error: { code: "bad_request", message: msg, details: [], requestId: null } }), json(400, { error: { code: "bad_request", message: msg, details: [], requestId: null } }));
+    const msg = `bad ${TOKEN} and ${AUTH_KEY} via http://x:oc_agent_fromserver@gw:10255 and https://u:s3cretpass@h`;
+    const bad = (): Response => json(400, { error: { code: "bad_request", message: msg, details: [], requestId: null } });
+    answer(bad(), bad(), bad());
     const errs = [
       await session().status().catch((x: unknown) => x),
       await owner().skill().catch((x: unknown) => x),
+      await identity().me().catch((x: unknown) => x),
     ] as Error[];
     for (const e of errs) {
       expect(leaks(e.message)).toEqual([]);
@@ -293,10 +384,22 @@ describe("no key, token or proxy URL with a token leaks", () => {
   });
 
   it("from the wrong-key error", () => {
-    try {
-      new OneCLI({ key: TOKEN });
-    } catch (e) {
-      expect(leaks(String(e))).toEqual([]);
+    const wrong = [
+      () => new OneCLI({ key: TOKEN }),
+      () => new OneCLI({ key: AUTH_KEY }),
+      () => OneCLI.identity({ authKey: KEY }),
+      () => OneCLI.identity({ authKey: TOKEN }),
+      () => OneCLI.identity({ authKey: `${AUTH_KEY}-tail` }),
+    ];
+    for (const make of wrong) {
+      let error: unknown;
+      try {
+        make();
+      } catch (e) {
+        error = e;
+      }
+      expect(error).toBeInstanceOf(OneCLIError);
+      expect(leaks(`${String(error)} ${inspect(error)}`)).toEqual([]);
     }
   });
 });
@@ -307,6 +410,8 @@ describe("keys, org rules, activity and usage", () => {
     answer(
       json(200, { data: [], nextCursor: null }),
       json(200, { id: "k1" }),
+      json(204, null),
+      json(204, null),
       json(204, null),
       json(200, { data: [rule], nextCursor: null }),
       json(201, rule),
@@ -319,6 +424,8 @@ describe("keys, org rules, activity and usage", () => {
     await oc.keys.list({ limit: 2 });
     await oc.keys.get("k1");
     await oc.keys.revoke("k1");
+    await oc.keys.revoke("k1", { revokeAuthKeys: true });
+    await oc.keys.revoke("k1", { revokeAuthKeys: false });
     expect(await oc.orgRules.list()).toEqual([rule]);
     await oc.orgRules.create({ name: "Block", action: "block", targets: [{ kind: "network", hostPattern: "x.test" }] }, { idempotencyKey: "i" });
     await oc.orgRules.update("r1", { enabled: false });
@@ -329,6 +436,9 @@ describe("keys, org rules, activity and usage", () => {
       `GET ${URL_}/v2/keys?limit=2`,
       `GET ${URL_}/v2/keys/k1`,
       `DELETE ${URL_}/v2/keys/k1`,
+      // The auth keys the key made keep working unless the caller says otherwise.
+      `DELETE ${URL_}/v2/keys/k1?revokeAuthKeys=true`,
+      `DELETE ${URL_}/v2/keys/k1`,
       `GET ${URL_}/v2/org/rules`,
       `POST ${URL_}/v2/org/rules`,
       `PATCH ${URL_}/v2/org/rules/r1`,
@@ -336,7 +446,7 @@ describe("keys, org rules, activity and usage", () => {
       `GET ${URL_}/v2/activity?session=s1&result=blocked&from=2026-01-01T00%3A00%3A00.000Z`,
       `GET ${URL_}/v2/usage?days=14&vault=v1&session=s1`,
     ]);
-    expect(calls[4]?.headers["idempotency-key"]).toBe("i");
+    expect(calls[6]?.headers["idempotency-key"]).toBe("i");
   });
 });
 
@@ -387,10 +497,12 @@ describe("what the package exports", () => {
       "AgentSession",
       "AgentSessionRequest",
       "CLIENT_HEADER",
+      "CreatedAuthKey",
       "OneCLI",
       "OneCLIAgentSession",
       "OneCLIApiError",
       "OneCLIError",
+      "OneCLIIdentity",
       "OneCLIRequestError",
       "SDK_VERSION",
       "SERVICES_HEADER",

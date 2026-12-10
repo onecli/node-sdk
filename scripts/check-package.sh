@@ -87,11 +87,15 @@ install "$tmp/no-node-types"
     const sdk = require("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("require: OneCLI is not a function");
     if (typeof sdk.AgentSession !== "function") throw new Error("require: AgentSession is not a function");
+    if (typeof sdk.OneCLIIdentity !== "function") throw new Error("require: OneCLIIdentity is not a function");
+    if (typeof sdk.CreatedAuthKey !== "function") throw new Error("require: CreatedAuthKey is not a function");
   '
   node --input-type=module -e '
     const sdk = await import("@onecli-sh/sdk");
     if (typeof sdk.OneCLI !== "function") throw new Error("import: OneCLI is not a function");
     if (typeof sdk.AgentSession !== "function") throw new Error("import: AgentSession is not a function");
+    if (typeof sdk.OneCLIIdentity !== "function") throw new Error("import: OneCLIIdentity is not a function");
+    if (typeof sdk.CreatedAuthKey !== "function") throw new Error("import: CreatedAuthKey is not a function");
   '
   # Tools read a package's version this way. An exports map hides the file unless it lists it.
   node -e '
@@ -99,7 +103,7 @@ install "$tmp/no-node-types"
     if (pkg.name !== "@onecli-sh/sdk" || typeof pkg.version !== "string") throw new Error("require: package.json is not readable");
   '
 )
-echo "load: require and import both give OneCLI and AgentSession, and package.json can be read"
+echo "load: require and import both give OneCLI, AgentSession, OneCLIIdentity and CreatedAuthKey, and package.json can be read"
 
 # The type files and the code must agree on what is a value. A name the types
 # export as a value and the code lacks type-checks and is undefined when run.
@@ -124,8 +128,8 @@ echo "exports: the type files and the code export the same values"
 # 5. Type-check a consumer file, with the library's own types checked too.
 consumer() {
   cat << 'EOF'
-import { AgentSession, OneCLI, OneCLIAgentSession, OneCLIApiError } from "@onecli-sh/sdk";
-import type { AccessRequest, AgentSessionDetails, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
+import { AgentSession, CreatedAuthKey, OneCLI, OneCLIAgentSession, OneCLIApiError, OneCLIIdentity } from "@onecli-sh/sdk";
+import type { AccessRequest, AgentSessionDetails, Identity, IdentitySelf, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
 declare const token: string;
@@ -145,6 +149,18 @@ export const run = async (): Promise<string[]> => {
     throw error;
   }
   return [...page.data.map((vault) => vault.name), read.id, self.vault.id, asked.url];
+};
+
+// The identity part, and the owner part's identities and auth keys.
+export const identities = async (authKey: string): Promise<string[]> => {
+  const identity: OneCLIIdentity = OneCLI.identity({ authKey });
+  const me: IdentitySelf = await identity.me();
+  const session: AgentSession = await identity.agentSessions.create({ services: "all" });
+  const onecli = new OneCLI({ key });
+  const computers: Page<Identity> = await onecli.identities.list("v1", { kind: "computer" });
+  const made: CreatedAuthKey = await onecli.authKeys.create(me.identity.id, { name: "runner", expiresInDays: 30 });
+  await onecli.authKeys.revoke(me.identity.id, made.id, { endSessions: true });
+  return [session.id, made.key, made.expiresAt, ...computers.data.map((computer) => computer.name)];
 };
 
 // The sandbox flow, in a project whose own lib is plain ES2022.

@@ -11,17 +11,21 @@ import {
   type ResponseInfo,
   seg,
 } from "./http.js";
-import { assertSessionToken, assertOwnerKey } from "./keys.js";
+import { assertAuthKey, assertSessionToken, assertOwnerKey } from "./keys.js";
 import { MAX_TTL_SECONDS } from "./lifetime.js";
 import {
   AccessRequests,
   Activities,
   AgentSessions,
   Approvals,
+  AuthKeys,
+  Identities,
   Keys,
   OrgRules,
   paginate,
+  ServiceReads,
   Services,
+  VaultReads,
   Vaults,
 } from "./owner.js";
 import { DEFAULT_MAX_RETRIES } from "./retry.js";
@@ -34,12 +38,14 @@ import type {
   OwnService,
   AgentSessionSelf,
   Health,
+  IdentitySelf,
+  IdentityStartAgentSessionInput,
   Page,
   PageOptions,
   RequestSessionInput,
 } from "./v2/types.js";
 
-/** Options both parts take for how their calls are sent. */
+/** Options every part takes for how its calls are sent. */
 export interface TransportOptions {
   /** Milliseconds one try of a call may take. Default 10000. */
   timeout?: number;
@@ -63,7 +69,7 @@ export interface TransportOptions {
 export interface OneCLIOptions extends TransportOptions {
   /**
    * A managing key (`oc_key_...`). Falls back to `ONECLI_API_KEY`. An agent
-   * session's token is refused.
+   * session's token and an identity's auth key are refused.
    */
   key?: string;
   /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
@@ -74,6 +80,14 @@ export interface OneCLIOptions extends TransportOptions {
 export interface OneCLIAgentSessionOptions extends TransportOptions {
   /** The session's token (`oc_agent_...`). Falls back to `ONECLI_AGENT_TOKEN`. */
   token?: string;
+  /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
+  url?: string;
+}
+
+/** Options of the identity part. */
+export interface OneCLIIdentityOptions extends TransportOptions {
+  /** The identity's auth key (`oc_auth_...`). Falls back to `ONECLI_AUTH_KEY`. */
+  authKey?: string;
   /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
   url?: string;
 }
@@ -316,9 +330,47 @@ export class OneCLIAgentSession {
 }
 
 /**
+ * The identity part: what code can do with an identity's auth key. It starts
+ * agent sessions on the vaults its identity reaches, and reads, changes and
+ * ends the ones it started. It reads those vaults, their services and their
+ * sources, never a value. It can manage nothing: no vault, no service, no
+ * key, and nothing that waits on a person.
+ *
+ * Keep the auth key beside your own code. It never goes into a sandbox:
+ * the sandbox gets the session's `env`, which holds the session's token only.
+ */
+export class OneCLIIdentity {
+  readonly #http: Http;
+  readonly vaults: VaultReads;
+  readonly services: ServiceReads;
+  readonly agentSessions: AgentSessions<IdentityStartAgentSessionInput>;
+
+  constructor(options: OneCLIIdentityOptions = {}) {
+    const authKey = options.authKey ?? env("ONECLI_AUTH_KEY") ?? "";
+    assertAuthKey(authKey);
+    const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
+    this.#http = new Http(url, authKey, settingsOf(options));
+    this.vaults = new VaultReads(this.#http);
+    this.services = new ServiceReads(this.#http);
+    this.agentSessions = new AgentSessions(this.#http, { vaultOptional: true });
+  }
+
+  /**
+   * This identity, its organization and the auth key that called, with the
+   * key's end date. Never the key itself. The vaults it reaches are listed
+   * by `vaults.list()`.
+   */
+  me = (options?: RequestOptions): Promise<IdentitySelf> =>
+    this.#http.json({ method: "GET", path: "/v2/identity", options });
+
+  toJSON = (): object => ({ part: "identity", url: this.#http.baseUrl });
+}
+
+/**
  * The owner part: made with a managing key. It manages vaults, their
- * services, agent sessions, access requests and approvals on `/v2`.
- * `OneCLI.agentSession()` makes the session's own part.
+ * services, identities and their auth keys, agent sessions, access requests
+ * and approvals on `/v2`. `OneCLI.identity()` makes the identity part, and
+ * `OneCLI.agentSession()` the session's own part.
  */
 export class OneCLI {
   readonly #http: Http;
@@ -328,6 +380,8 @@ export class OneCLI {
   readonly accessRequests: AccessRequests;
   readonly approvals: Approvals;
   readonly keys: Keys;
+  readonly identities: Identities;
+  readonly authKeys: AuthKeys;
   readonly orgRules: OrgRules;
   readonly activity: Activities;
 
@@ -342,9 +396,14 @@ export class OneCLI {
     this.accessRequests = new AccessRequests(this.#http);
     this.approvals = new Approvals(this.#http);
     this.keys = new Keys(this.#http);
+    this.identities = new Identities(this.#http);
+    this.authKeys = new AuthKeys(this.#http);
     this.orgRules = new OrgRules(this.#http);
     this.activity = new Activities(this.#http);
   }
+
+  /** The identity part, with the identity's auth key from the options or ONECLI_AUTH_KEY. */
+  static identity = (options: OneCLIIdentityOptions = {}): OneCLIIdentity => new OneCLIIdentity(options);
 
   /** The session's own part, with the session's token from the options or ONECLI_AGENT_TOKEN. */
   static agentSession = (options: OneCLIAgentSessionOptions = {}): OneCLIAgentSession =>

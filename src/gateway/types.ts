@@ -315,7 +315,8 @@ export interface SessionOverError {
 /** 401: a call that waited for approval, or one on a connection that was
  * open when the session was paused. Nothing was sent, and the gateway
  * closes the connection. Do not start a new session: the same token works
- * again when the person who started it can use the vault again. */
+ * again when what started it, a person or an identity, can use the vault
+ * again. */
 export interface SessionPausedError {
   error: "session_paused";
   message: string;
