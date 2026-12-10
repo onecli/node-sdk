@@ -9,6 +9,7 @@
 <p align="center">
   <a href="https://onecli.sh/docs/sdks/node">Documentation</a> &nbsp;|&nbsp;
   <a href="https://onecli.sh">Website</a> &nbsp;|&nbsp;
+  <a href="https://onecli.sh/pricing">Pricing</a> &nbsp;|&nbsp;
   <a href="https://github.com/onecli/node-sdk">GitHub</a>
 </p>
 
