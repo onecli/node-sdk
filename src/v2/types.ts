@@ -67,9 +67,9 @@ export type AgentSessionDetails = S["AgentSession"];
 /**
  * live: its token works. paused: it is not over, but its token does not work
  * now, because its starter can no longer use this vault: a person taken off
- * it, or an identity that is paused. It works again by itself when the
+ * it, or a machine that is paused. It works again by itself when the
  * starter can, and until then it can still be renamed, changed and ended. expired: its end date has passed. ended:
- * someone ended it, its key was revoked, or its identity was deleted.
+ * someone ended it, its key was revoked, its machine was deleted, or its device was signed out.
  */
 export type AgentSessionStatus = S["AgentSession"]["status"];
 /** One thing a session may use: a service of its vault, or a paired password manager. */
@@ -142,7 +142,7 @@ export type AgentSessionLifetime =
  * the vault later is not in the session.
  */
 export type AgentSessionServices = "all" | string[];
-/** No vault named: the session starts on the one vault of a vault's identity. */
+/** No vault named: the session starts on a machine's one vault. */
 export interface AgentSessionOwnVault {
   vaultId?: never;
   vaultName?: never;
@@ -162,8 +162,8 @@ type StartAgentSessionOn<VaultChoice> = AgentSessionLabels &
   };
 export type StartAgentSessionInput = StartAgentSessionOn<AgentSessionVaultChoice>;
 /**
- * A start by the identity part. A vault's identity may leave the vault out:
- * it has one. A computer names one of its person's vaults.
+ * A start by the identity part. A machine may leave the vault out: it has
+ * one. A device names one of its person's vaults.
  */
 export type IdentityStartAgentSessionInput = StartAgentSessionOn<AgentSessionVaultChoice | AgentSessionOwnVault>;
 /** A new end for a live session, counted from now: exactly one of the three. */
@@ -242,32 +242,27 @@ export interface ApprovalList {
 // Keys
 export type Key = S["Key"];
 
-// Identities and their auth keys
+// Machine identities and their auth keys
 /**
- * Something that starts agent sessions with an auth key and can do nothing
- * else. `kind: "vault"`: it belongs to one vault and reaches that vault.
- * `kind: "computer"`: a person's computer, made by `onecli login`, which
- * reaches the vaults its person can use.
+ * A machine identity: it belongs to one vault, reaches that vault and starts
+ * agent sessions there with an auth key. It can do nothing else.
  */
-export type Identity = S["Identity"];
-export type IdentityKind = Identity["kind"];
-export type IdentityInput = S["CreateIdentity"];
+export type Machine = S["Machine"];
+export type MachineInput = S["CreateMachine"];
 /** Any of a new name, a new description, and `paused`. */
-export type IdentityUpdate = S["UpdateIdentity"];
-export interface ListIdentitiesOptions extends PageOptions {
-  /**
-   * vault (the default): the identities that belong to the vault. computer:
-   * the computers of the people who can use the vault.
-   */
-  kind?: IdentityKind;
-}
+export type MachineUpdate = S["UpdateMachine"];
 /** An auth key as the lists show it. Never the key itself. */
 export type AuthKey = S["AuthKey"];
 export type AuthKeyInput = S["CreateAuthKey"];
 /** An auth key as the create call answers it, with the key shown once. */
 export type NewAuthKey = S["CreatedAuthKey"];
-/** What the identity part reads about itself: its identity, its organization and the auth key that called. */
+/**
+ * What the identity part reads about itself: its identity (a `machine` or a
+ * `device`), its organization and the key that called.
+ */
 export type IdentitySelf = S["OwnIdentity"];
+/** `machine`: a vault's machine identity. `device`: a person's device, signed in by `onecli login`. */
+export type IdentityKind = IdentitySelf["identity"]["kind"];
 
 // Organization rules
 export type OrgRule = S["OrgRule"];

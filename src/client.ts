@@ -19,8 +19,8 @@ import {
   AgentSessions,
   Approvals,
   AuthKeys,
-  Identities,
   Keys,
+  Machines,
   OrgRules,
   paginate,
   ServiceReads,
@@ -69,7 +69,8 @@ export interface TransportOptions {
 export interface OneCLIOptions extends TransportOptions {
   /**
    * A managing key (`oc_key_...`). Falls back to `ONECLI_API_KEY`. An agent
-   * session's token and an identity's auth key are refused.
+   * session's token and a machine's auth key are refused. A device key that
+   * may manage acts as its person.
    */
   key?: string;
   /** API base URL. Falls back to `ONECLI_URL`, then `https://api.onecli.sh`. */
@@ -86,7 +87,10 @@ export interface OneCLIAgentSessionOptions extends TransportOptions {
 
 /** Options of the identity part. */
 export interface OneCLIIdentityOptions extends TransportOptions {
-  /** The identity's auth key (`oc_auth_...`). Falls back to `ONECLI_AUTH_KEY`. */
+  /**
+   * A machine identity's auth key (`oc_auth_...`) or a device key
+   * (`oc_device_...`, made by `onecli login`). Falls back to `ONECLI_AUTH_KEY`.
+   */
   authKey?: string;
   /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
   url?: string;
@@ -330,11 +334,11 @@ export class OneCLIAgentSession {
 }
 
 /**
- * The identity part: what code can do with an identity's auth key. It starts
- * agent sessions on the vaults its identity reaches, and reads, changes and
- * ends the ones it started. It reads those vaults, their services and their
- * sources, never a value. It can manage nothing: no vault, no service, no
- * key, and nothing that waits on a person.
+ * The identity part: what code can do with a machine's auth key or a device
+ * key. It starts agent sessions on the vaults its identity reaches, and
+ * reads, changes and ends the ones it started. It reads those vaults, their
+ * services and their sources, never a value. It can manage nothing: no
+ * vault, no service, no key, and nothing that waits on a person.
  *
  * Keep the auth key beside your own code. It never goes into a sandbox:
  * the sandbox gets the session's `env`, which holds the session's token only.
@@ -356,9 +360,9 @@ export class OneCLIIdentity {
   }
 
   /**
-   * This identity, its organization and the auth key that called, with the
-   * key's end date. Never the key itself. The vaults it reaches are listed
-   * by `vaults.list()`.
+   * This identity (`kind` is `machine` or `device`), its organization and
+   * the key that called, with the key's end date. Never the key itself. The
+   * vaults it reaches are listed by `vaults.list()`.
    */
   me = (options?: RequestOptions): Promise<IdentitySelf> =>
     this.#http.json({ method: "GET", path: "/v2/identity", options });
@@ -368,7 +372,7 @@ export class OneCLIIdentity {
 
 /**
  * The owner part: made with a managing key. It manages vaults, their
- * services, identities and their auth keys, agent sessions, access requests
+ * services, machine identities and their auth keys, agent sessions, access requests
  * and approvals on `/v2`. `OneCLI.identity()` makes the identity part, and
  * `OneCLI.agentSession()` the session's own part.
  */
@@ -380,7 +384,7 @@ export class OneCLI {
   readonly accessRequests: AccessRequests;
   readonly approvals: Approvals;
   readonly keys: Keys;
-  readonly identities: Identities;
+  readonly machines: Machines;
   readonly authKeys: AuthKeys;
   readonly orgRules: OrgRules;
   readonly activity: Activities;
@@ -396,13 +400,13 @@ export class OneCLI {
     this.accessRequests = new AccessRequests(this.#http);
     this.approvals = new Approvals(this.#http);
     this.keys = new Keys(this.#http);
-    this.identities = new Identities(this.#http);
+    this.machines = new Machines(this.#http);
     this.authKeys = new AuthKeys(this.#http);
     this.orgRules = new OrgRules(this.#http);
     this.activity = new Activities(this.#http);
   }
 
-  /** The identity part, with the identity's auth key from the options or ONECLI_AUTH_KEY. */
+  /** The identity part, with a machine's auth key or a device key from the options or ONECLI_AUTH_KEY. */
   static identity = (options: OneCLIIdentityOptions = {}): OneCLIIdentity => new OneCLIIdentity(options);
 
   /** The session's own part, with the session's token from the options or ONECLI_AGENT_TOKEN. */

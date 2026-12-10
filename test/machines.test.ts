@@ -1,16 +1,16 @@
-// identities and authKeys on the owner part, and the identity part's own
+// machines and authKeys on the owner part, and the identity part's own
 // calls, through the public client against a fetch stub.
 import { inspect } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreatedAuthKey, OneCLI, OneCLIApiError, OneCLIError } from "../src/index.js";
 import type { OneCLIIdentity, RequestOptions } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
-import { authKey, authKeyOf, errorBody, identity, identitySelf } from "./helpers/session.js";
+import { authKey, authKeyOf, errorBody, identitySelf, machine } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
-const KEY = ["oc", "key", "identitiestest0123456789"].join("_");
-const AUTH_KEY = authKeyOf("identitiestest0123456789");
+const KEY = ["oc", "key", "machinestest0123456789"].join("_");
+const AUTH_KEY = authKeyOf("machinestest0123456789");
 
 const page = (data: unknown[], nextCursor: string | null = null): Response => jsonAnswer(200, { data, nextCursor });
 
@@ -31,7 +31,7 @@ const drain = async (walk: AsyncIterable<unknown>): Promise<void> => {
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const MAY_HAVE_RUN =
-  "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
+  "The call may have run: an auth key may have been made. List the machine's auth keys with authKeys.list(machineId) and revoke the one with your name with authKeys.revoke(machineId, keyId).";
 
 beforeEach(() => {
   for (const v of ["ONECLI_API_KEY", "ONECLI_AUTH_KEY", "ONECLI_URL", "ONECLI_AGENT_TOKEN", "ONECLI_API_HOST"]) {
@@ -44,24 +44,18 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-describe("identities", () => {
-  it("lists a vault's identities, or the computers of its people, and walks every page", async () => {
-    const calls = recordFetch((call) => (call.query.cursor === undefined && call.query.limit === undefined ? page([identity()], "c2") : page([identity()])));
-    const identities = owner().identities;
-    expect((await identities.list("vlt_1", { limit: 5 })).data).toEqual([identity()]);
-    await identities.list("vlt_1", { kind: "computer", limit: 5, cursor: "c9" });
+describe("machines", () => {
+  it("lists a vault's machines and walks every page", async () => {
+    const calls = recordFetch((call) => (call.query.cursor === undefined && call.query.limit === undefined ? page([machine()], "c2") : page([machine()])));
+    const machines = owner().machines;
+    expect((await machines.list("vlt_1", { limit: 5, cursor: "c9" })).data).toEqual([machine()]);
     const names: string[] = [];
-    for await (const one of identities.iterate("vlt_1", { kind: "computer" })) names.push(one.name);
+    for await (const one of machines.iterate("vlt_1")) names.push(one.name);
     expect(names).toEqual(["nightly-ci", "nightly-ci"]);
-    for await (const one of identities.iterate("vlt_1", { limit: 2 })) names.push(one.name);
     expect(calls.map(line)).toEqual([
-      // No kind sent: the server lists the vault's own identities.
-      "GET /v2/vaults/vlt_1/identities?limit=5",
-      "GET /v2/vaults/vlt_1/identities?kind=computer&limit=5&cursor=c9",
-      "GET /v2/vaults/vlt_1/identities?kind=computer",
-      "GET /v2/vaults/vlt_1/identities?kind=computer&cursor=c2",
-      // The page size of a walk is the caller's.
-      "GET /v2/vaults/vlt_1/identities?limit=2",
+      "GET /v2/vaults/vlt_1/machines?limit=5&cursor=c9",
+      "GET /v2/vaults/vlt_1/machines",
+      "GET /v2/vaults/vlt_1/machines?cursor=c2",
     ]);
   });
 
@@ -69,51 +63,51 @@ describe("identities", () => {
     let tries = 0;
     const calls = recordFetch(() => {
       tries += 1;
-      return tries === 1 ? jsonAnswer(503, errorBody("unavailable")) : jsonAnswer(201, identity());
+      return tries === 1 ? jsonAnswer(503, errorBody("unavailable")) : jsonAnswer(201, machine());
     });
     vi.spyOn(Math, "random").mockReturnValue(0);
-    const made = await owner().identities.create("vlt_1", { name: "nightly-ci", description: "The nightly run." });
-    expect(made).toEqual(identity());
-    expect(calls.map(line)).toEqual(["POST /v2/vaults/vlt_1/identities", "POST /v2/vaults/vlt_1/identities"]);
+    const made = await owner().machines.create("vlt_1", { name: "nightly-ci", description: "The nightly run." });
+    expect(made).toEqual(machine());
+    expect(calls.map(line)).toEqual(["POST /v2/vaults/vlt_1/machines", "POST /v2/vaults/vlt_1/machines"]);
     expect(calls[0]?.body).toEqual({ name: "nightly-ci", description: "The nightly run." });
     expect(calls[0]?.headers["idempotency-key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(calls[1]?.headers["idempotency-key"]).toBe(calls[0]?.headers["idempotency-key"]);
   });
 
   it("sends a caller's own idempotencyKey", async () => {
-    const calls = recordFetch(() => jsonAnswer(201, identity()));
-    await owner().identities.create("vlt_1", { name: "nightly-ci" }, { idempotencyKey: "mine" });
+    const calls = recordFetch(() => jsonAnswer(201, machine()));
+    await owner().machines.create("vlt_1", { name: "nightly-ci" }, { idempotencyKey: "mine" });
     expect(calls[0]?.headers["idempotency-key"]).toBe("mine");
   });
 
   it("reads, renames, pauses, turns on and deletes one", async () => {
-    const calls = recordFetch((call) => (call.method === "DELETE" ? jsonAnswer(204, null) : jsonAnswer(200, identity({ paused: true }))));
-    const identities = owner().identities;
-    await identities.get("idn_1");
-    expect((await identities.update("idn_1", { paused: true })).paused).toBe(true);
-    await identities.update("idn_1", { name: "ci", description: null, paused: false });
-    expect(await identities.delete("idn_1")).toBeUndefined();
+    const calls = recordFetch((call) => (call.method === "DELETE" ? jsonAnswer(204, null) : jsonAnswer(200, machine({ paused: true }))));
+    const machines = owner().machines;
+    await machines.get("idn_1");
+    expect((await machines.update("idn_1", { paused: true })).paused).toBe(true);
+    await machines.update("idn_1", { name: "ci", description: null, paused: false });
+    expect(await machines.delete("idn_1")).toBeUndefined();
     expect(calls.map(line)).toEqual([
-      "GET /v2/identities/idn_1",
-      "PATCH /v2/identities/idn_1",
-      "PATCH /v2/identities/idn_1",
-      "DELETE /v2/identities/idn_1",
+      "GET /v2/machines/idn_1",
+      "PATCH /v2/machines/idn_1",
+      "PATCH /v2/machines/idn_1",
+      "DELETE /v2/machines/idn_1",
     ]);
     expect(calls[1]?.body).toEqual({ paused: true });
     expect(calls[2]?.body).toEqual({ name: "ci", description: null, paused: false });
     expect(calls[3]?.body).toBeUndefined();
   });
 
-  it("passes on the server's answers: a taken name, and a computer a vault manager may not change", async () => {
+  it("passes on the server's answers: a taken name, and a machine a vault manager may not change", async () => {
     recordFetch((call) =>
       call.method === "POST"
         ? jsonAnswer(409, { error: { code: "conflict", message: "Taken.", details: [{ field: "name", issue: "name_taken", message: "Taken." }], requestId: null } })
         : jsonAnswer(403, errorBody("forbidden")),
     );
-    const taken = await caught(owner().identities.create("vlt_1", { name: "nightly-ci" }));
+    const taken = await caught(owner().machines.create("vlt_1", { name: "nightly-ci" }));
     expect(taken).toBeInstanceOf(OneCLIApiError);
     expect(taken).toMatchObject({ statusCode: 409, code: "conflict", details: [{ issue: "name_taken" }] });
-    await expect(owner().identities.update("idn_2", { paused: true })).rejects.toMatchObject({ statusCode: 403 });
+    await expect(owner().machines.update("idn_2", { paused: true })).rejects.toMatchObject({ statusCode: 403 });
   });
 
   it("refuses an empty id before any call", async () => {
@@ -123,11 +117,11 @@ describe("identities", () => {
     await expect(oc.authKeys.create("", { name: "x" })).rejects.toThrow("An id is required.");
     expect(() => oc.authKeys.revoke("", "ak_1")).toThrow("An id is required.");
     await expect(drain(oc.authKeys.iterate(""))).rejects.toThrow("An id is required.");
-    expect(() => oc.identities.list("")).toThrow("An id is required.");
-    expect(() => oc.identities.create("", { name: "x" })).toThrow("An id is required.");
-    expect(() => oc.identities.get("")).toThrow("An id is required.");
-    expect(() => oc.identities.update("..", { paused: true })).toThrow("An id cannot be . or ..");
-    expect(() => oc.identities.delete("")).toThrow("An id is required.");
+    expect(() => oc.machines.list("")).toThrow("An id is required.");
+    expect(() => oc.machines.create("", { name: "x" })).toThrow("An id is required.");
+    expect(() => oc.machines.get("")).toThrow("An id is required.");
+    expect(() => oc.machines.update("..", { paused: true })).toThrow("An id cannot be . or ..");
+    expect(() => oc.machines.delete("")).toThrow("An id is required.");
     expect(() => oc.authKeys.list("")).toThrow("An id is required.");
     expect(() => oc.authKeys.revoke("idn_1", "")).toThrow("An id is required.");
     expect(calls).toEqual([]);
@@ -137,7 +131,7 @@ describe("identities", () => {
 describe("authKeys", () => {
   const created = { ...authKey(), key: AUTH_KEY };
 
-  it("lists an identity's auth keys, never the key itself, and walks every page", async () => {
+  it("lists a machine's auth keys, never the key itself, and walks every page", async () => {
     const calls = recordFetch((call) => (call.query.cursor === undefined && call.query.limit === undefined ? page([authKey()], "c2") : page([authKey({ id: "ak_2" })])));
     const keys = owner().authKeys;
     await keys.list("idn_1", { limit: 2 });
@@ -145,9 +139,9 @@ describe("authKeys", () => {
     for await (const key of keys.iterate("idn_1")) ids.push(key.id);
     expect(ids).toEqual(["ak_1", "ak_2"]);
     expect(calls.map(line)).toEqual([
-      "GET /v2/identities/idn_1/auth-keys?limit=2",
-      "GET /v2/identities/idn_1/auth-keys",
-      "GET /v2/identities/idn_1/auth-keys?cursor=c2",
+      "GET /v2/machines/idn_1/auth-keys?limit=2",
+      "GET /v2/machines/idn_1/auth-keys",
+      "GET /v2/machines/idn_1/auth-keys?cursor=c2",
     ]);
   });
 
@@ -157,7 +151,7 @@ describe("authKeys", () => {
     expect(made).toBeInstanceOf(CreatedAuthKey);
     expect(made.key).toBe(AUTH_KEY);
     expect(made).toMatchObject({ id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z", lastUsedAt: null });
-    expect(calls.map(line)).toEqual(["POST /v2/identities/idn_1/auth-keys"]);
+    expect(calls.map(line)).toEqual(["POST /v2/machines/idn_1/auth-keys"]);
     expect(calls[0]?.body).toEqual({ name: "runner", expiresInDays: 30 });
   });
 
@@ -219,7 +213,7 @@ describe("authKeys", () => {
 
   it("an answered error says nothing of a lost call, and never holds a key", async () => {
     recordFetch(() =>
-      jsonAnswer(409, { error: { code: "conflict", message: `A computer's auth key is made by onecli login. ${AUTH_KEY}`, details: [], requestId: null } }),
+      jsonAnswer(409, { error: { code: "conflict", message: `Refused. ${AUTH_KEY}`, details: [], requestId: null } }),
     );
     const error = await caught(owner().authKeys.create("idn_1", { name: "runner" }));
     expect(error).toBeInstanceOf(OneCLIApiError);
@@ -250,9 +244,9 @@ describe("authKeys", () => {
     await keys.revoke("idn_1", "ak_1", { endSessions: false });
     await keys.revoke("idn_1", "ak_1", { endSessions: true });
     expect(calls.map(line)).toEqual([
-      "DELETE /v2/identities/idn_1/auth-keys/ak_1",
-      "DELETE /v2/identities/idn_1/auth-keys/ak_1",
-      "DELETE /v2/identities/idn_1/auth-keys/ak_1?endSessions=true",
+      "DELETE /v2/machines/idn_1/auth-keys/ak_1",
+      "DELETE /v2/machines/idn_1/auth-keys/ak_1",
+      "DELETE /v2/machines/idn_1/auth-keys/ak_1?endSessions=true",
     ]);
     // A DELETE carries no body: the option is part of the address.
     for (const call of calls) expect(call.body).toBeUndefined();
@@ -260,11 +254,11 @@ describe("authKeys", () => {
 });
 
 describe("the identity part", () => {
-  it("me answers the identity, its organization and the auth key that called, never the key", async () => {
+  it("me answers the identity, its organization and the key that called, never the key", async () => {
     const calls = recordFetch(() => jsonAnswer(200, identitySelf()));
     const me = await identityPart().me();
     expect(me).toEqual(identitySelf());
-    expect(me.identity.canChange).toBe(false);
+    expect(me.identity.kind).toBe("machine");
     expect(JSON.stringify(me)).not.toContain(AUTH_KEY);
     expect(calls.map(line)).toEqual(["GET /v2/identity"]);
     expect(calls[0]?.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
@@ -306,7 +300,7 @@ describe("the identity part", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("passes on the 403 of a paused identity with its issue", async () => {
+  it("passes on the 403 of a paused machine with its issue", async () => {
     recordFetch(() =>
       jsonAnswer(403, { error: { code: "forbidden", message: "This identity is paused.", details: [{ field: "", issue: "identity_paused", message: "Paused." }], requestId: null } }),
     );
@@ -358,7 +352,7 @@ describe("a delete that is sent again", () => {
   const gone = (): Response => jsonAnswer(404, errorBody("not_found"));
 
   const deletes: Array<[string, (oc: OneCLI) => Promise<void>]> = [
-    ["identities.delete", (oc) => oc.identities.delete("idn_1")],
+    ["machines.delete", (oc) => oc.machines.delete("idn_1")],
     ["authKeys.revoke", (oc) => oc.authKeys.revoke("idn_1", "ak_1", { endSessions: true })],
     ["keys.revoke", (oc) => oc.keys.revoke("k1", { revokeAuthKeys: true })],
   ];
@@ -383,13 +377,13 @@ describe("a delete that is sent again", () => {
 
   it("still fails when only the limiter answered before: that try never ran", async () => {
     const calls = first([() => jsonAnswer(429, errorBody("rate_limited"), { "retry-after": "0" }), gone]);
-    await expect(owner().identities.delete("idn_1")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(owner().machines.delete("idn_1")).rejects.toMatchObject({ statusCode: 404 });
     expect(calls).toHaveLength(2);
   });
 
   it("a read that is sent again and finds nothing still fails: the rule is for a delete", async () => {
     const calls = first([lost, gone]);
-    await expect(owner().identities.get("idn_1")).rejects.toMatchObject({ statusCode: 404 });
+    await expect(owner().machines.get("idn_1")).rejects.toMatchObject({ statusCode: 404 });
     expect(calls).toHaveLength(2);
   });
 
@@ -397,7 +391,7 @@ describe("a delete that is sent again", () => {
     first([lost, gone]);
     const seen: Array<number | null> = [];
     const oc = new OneCLI({ key: KEY, url: URL_, onResponse: (info) => seen.push(info.status) });
-    await oc.identities.delete("idn_1");
+    await oc.machines.delete("idn_1");
     expect(seen).toEqual([null, 404]);
   });
 });
@@ -406,12 +400,12 @@ describe("a delete that is sent again", () => {
 // proven by what the transport does with it, before anything is sent.
 describe("the per-call options of the new calls", () => {
   const calls: Array<[string, (options: RequestOptions) => Promise<unknown>]> = [
-    ["identities.list", (o) => owner().identities.list("vlt_1", {}, o)],
-    ["identities.iterate", (o) => drain(owner().identities.iterate("vlt_1", {}, o))],
-    ["identities.create", (o) => owner().identities.create("vlt_1", { name: "ci" }, o)],
-    ["identities.get", (o) => owner().identities.get("idn_1", o)],
-    ["identities.update", (o) => owner().identities.update("idn_1", { paused: true }, o)],
-    ["identities.delete", (o) => owner().identities.delete("idn_1", o)],
+    ["machines.list", (o) => owner().machines.list("vlt_1", {}, o)],
+    ["machines.iterate", (o) => drain(owner().machines.iterate("vlt_1", o))],
+    ["machines.create", (o) => owner().machines.create("vlt_1", { name: "ci" }, o)],
+    ["machines.get", (o) => owner().machines.get("idn_1", o)],
+    ["machines.update", (o) => owner().machines.update("idn_1", { paused: true }, o)],
+    ["machines.delete", (o) => owner().machines.delete("idn_1", o)],
     ["authKeys.list", (o) => owner().authKeys.list("idn_1", {}, o)],
     ["authKeys.iterate", (o) => drain(owner().authKeys.iterate("idn_1", o))],
     ["authKeys.create", (o) => owner().authKeys.create("idn_1", { name: "runner" }, o)],

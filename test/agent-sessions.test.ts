@@ -286,11 +286,11 @@ describe("agentSessions.create on the identity part", () => {
       person: null,
       keyName: null,
       yourKey: null,
-      identity: { id: "idn_1", name: "nightly-ci", kind: "vault", paused: false, deleted: false },
+      identity: { id: "idn_1", name: "nightly-ci", kind: "machine", paused: false, deleted: false },
     },
   });
 
-  it("starts with no vault named: a vault's identity has one, and the server picks it", async () => {
+  it("starts with no vault named: a machine has one, and the server picks it", async () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, byIdentity)));
     const session = await identity().agentSessions.create({ services: "all", name: "nightly" });
     expect(calls.map(line)).toEqual(["POST /v2/agent-sessions"]);
@@ -298,10 +298,10 @@ describe("agentSessions.create on the identity part", () => {
     expect(calls[0]?.headers.authorization).toBe(`Bearer ${AUTH_KEY}`);
     expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
     expect(session).toBeInstanceOf(AgentSession);
-    expect(session.startedBy.identity).toEqual({ id: "idn_1", name: "nightly-ci", kind: "vault", paused: false, deleted: false });
+    expect(session.startedBy.identity).toEqual({ id: "idn_1", name: "nightly-ci", kind: "machine", paused: false, deleted: false });
   });
 
-  it("sends the vault that was given, by id or by name: a computer names one", async () => {
+  it("sends the vault that was given, by id or by name: a device names one", async () => {
     const calls = recordFetch(() => jsonAnswer(201, byIdentity));
     await identity().agentSessions.create({ vaultId: "vlt_1", services: ["svc_1"] });
     await identity().agentSessions.create({ vaultName: "Production", services: "all" });
@@ -326,7 +326,7 @@ describe("agentSessions.create on the identity part", () => {
       expect(error).toBeInstanceOf(OneCLIError);
       expect(error).toMatchObject({
         message:
-          "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the identity's own vault.",
+          "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the machine's own vault.",
       });
       expect(calls).toEqual([]);
     },

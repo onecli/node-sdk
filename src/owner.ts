@@ -18,18 +18,17 @@ import type {
   AuthKeyInput,
   CreateServiceInput,
   ExtendAgentSessionInput,
-  Identity,
-  IdentityInput,
   IdentityStartAgentSessionInput,
-  IdentityUpdate,
   Key,
   ListAccessRequestsOptions,
   ListActivityOptions,
   ListAgentSessionsOptions,
-  ListIdentitiesOptions,
   ListServicesOptions,
   NewAuthKey,
   ListVaultsOptions,
+  Machine,
+  MachineInput,
+  MachineUpdate,
   OrgRule,
   OrgRuleCreate,
   OrgRuleUpdate,
@@ -131,11 +130,11 @@ const NEEDS_ONE_VAULT = "agentSessions.create needs a vaultId or a vaultName, an
 
 /** The identity part's rule for a vault that was given and names nothing. */
 const EMPTY_VAULT =
-  "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the identity's own vault.";
+  "agentSessions.create: a vaultId or a vaultName that is given must be text that is not empty. Leave both out to start on the machine's own vault.";
 
 /** For a new auth key whose answer never came: the key may exist with nobody holding it. */
 const LOST_AUTH_KEY =
-  "The call may have run: an auth key may have been made. List the identity's auth keys with authKeys.list(identityId) and revoke the one with your name with authKeys.revoke(identityId, keyId).";
+  "The call may have run: an auth key may have been made. List the machine's auth keys with authKeys.list(machineId) and revoke the one with your name with authKeys.revoke(machineId, keyId).";
 
 /** Whether an answer of `authKeys.create` holds the auth key it was made to show. */
 const holdsAuthKey = (answer: unknown): answer is NewAuthKey =>
@@ -358,7 +357,7 @@ export class Services extends ServiceReads {
  */
 export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartAgentSessionInput> {
   readonly #http: Http;
-  /** The identity part: a vault's identity has one vault, so a start may name none. */
+  /** The identity part: a machine has one vault, so a start may name none. */
   readonly #vaultOptional: boolean;
   constructor(http: Http, rules: { vaultOptional: boolean } = { vaultOptional: false }) {
     this.#http = http;
@@ -397,9 +396,11 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
    * The session stops by itself after one hour unless you give `ttlSeconds`
    * or `expiresAt`. It runs until someone ends it only with `noExpiry: true`.
    * With a managing key, a session never ends after the key does:
-   * `expiresAt` in the answer says when it ends. With an identity's auth key
-   * the session is not tied to the key: the key's end or revoke does not end
-   * it. A vault's identity may leave the vault out.
+   * `expiresAt` in the answer says when it ends. With a machine's auth key or
+   * a device key the session belongs to the machine or the device, not to
+   * the key: the key running out or being revoked does not end it. Deleting
+   * the machine or signing the device out does. A machine may leave the vault
+   * out.
    *
    * This call shows a token once. It sends no Idempotency-Key and is never
    * sent again after it may have run: a second send could start a second
@@ -518,8 +519,8 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
  * What live sessions ask a person for: one more service, or more time.
  *
  * Every call here asks a key for `approve`: the list and the read too, not
- * only the answer. A key with `manage` alone gets 403, and so does an
- * identity's auth key: what an agent can reach never sees or answers what
+ * only the answer. A key with `manage` alone gets 403, and so does a
+ * machine's auth key: what an agent can reach never sees or answers what
  * waits on a person.
  */
 export class AccessRequests {
@@ -603,60 +604,51 @@ export class Keys {
 }
 
 /**
- * The identities of a vault, and a person's computers as a vault shows them.
- * An identity starts agent sessions with an auth key and can do nothing else.
+ * The machine identities of a vault. A machine belongs to one vault, starts
+ * agent sessions on it with an auth key and can do nothing else.
  */
-export class Identities {
+export class Machines {
   readonly #http: Http;
   constructor(http: Http) {
     this.#http = http;
   }
 
-  /**
-   * One page of a vault's identities, newest first. `kind: "computer"` lists
-   * the computers of the people who can use the vault instead. Never an auth key.
-   */
-  list = (vaultId: string, query: ListIdentitiesOptions = {}, options?: RequestOptions): Promise<Page<Identity>> =>
-    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/identities`, query: { ...query }, options });
+  /** One page of a vault's machines, newest first. Never an auth key. */
+  list = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<Machine>> =>
+    this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/machines`, query: { ...page }, options });
 
-  iterate = (
-    vaultId: string,
-    query: Omit<ListIdentitiesOptions, "cursor"> = {},
-    options?: RequestOptions,
-  ): AsyncGenerator<Identity> => paginate((cursor) => this.list(vaultId, { ...query, cursor }, options));
+  iterate = (vaultId: string, options?: RequestOptions): AsyncGenerator<Machine> =>
+    paginate((cursor) => this.list(vaultId, { cursor }, options));
 
-  /**
-   * Make an identity that belongs to a vault and reaches it. It has no auth
-   * key yet: `authKeys.create` makes one. A computer is never made here:
-   * `onecli login` makes it.
-   */
-  create = (vaultId: string, input: IdentityInput, options?: IdempotentOptions): Promise<Identity> =>
+  /** Make a machine that belongs to a vault. It has no auth key yet: `authKeys.create` makes one. */
+  create = (vaultId: string, input: MachineInput, options?: IdempotentOptions): Promise<Machine> =>
     this.#http.json({
       method: "POST",
-      path: `/v2/vaults/${seg(vaultId)}/identities`,
+      path: `/v2/vaults/${seg(vaultId)}/machines`,
       body: input,
       headers: idem(options),
       keyed: true,
       options,
     });
 
-  get = (id: string, options?: RequestOptions): Promise<Identity> =>
-    this.#http.json({ method: "GET", path: `/v2/identities/${seg(id)}`, options });
+  /** One machine. A device's id answers 404. */
+  get = (id: string, options?: RequestOptions): Promise<Machine> =>
+    this.#http.json({ method: "GET", path: `/v2/machines/${seg(id)}`, options });
 
   /**
-   * Rename, describe, pause or turn on an identity. `paused: true` refuses
+   * Rename, describe, pause or turn on a machine. `paused: true` refuses
    * its auth keys and pauses its agent sessions at once. `paused: false`
    * brings back the same keys and the sessions that are not over.
    */
-  update = (id: string, input: IdentityUpdate, options?: RequestOptions): Promise<Identity> =>
-    this.#http.json({ method: "PATCH", path: `/v2/identities/${seg(id)}`, body: input, options });
+  update = (id: string, input: MachineUpdate, options?: RequestOptions): Promise<Machine> =>
+    this.#http.json({ method: "PATCH", path: `/v2/machines/${seg(id)}`, body: input, options });
 
-  /** Delete an identity for good. Its auth keys are revoked and the agent sessions it started end, at once. */
+  /** Delete a machine for good. Its auth keys are revoked and the agent sessions it started end, at once. */
   delete = (id: string, options?: RequestOptions): Promise<void> =>
-    this.#http.json({ method: "DELETE", path: `/v2/identities/${seg(id)}`, options });
+    this.#http.json({ method: "DELETE", path: `/v2/machines/${seg(id)}`, options });
 }
 
-/** The auth keys of an identity. An identity may hold several live ones, so one can replace another with no gap. */
+/** The auth keys of a machine. A machine may hold several live ones, so one can replace another with no gap. */
 export class AuthKeys {
   readonly #http: Http;
   constructor(http: Http) {
@@ -664,36 +656,35 @@ export class AuthKeys {
   }
 
   /** Newest first: the live keys and the ones that ran out. A revoked key is not listed. Never the key itself. */
-  list = (identityId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<AuthKey>> =>
+  list = (machineId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<AuthKey>> =>
     this.#http.json({
       method: "GET",
-      path: `/v2/identities/${seg(identityId)}/auth-keys`,
+      path: `/v2/machines/${seg(machineId)}/auth-keys`,
       query: { ...page },
       options,
     });
 
-  iterate = (identityId: string, options?: RequestOptions): AsyncGenerator<AuthKey> =>
-    paginate((cursor) => this.list(identityId, { cursor }, options));
+  iterate = (machineId: string, options?: RequestOptions): AsyncGenerator<AuthKey> =>
+    paginate((cursor) => this.list(machineId, { cursor }, options));
 
   /**
-   * Make an auth key for a vault's identity. It ends after `expiresInDays`
-   * (1 to 365, 90 when left out): there is no key that never ends. A
-   * computer's auth key is made only by `onecli login`: 409 here.
+   * Make an auth key for a machine. It ends after `expiresInDays`
+   * (1 to 365, 90 when left out): there is no key that never ends.
    *
    * This call shows the key once. It sends no Idempotency-Key and is never
    * sent again after it may have run: a second send could make a second key.
    * Do not put a retry of your own around it either. When it fails with no
-   * answer, a key may have been made that nobody holds: list the identity's
+   * answer, a key may have been made that nobody holds: list the machine's
    * auth keys, revoke the one with your name, and only then make another.
    * The same error comes when the server's answer cannot be read.
    *
-   * Two live auth keys of one identity cannot have the same name: 409, and
+   * Two live auth keys of one machine cannot have the same name: 409, and
    * `error.details[0].issue` is `"name_taken"`.
    */
-  create = async (identityId: string, input: AuthKeyInput, options?: RequestOptions): Promise<CreatedAuthKey> => {
+  create = async (machineId: string, input: AuthKeyInput, options?: RequestOptions): Promise<CreatedAuthKey> => {
     const created = await this.#http.json<unknown>({
       method: "POST",
-      path: `/v2/identities/${seg(identityId)}/auth-keys`,
+      path: `/v2/machines/${seg(machineId)}/auth-keys`,
       body: input,
       ifLost: LOST_AUTH_KEY,
       options,
@@ -708,10 +699,10 @@ export class AuthKeys {
    * Turn one auth key off for good. It stops at once. The agent sessions it
    * started keep running, unless `endSessions: true`.
    */
-  revoke = (identityId: string, keyId: string, options: RevokeAuthKeyOptions = {}): Promise<void> =>
+  revoke = (machineId: string, keyId: string, options: RevokeAuthKeyOptions = {}): Promise<void> =>
     this.#http.json({
       method: "DELETE",
-      path: `/v2/identities/${seg(identityId)}/auth-keys/${seg(keyId)}`,
+      path: `/v2/machines/${seg(machineId)}/auth-keys/${seg(keyId)}`,
       query: destroys("endSessions", options.endSessions),
       options,
     });

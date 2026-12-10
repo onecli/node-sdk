@@ -13,7 +13,10 @@ const assertText = (value: unknown, option: string): void => {
   }
 };
 
-/** The owner part takes a managing key. Fails before any call. */
+/**
+ * The owner part takes a managing key. A device key (`oc_device_...`) is let
+ * through too: one that may manage acts as its person. Fails before any call.
+ */
 export const assertOwnerKey = (key: string): void => {
   assertText(key, "key");
   const kind = tokenKind(key);
@@ -24,7 +27,7 @@ export const assertOwnerKey = (key: string): void => {
   }
   if (kind === "authKey") {
     throw new OneCLIError(
-      "This is an identity's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
+      "This is a machine's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );
   }
   if (kind === "poll" || kind === "directorySync") {
@@ -52,7 +55,10 @@ export const assertSessionToken = (token: string): void => {
   }
 };
 
-/** The identity part takes an identity's auth key only. Fails before any call. */
+/**
+ * The identity part takes a machine identity's auth key (`oc_auth_...`) or a
+ * device key (`oc_device_...`). Fails before any call.
+ */
 export const assertAuthKey = (authKey: string): void => {
   assertText(authKey, "authKey");
   if (authKey.trim() === "") {
@@ -61,15 +67,15 @@ export const assertAuthKey = (authKey: string): void => {
   const kind = tokenKind(authKey);
   if (kind === "session") {
     throw new OneCLIError(
-      "This is an agent session's token. Use OneCLI.agentSession() for the session's own part. OneCLI.identity({ authKey }) needs an identity's auth key (oc_auth_...).",
+      "This is an agent session's token. Use OneCLI.agentSession() for the session's own part. OneCLI.identity({ authKey }) needs a machine's auth key (oc_auth_...) or a device key (oc_device_...).",
     );
   }
-  if (kind !== "authKey") {
+  if (kind !== "authKey" && kind !== "device") {
     throw new OneCLIError(
-      "OneCLI.identity() needs an identity's auth key (oc_auth_...). For a managing key use new OneCLI({ key }).",
+      "OneCLI.identity() needs a machine's auth key (oc_auth_...) or a device key (oc_device_...). For a managing key use new OneCLI({ key }).",
     );
   }
   if (!TOKEN_RE.test(authKey)) {
-    throw new OneCLIError("The auth key has characters a key never has.");
+    throw new OneCLIError("The key has characters a key never has.");
   }
 };

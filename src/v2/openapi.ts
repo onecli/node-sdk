@@ -93,7 +93,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -291,7 +291,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -399,7 +399,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -514,7 +514,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1180,7 +1180,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1203,7 +1203,7 @@ export interface paths {
         put?: never;
         /**
          * Start an agent session
-         * @description Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when. With an identity's auth key the session is not tied to the key: the key's end or revoke does not end it. A vault's identity may leave out the vault, and a vault it names must be its own.
+         * @description Starts a session on one vault you can use, for the services you choose, and returns its token once. With an API key the session never ends after the key does: its end is moved in to the key's, and expiresAt in the answer says when. With a machine's auth key or a device key the session belongs to the machine or the device, not to the key: the key running out or being revoked does not end it. Deleting the machine or signing the device out does. A machine may leave out the vault, and a vault it names must be its own.
          */
         post: {
             parameters: {
@@ -1284,7 +1284,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1685,7 +1685,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1712,7 +1712,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1775,7 +1775,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1802,7 +1802,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1871,7 +1871,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -1907,7 +1907,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1980,7 +1980,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2016,7 +2016,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2080,7 +2080,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -2116,7 +2116,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2226,7 +2226,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2368,7 +2368,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2480,7 +2480,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2590,109 +2590,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/computers": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List your computers
-         * @description Your own computers in this organization, newest first: the identities onecli login made for you. Read, pause and remove one through /v2/identities/{id}. A key made for one vault is refused (403): a computer belongs to no vault.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description How many rows, 1 to 100. Default 50. */
-                    limit?: number;
-                    /** @description The nextCursor of the previous page. Opaque. */
-                    cursor?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of identities, each of kind computer. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["Identity"][];
-                            /** @description Pass as ?cursor= for the next page. null on the last. */
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2785,7 +2683,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2879,636 +2777,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/identities/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read an identity
-         * @description One identity. A vault's identity: for whoever can use the vault. A computer: for its person, an organization admin, and whoever can use a vault its person can use.
-         */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The identity. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Identity"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        /**
-         * Delete an identity
-         * @description Deletes it for good. Its auth keys are revoked and the agent sessions it started are ended, at once. Who may: as for PATCH.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Deleted. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You can read this identity and may not change it. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        /**
-         * Rename, describe, pause or turn on an identity
-         * @description A vault's identity: for whoever manages the vault. A computer: for its person or an organization admin. Pausing refuses its auth keys and pauses its agent sessions at once. Turning it on brings back the same keys and the sessions that are not over.
-         */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdateIdentity"];
-                };
-            };
-            responses: {
-                /** @description The identity, as it is now. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Identity"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You can read this identity and may not change it. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Its owner already has an identity with this name. The first detail's issue is name_taken. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        trace?: never;
-    };
-    "/v2/identities/{id}/auth-keys": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List an identity's auth keys
-         * @description Its auth keys, newest first: the live ones and the ones that ran out. A revoked key is not listed. Never the key itself.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description How many rows, 1 to 100. Default 50. */
-                    limit?: number;
-                    /** @description The nextCursor of the previous page. Opaque. */
-                    cursor?: string;
-                };
-                header?: never;
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of auth keys. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["AuthKey"][];
-                            /** @description Pass as ?cursor= for the next page. null on the last. */
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /**
-         * Make an auth key for a vault's identity
-         * @description Makes an auth key and returns it once. For whoever manages the identity's vault. An identity may hold several live auth keys. A computer's auth key is made only by onecli login: 409 here.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateAuthKey"];
-                };
-            };
-            responses: {
-                /** @description The new auth key, with the key itself shown once. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CreatedAuthKey"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You can read this identity and may not change it. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The identity already has a live auth key with this name (the first detail's issue is name_taken), or it is a computer. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make keys: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/identities/{id}/auth-keys/{keyId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke an auth key
-         * @description Turns one auth key off for good. It stops at once. The agent sessions it started keep running, unless endSessions=true. Who may: as for PATCH on the identity.
-         */
-        delete: {
-            parameters: {
-                query?: {
-                    /** @description true: also end the agent sessions this auth key started. Left out: false. */
-                    endSessions?: "true" | "false";
-                };
-                header?: never;
-                path: {
-                    /** @description The identity's id. */
-                    id: string;
-                    /** @description The auth key's id. */
-                    keyId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Revoked. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You can read this identity and may not change it. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such identity that you can reach, or no such key. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v2/identity": {
         parameters: {
             query?: never;
@@ -3518,7 +2786,7 @@ export interface paths {
         };
         /**
          * Read the identity you call as
-         * @description For an auth key: its identity, its organization, and the auth key that called. The vaults it reaches are listed by GET /v2/vaults. An identity is shown no people, so createdBy names nobody here.
+         * @description For a machine's auth key or a device key: the identity it belongs to (a machine or a device), its organization, and the key that called. The vaults it reaches are listed by GET /v2/vaults.
          */
         get: {
             parameters: {
@@ -3529,7 +2797,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The identity, its organization and the calling auth key. */
+                /** @description The identity, its organization and the calling key. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -3556,7 +2824,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -3574,7 +2842,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3597,106 +2865,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/identity/auth-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke the auth key you call with
-         * @description Turns off for good the auth key this call is made with, when onecli login made it (a computer's). It stops at once. The agent sessions it started keep running. A vault's identity's auth key is refused with 409, since it may be in use somewhere else: a person revokes it.
-         */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Revoked. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This auth key was not made by onecli login. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -3776,7 +2944,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3871,7 +3039,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3982,7 +3150,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4074,7 +3242,637 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/machines/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a machine identity
+         * @description One machine identity, for whoever can use its vault.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The machine identity. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Machine"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete a machine identity
+         * @description Deletes it for good. Its auth keys are revoked and the agent sessions it started are ended, at once. For whoever manages its vault.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this machine identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename, describe, pause or turn on a machine identity
+         * @description For whoever manages its vault. Pausing refuses its auth keys and pauses its agent sessions at once. Turning it on brings back the same keys and the sessions that are not over.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMachine"];
+                };
+            };
+            responses: {
+                /** @description The machine identity, as it is now. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Machine"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this machine identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Its vault already has a machine identity with this name. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v2/machines/{id}/auth-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a machine identity's auth keys
+         * @description Its auth keys, newest first: the live ones and the ones that ran out. A revoked key is not listed. Never the key itself.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of auth keys. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["AuthKey"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make an auth key for a machine identity
+         * @description Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAuthKey"];
+                };
+            };
+            responses: {
+                /** @description The new auth key, with the key itself shown once. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedAuthKey"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this machine identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The machine identity already has a live auth key with this name. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make keys: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/machines/{id}/auth-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an auth key
+         * @description Turns one auth key off for good. It stops at once. The agent sessions it started keep running, unless endSessions=true. For whoever manages the machine's vault.
+         */
+        delete: {
+            parameters: {
+                query?: {
+                    /** @description true: also end the agent sessions this auth key started. Left out: false. */
+                    endSessions?: "true" | "false";
+                };
+                header?: never;
+                path: {
+                    /** @description The machine identity's id. */
+                    id: string;
+                    /** @description The auth key's id. */
+                    keyId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Revoked. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can read this machine identity and may not change it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such machine identity that you can reach, or no such key. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4173,7 +3971,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4260,7 +4058,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4282,7 +4080,7 @@ export interface paths {
         };
         trace?: never;
     };
-    "/v2/me/key": {
+    "/v2/me/device": {
         parameters: {
             query?: never;
             header?: never;
@@ -4293,8 +4091,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Revoke the key you call with
-         * @description Turns off for good the key this call is made with, when onecli login made it. It stops at once. onecli login calls it with the key it replaces, so a computer holds one login key. The agent sessions the key started end with it. Another key is refused with 409, since it may be in use somewhere else: revoke it in Settings or with DELETE /v2/keys/{id}. A signed-in browser session is refused: it has no key.
+         * Sign out the device you call from
+         * @description The device whose key makes this call signs itself out (onecli logout): its key stops at once, the agent sessions it started end, and it is removed. Works for a key that only starts agent sessions. A machine's auth key is refused.
          */
         delete: {
             parameters: {
@@ -4305,7 +4103,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Revoked. */
+                /** @description Signed out. */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -4330,17 +4128,8 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description A signed-in browser session, or a key without manage: only a key onecli login made can revoke itself. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This key was not made by onecli login. */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -4357,7 +4146,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4380,6 +4169,388 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v2/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your devices
+         * @description Your devices, newest first: the terminals onecli login signed in, signed in or not. A signed-in session that names no organization lists them in every organization you are an active member of; a key, or a session that names one, in that organization.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of your devices. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Device"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Sign out all your devices
+         * @description Signs out every one of your devices, as DELETE /v2/me/devices/{id} does one: in every organization you are an active member of for a session that names none, else in the organization of the call. Answers 204 when you have none.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed out. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/me/devices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign out your device
+         * @description Signs one of your devices out for good: its key stops at once, the agent sessions it started end, and it is removed. onecli login on it later makes a new device.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The device's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Signed out. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such device of yours. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Rename your device
+         * @description Renames one of your devices. Its name is how you tell it apart in Account > Devices and in onecli devices list.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The device's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RenameDevice"];
+                };
+            };
+            responses: {
+                /** @description The device, renamed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Device"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such device of yours. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You already have a device with this name in its organization. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v2/org": {
@@ -4448,7 +4619,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4532,7 +4703,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4623,7 +4794,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4728,7 +4899,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4822,7 +4993,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4911,7 +5082,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5009,7 +5180,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5086,7 +5257,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5180,7 +5351,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5275,7 +5446,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5375,7 +5546,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5465,7 +5636,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5561,7 +5732,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5747,7 +5918,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5850,7 +6021,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5952,7 +6123,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6060,7 +6231,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6159,7 +6330,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6262,7 +6433,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6380,7 +6551,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6509,7 +6680,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6615,7 +6786,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6734,7 +6905,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7005,7 +7176,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7123,7 +7294,7 @@ export interface paths {
         };
         /**
          * List vaults
-         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it. For an identity: the vaults it reaches (a vault's identity: its one vault. a computer: its person's vaults), with no people: members is empty and memberCount is 0.
+         * @description The vaults you can use in this organization, oldest first. Vaults you cannot use are left out. `q` narrows the list to names that contain it. For an identity: the vaults it reaches (a machine: its one vault. a device: its person's vaults), with no people: members is empty and memberCount is 0.
          */
         get: {
             parameters: {
@@ -7172,7 +7343,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. An auth key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -7190,7 +7361,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7285,7 +7456,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7388,7 +7559,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7487,7 +7658,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7592,7 +7763,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7612,227 +7783,6 @@ export interface paths {
                 };
             };
         };
-        trace?: never;
-    };
-    "/v2/vaults/{id}/identities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List a vault's identities
-         * @description One vault's identities, newest first. kind=vault (the default): the identities that belong to the vault. kind=computer: the computers of the people who can use the vault. Never an auth key.
-         */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description How many rows, 1 to 100. Default 50. */
-                    limit?: number;
-                    /** @description The nextCursor of the previous page. Opaque. */
-                    cursor?: string;
-                    /** @description Which list. Default: vault. */
-                    kind?: "vault" | "computer";
-                };
-                header?: never;
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description One page of identities. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            data: components["schemas"]["Identity"][];
-                            /** @description Pass as ?cursor= for the next page. null on the last. */
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You cannot use this vault. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        /**
-         * Make an identity for a vault
-         * @description Makes an identity that belongs to this vault and reaches it. It has no auth key yet: make one with POST /v2/identities/{id}/auth-keys. Only who manages the vault may. A computer is never made here: onecli login makes it.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The vault's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CreateIdentity"];
-                };
-            };
-            responses: {
-                /** @description The new identity. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Identity"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description You can use this vault and may not manage it. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such vault in this organization. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The vault already has an identity with this name. The first detail's issue is name_taken. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/v2/vaults/{id}/logo": {
@@ -7920,7 +7870,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8009,7 +7959,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8029,6 +7979,225 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a vault's machine identities
+         * @description The machine identities that belong to one vault, newest first. Never an auth key.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of machine identities. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Machine"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Make a machine identity for a vault
+         * @description Makes a machine identity that belongs to this vault and reaches it. It has no auth key yet: make one with POST /v2/machines/{id}/auth-keys. Only who manages the vault may.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMachine"];
+                };
+            };
+            responses: {
+                /** @description The new machine identity. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Machine"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault and may not manage it. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The vault already has a machine identity with this name. The first detail's issue is name_taken. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8122,7 +8291,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8229,7 +8398,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8341,7 +8510,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) was sent from an address with too many failed auth key tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8598,10 +8767,10 @@ export interface components {
             identity: components["schemas"]["AgentSessionStartingIdentity"];
             /** @description The API key's name, for key. null otherwise. */
             keyName: string | null;
-            /** @description The member's name, else their email: who started it, or who approved its request. For a computer: its person. null: a vault's identity started it, or that account is gone and the session works no more. */
+            /** @description The member's name, else their email: who started it, or who approved its request. For a device: its person. null: a machine identity started it, or that account is gone and the session works no more. */
             person: string | null;
             /**
-             * @description dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: an identity's auth key (onecli run on a signed-in computer, or a vault's identity).
+             * @description dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: a machine identity's auth key, or a device key (onecli run on a signed-in device).
              * @enum {string}
              */
             via: "dashboard" | "key" | "request" | "identity";
@@ -8609,27 +8778,23 @@ export interface components {
         };
         /** @description For identity: the identity that started it. null otherwise. */
         AgentSessionStartingIdentity: {
-            /** @description true: the identity was deleted, and this session ended. */
+            /** @description true: the identity was deleted (a machine) or signed out (a device), and this session ended. */
             deleted: boolean;
             id: string;
-            /** @enum {string} */
-            kind: "vault" | "computer";
+            /**
+             * @description machine: a machine identity of the vault. device: a person's device, signed in by onecli login.
+             * @enum {string}
+             */
+            kind: "machine" | "device";
             name: string;
-            /** @description true: a person paused the identity, so this session is paused until it is turned on. */
+            /** @description true: the identity is paused, so this session is paused until it is turned on. */
             paused: boolean;
         } | null;
         /** @description For key, when that key is your own. null otherwise, so another person's key id is never told. */
         AgentSessionStartingKey: {
-            /**
-             * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
-             * @example claude
-             */
-            agentKind: string | null;
             id: string;
             /** @description true: the key still works, not revoked and not expired. Revoking it (DELETE /v2/keys/{id}) ends the sessions it started. */
             live: boolean;
-            /** @description true: the key was made by `onecli login`. */
-            login: boolean;
         } | null;
         AgentSessionSummary: {
             /** @description ISO 8601. */
@@ -8925,10 +9090,6 @@ export interface components {
             expiresInDays?: number;
             name: string;
         };
-        CreateIdentity: {
-            description?: string;
-            name: string;
-        };
         CreateKey: {
             /** @description 1 to 365. Unset: 90 days. null: no expiry. */
             expiresInDays?: number | null;
@@ -8940,6 +9101,10 @@ export interface components {
              *     ]
              */
             permissions: ("manage" | "approve")[];
+        };
+        CreateMachine: {
+            description?: string;
+            name: string;
         };
         CreatedAuthKey: components["schemas"]["AuthKey"] & {
             /**
@@ -8959,6 +9124,35 @@ export interface components {
             organization: components["schemas"]["Organization"];
             /** @description The new organization's first vault. */
             vaultId: string;
+        };
+        Device: {
+            /** @description Which agent ran onecli login (claude, codex, ...), as the CLI said. A label only. null when signed out, or unknown. */
+            agentKind: string | null;
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description true: this call is made with this device's key. */
+            current: boolean;
+            /** @description ISO 8601. When its key ends. null when signed out. */
+            expiresAt: string | null;
+            id: string;
+            /** @description ISO 8601, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            /** @description The agent sessions it started that are not over. */
+            liveSessionCount: number;
+            /** @description true: its key may manage, as its person. false: it only starts agent sessions (onecli login --use-only). null when signed out. */
+            manages: boolean | null;
+            name: string;
+            organization: {
+                id: string;
+                name: string;
+            };
+            /** @description ISO 8601. When its key was made. null when signed out. */
+            signedInAt: string | null;
+            /**
+             * @description signed_in: it holds a live device key. signed_out: its key ran out or was replaced; the agent sessions it started run until they end or the device is signed out, and onecli login on it signs it in again. paused: paused before devices could no longer be paused; sign it out.
+             * @enum {string}
+             */
+            status: "signed_in" | "signed_out" | "paused";
         };
         Error: {
             error: {
@@ -8988,55 +9182,13 @@ export interface components {
             /** @description The server's version. */
             version: string;
         };
-        Identity: {
-            /** @description Its auth keys that are neither revoked nor run out. */
-            authKeyCount: number;
-            /** @description Whether you may rename, pause, turn on and delete it, and for a vault's identity make and revoke its auth keys. Always false when an identity reads itself. */
-            canChange: boolean;
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description Names only: never a key's id. An identity is shown no people: when it reads itself (GET /v2/identity) both are null. */
-            createdBy: {
-                /** @description The name of the API key that made it. null: a person made it in the dashboard, onecli login did (a sign-in's auth key has no API key behind it), or an identity reads itself. */
-                keyName: string | null;
-                /** @description The name of who made it, or their email. null: the account is gone, or an identity reads itself. */
-                person: string | null;
-            };
-            description: string | null;
-            id: string;
-            /**
-             * @description vault: it belongs to one vault and reaches that vault. computer: a person's computer, made by onecli login, which reaches the vaults its person can use.
-             * @enum {string}
-             */
-            kind: "vault" | "computer";
-            /** @description ISO 8601, to the minute. null: never used. */
-            lastUsedAt: string | null;
-            /** @description The agent sessions it started that are not over. */
-            liveSessionCount: number;
-            name: string;
-            /** @description A computer's person. null for a vault's identity. */
-            owner: {
-                email: string;
-                id: string;
-                name: string;
-            } | null;
-            /** @description true: a person paused it. Its auth keys are refused and its agent sessions are paused, until it is turned on again. */
-            paused: boolean;
-            /** @description The vault of a vault's identity. null for a computer. */
-            vaultId: string | null;
-        };
         Key: {
-            /**
-             * @description For a key `onecli login` made: which agent signed in (claude, codex, ...), as the CLI said. A label only. null: unknown.
-             * @example claude
-             */
-            agentKind: string | null;
-            /** @description The live auth keys this key made. Revoking the key leaves them working, unless revokeAuthKeys=true. The auth key of a sign-in (onecli login) is not counted: the sign-in made it, not the API key it also made. */
+            /** @description The live auth keys of machine identities this key made. Revoking the key leaves them working, unless revokeAuthKeys=true. */
             authKeyCount: number;
             /** @description ISO 8601. */
             createdAt: string;
             /** @enum {string} */
-            createdVia: "dashboard" | "api" | "cli_login" | "migrated";
+            createdVia: "dashboard" | "api" | "migrated";
             /** @description ISO 8601. null: no expiry. */
             expiresAt: string | null;
             id: string;
@@ -9044,6 +9196,32 @@ export interface components {
             lastUsedAt: string | null;
             name: string;
             permissions: ("manage" | "approve")[];
+        };
+        Machine: {
+            /** @description Its auth keys that are neither revoked nor run out. */
+            authKeyCount: number;
+            /** @description Whether you may rename, pause, turn on and delete it, and make and revoke its auth keys. */
+            canChange: boolean;
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description Names only: never a key's id. */
+            createdBy: {
+                /** @description The name of the API key that made it. null: a person made it in the dashboard. */
+                keyName: string | null;
+                /** @description The name of who made it, or their email. null: the account is gone. */
+                person: string | null;
+            };
+            description: string | null;
+            id: string;
+            /** @description ISO 8601, to the minute. null: never used. */
+            lastUsedAt: string | null;
+            /** @description The agent sessions it started that are not over. */
+            liveSessionCount: number;
+            name: string;
+            /** @description true: a person paused it. Its auth keys are refused and its agent sessions are paused, until it is turned on again. */
+            paused: boolean;
+            /** @description The vault it belongs to. */
+            vaultId: string;
         };
         Me: {
             /** @description The organization this call is scoped to. Null when the call named none: a signed-in person with no X-Organization-Id or X-Workspace-Id. */
@@ -9338,14 +9516,24 @@ export interface components {
             name: string;
         };
         OwnIdentity: {
-            /** @description The auth key this call was made with. */
-            authKey: {
+            identity: {
+                id: string;
+                /**
+                 * @description machine: a machine identity, which belongs to one vault. device: a person's device, signed in by onecli login, which reaches what its person can use.
+                 * @enum {string}
+                 */
+                kind: "machine" | "device";
+                name: string;
+                /** @description A machine's vault. null for a device. */
+                vaultId: string | null;
+            };
+            /** @description The key this call was made with: a machine's auth key, or a device key. */
+            key: {
                 /** @description ISO 8601. */
                 expiresAt: string;
                 id: string;
                 name: string;
             };
-            identity: components["schemas"]["Identity"];
             organization: {
                 id: string;
                 name: string;
@@ -9367,6 +9555,9 @@ export interface components {
         };
         PollAgentSessionRequest: {
             pollToken: string;
+        };
+        RenameDevice: {
+            name: string;
         };
         ReplaceServiceValue: {
             /** @description The key's new value. Stored encrypted. No answer ever carries it back. */
@@ -9531,7 +9722,7 @@ export interface components {
             /** @description The pairing's state, as the gateway wrote it. Today always "paired": unpairing removes the row. */
             status: string;
         };
-        /** @description Send exactly one of vaultId and vaultName (a vault's identity may send neither). Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
+        /** @description Send exactly one of vaultId and vaultName (a machine may send neither). Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
         StartAgentSession: {
             /**
              * Format: date-time
@@ -9569,7 +9760,7 @@ export interface components {
             services: "all" | string[];
             /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
             sourceIds?: string[];
-            /** @description The vault the session is on, by id. One you can use. Send this or vaultName. Only a vault's identity may leave both out: the session is then on its own vault. */
+            /** @description The vault the session is on, by id. One you can use. Send this or vaultName. Only a machine may leave both out: the session is then on its own vault. */
             vaultId?: string;
             /** @description The vault by its name, any case, among the vaults you can use. Send this or vaultId. Two vaults of that name: 409. A name that none of the vaults you can use has: 404, whether or not another vault has it. */
             vaultName?: string;
@@ -9669,7 +9860,7 @@ export interface components {
             name: string;
             tool: string;
         };
-        UpdateIdentity: {
+        UpdateMachine: {
             /** @description null or empty: no description. */
             description?: string | null;
             name?: string;
