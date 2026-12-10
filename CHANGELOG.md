@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.4.0](https://github.com/onecli/node-sdk/compare/v4.3.0...v4.4.0) (2026-12-10)
+
+
+### Features
+
+* identities and auth keys, and an identity part ([#71](https://github.com/onecli/node-sdk/issues/71)) ([ddf8146](https://github.com/onecli/node-sdk/commit/ddf8146c03a6ed6022c360d5a663ac30b8ab9eb8))
+
 ## [4.3.0](https://github.com/onecli/node-sdk/compare/v4.2.0...v4.3.0) (2026-12-09)
 
 
