@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.7.0](https://github.com/onecli/node-sdk/compare/v4.6.0...v4.7.0) (2026-12-13)
+
+
+### Features
+
+* match the API description (vault colour, no session confirmation) ([#78](https://github.com/onecli/node-sdk/issues/78)) ([c896974](https://github.com/onecli/node-sdk/commit/c89697428ed4f3e2acd6ed35971e4126271e1b82))
+
 ## [4.6.0](https://github.com/onecli/node-sdk/compare/v4.5.0...v4.6.0) (2026-12-10)
 
 
