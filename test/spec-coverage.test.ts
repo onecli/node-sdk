@@ -227,7 +227,6 @@ const NOT_COVERED: Record<string, string> = {
   "DELETE /v2/vaults/{id}/logo": "dashboard only: removes the vault's image, signed in.",
   "GET /v2/vault-logos/{vaultId}/{key}": "an image for an <img> tag, not a JSON call.",
   "POST /v2/organizations": "signed-in session only: makes an organization.",
-  "POST /v2/session/confirmation": "signed-in session only: checks the person's password again.",
 };
 
 interface Operation {
