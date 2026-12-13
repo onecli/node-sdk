@@ -97,7 +97,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -763,7 +763,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -867,7 +867,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1295,7 +1295,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1385,7 +1385,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1490,7 +1490,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1599,7 +1599,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1699,7 +1699,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1809,7 +1809,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -1951,7 +1951,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2063,7 +2063,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2173,7 +2173,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2266,7 +2266,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2425,7 +2425,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2527,7 +2527,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2550,7 +2550,7 @@ export interface paths {
         put?: never;
         /**
          * Make a key
-         * @description Makes a managing key and returns it once. Needs a signed-in session that confirmed it's you in the last 10 minutes (403 with reauthentication_required otherwise). A key can never make a key.
+         * @description Makes a managing key and returns it once. Needs a signed-in session: a key can never make a key (403 session_required).
          */
         post: {
             parameters: {
@@ -2622,7 +2622,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2733,7 +2733,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2825,7 +2825,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -2927,7 +2927,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3017,7 +3017,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3122,7 +3122,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3230,7 +3230,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3337,7 +3337,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3455,7 +3455,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3554,7 +3554,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3641,7 +3641,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3729,7 +3729,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3828,7 +3828,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3906,7 +3906,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4009,7 +4009,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4114,7 +4114,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4202,7 +4202,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4286,7 +4286,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4377,7 +4377,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4482,7 +4482,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4576,7 +4576,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4665,7 +4665,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4763,7 +4763,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4840,7 +4840,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -4934,7 +4934,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5029,7 +5029,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5129,7 +5129,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5219,7 +5219,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5315,7 +5315,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5501,7 +5501,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5604,7 +5604,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5706,7 +5706,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5814,7 +5814,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -5913,7 +5913,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6016,7 +6016,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6134,7 +6134,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6263,7 +6263,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6369,7 +6369,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6488,105 +6488,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/session/confirmation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm it's you
-         * @description Checks your password again. For 10 minutes after, this session may make a key. Where the sign-in has no password here, sign in again instead.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ConfirmIdentity"];
-                };
-            };
-            responses: {
-                /** @description Confirmed. */
-                204: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many wrong passwords. Wait and try again. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6759,7 +6661,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6944,7 +6846,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7039,7 +6941,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7142,7 +7044,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7241,7 +7143,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7346,7 +7248,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7453,7 +7355,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7542,7 +7444,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7653,7 +7555,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7760,7 +7662,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7795,7 +7697,7 @@ export interface paths {
         };
         /**
          * List a vault's services
-         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
+         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
          */
         get: {
             parameters: {
@@ -7806,6 +7708,8 @@ export interface paths {
                     cursor?: string;
                     /** @description true: list the deleted services, each restorable until its purgeAt. */
                     deleted?: "true" | "false";
+                    /** @description Only services of this kind. Not taken together with deleted=true. */
+                    kind?: "app" | "api_key" | "llm_key";
                 };
                 header?: never;
                 path: {
@@ -7874,7 +7778,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7981,7 +7885,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8093,7 +7997,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries. Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -8193,6 +8097,12 @@ export interface components {
             status: "live" | "paused" | "expired" | "ended";
             /** @description The session's vault: its vaultId, with the name the vault list shows. */
             vault: {
+                /**
+                 * @description The colour of the vault's default tile, as the vault's own answer gives it.
+                 * @example navy
+                 * @enum {string}
+                 */
+                color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
                 id: string;
                 /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
                 logoUrl: string | null;
@@ -8372,6 +8282,12 @@ export interface components {
             status: "live" | "paused" | "expired" | "ended";
             /** @description The session's vault: its vaultId, with the name the vault list shows. */
             vault: {
+                /**
+                 * @description The colour of the vault's default tile, as the vault's own answer gives it.
+                 * @example navy
+                 * @enum {string}
+                 */
+                color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
                 id: string;
                 /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
                 logoUrl: string | null;
@@ -8581,15 +8497,18 @@ export interface components {
             token: string;
             /** @description The session's vault: its vaultId, with the name the vault list shows. */
             vault: {
+                /**
+                 * @description The colour of the vault's default tile, as the vault's own answer gives it.
+                 * @example navy
+                 * @enum {string}
+                 */
+                color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
                 id: string;
                 /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
                 logoUrl: string | null;
                 name: string;
             };
             vaultId: string;
-        };
-        ConfirmIdentity: {
-            password: string;
         };
         Counts: {
             /** @description How many of those vaults hold at least one live service. */
@@ -9341,6 +9260,12 @@ export interface components {
             token: string;
             /** @description The session's vault: its vaultId, with the name the vault list shows. */
             vault: {
+                /**
+                 * @description The colour of the vault's default tile, as the vault's own answer gives it.
+                 * @example navy
+                 * @enum {string}
+                 */
+                color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
                 id: string;
                 /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
                 logoUrl: string | null;
@@ -9434,6 +9359,12 @@ export interface components {
         Vault: {
             /** @description Whether you may rename, delete and share this vault. false: you can use it and its services, and a person who manages it makes the changes. */
             canManage: boolean;
+            /**
+             * @description The colour of the vault's default tile, drawn with its first letter when it has no image. Picked when the vault is made: the one this organization's vaults use least. It does not change when the vault is renamed.
+             * @example navy
+             * @enum {string}
+             */
+            color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
             /** @description ISO 8601. */
             createdAt: string;
             id: string;

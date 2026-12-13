@@ -18,7 +18,7 @@ export const startedSession = (token: string, change: Partial<StartedAgentSessio
   id: "ses_1",
   name: "box",
   vaultId: "vlt_1",
-  vault: { id: "vlt_1", name: "Production", logoUrl: null },
+  vault: { id: "vlt_1", name: "Production", logoUrl: null, color: "navy" },
   kind: "claude",
   provider: "e2b",
   runtime: "docker",

@@ -66,7 +66,7 @@ describe("the agent session that agentSessions.create answers", () => {
     expect(session.startedBy).not.toBe(answer.startedBy);
     expect(session.services[0]).not.toBe(answer.services[0]);
     answer.vault.name = "changed";
-    expect(session.vault).toEqual({ id: "vlt_1", name: "Production", logoUrl: null });
+    expect(session.vault).toEqual({ id: "vlt_1", name: "Production", logoUrl: null, color: "navy" });
   });
 
   it("can still be made and ended when the server's answer has no gateway, so the token is not lost", async () => {
