@@ -406,11 +406,11 @@ A call that failed is tried again only when that cannot do its work twice.
 | Creates that take an `Idempotency-Key`: `vaults.create`, `services.create`, `services.restore`, `services.restoreVersion`, `machines.create`, `orgRules.create` | The same. The SDK sends the key itself, one key for every try of a call. |
 | Every other call: `agentSessions.create`, `authKeys.create`, `requestSession` and its poll, the session's `request` and `check`, a rename or another `PATCH` | 429 only, where the limiter answered before the call ran. These send no `Idempotency-Key`: the server refuses one. After a lost answer the call may have run, and a second run could start a second session or make a second auth key. |
 
-**Do not write a retry of your own around `agentSessions.create`.** It shows a token once, so the server cannot give the first answer again. When it fails with no answer (a timeout, a dropped connection), a session may have started whose token nobody holds. List the live sessions (`agentSessions.list({ vault, q: name, status: "live" })`), end the stray one by its name with `agentSessions.end(id)`, and only then start again. Give each session a `name` you can find it by.
+**Do not write a retry of your own around `agentSessions.create`.** It shows a token once, so the server cannot give the first answer again. When it fails with no answer (a timeout, a dropped connection), a session may have started whose token nobody holds. List the live sessions (`agentSessions.list({ vault, q: name, status: "live" })`), end the stray one with `agentSessions.end(id)`, and only then start again. Give each session a `name` you can find it by. Its `lastUsedAt` is `null`: nobody has used its token.
 
 **The same holds for `authKeys.create`.** It shows a key once. When it fails with no answer, a key may have been made that nobody holds: list the machine's auth keys (`authKeys.list(machineId)`), revoke the one with your name with `authKeys.revoke(machineId, keyId)`, and only then make another. Two live auth keys of one machine cannot have the same name (409, `name_taken`). The same error comes when the server's answer cannot be read: the key may have been made.
 
-Two live sessions on one vault cannot have the same name. A name that a live session on the vault has answers 409, and `error.details[0].issue` is `"name_taken"`, so starting again while the stray one lives fails that way. The name of a session that ended or ran out is free at once.
+A session's name is a label for a person to read. Another session on the vault may have the same name, so starting again while the stray one lives is not refused: end the stray one first. A session is found by its id.
 
 ```typescript
 const onecli = new OneCLI({

@@ -483,22 +483,22 @@ describe("agentSessions: list, get, rename, extend, services, end", () => {
     expect(calls).toEqual([]);
   });
 
-  it("says a name a live session has is taken: a 409 whose details[0].issue is name_taken", async () => {
-    const message = "A live agent session in this vault already has this name.";
+  it("gives a 409's details to the caller: vaultName names more than one vault", async () => {
+    const message = "More than one vault has this name.";
     const calls = recordFetch(() =>
       jsonAnswer(409, {
-        error: { code: "conflict", message, details: [{ field: "name", issue: "name_taken", message }], requestId: "req_9" },
+        error: { code: "conflict", message, details: [{ field: "vaultName", issue: "ambiguous", message }], requestId: "req_9" },
       }),
     );
     const error: unknown = await owner()
-      .agentSessions.create({ vaultId: "vlt_1", services: ["svc_1"], name: "nightly" })
+      .agentSessions.create({ vaultName: "prod", services: ["svc_1"], name: "nightly" })
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(OneCLIApiError);
     const refused = error as OneCLIApiError;
     expect(refused.statusCode).toBe(409);
     expect(refused.code).toBe("conflict");
-    expect(refused.details[0]?.issue).toBe("name_taken");
-    expect(refused.details).toEqual([{ field: "name", issue: "name_taken", message }]);
+    expect(refused.details[0]?.issue).toBe("ambiguous");
+    expect(refused.details).toEqual([{ field: "vaultName", issue: "ambiguous", message }]);
     // Asked once: a 409 on the first try is the answer.
     expect(calls).toHaveLength(1);
   });

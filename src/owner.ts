@@ -406,10 +406,8 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
    * list the sessions that are not over (`agentSessions.list({ vault, q: name, status: "live" })`),
    * end the one with your name, and only then start again.
    *
-   * Two live sessions on one vault cannot have the same name. A name that a
-   * live session on the vault has answers 409, and `error.details[0].issue`
-   * is `"name_taken"`. The name of a session that ended or ran out is free
-   * at once.
+   * A name is a label. Another session on the vault may have the same name,
+   * so a second start is not refused for it. A session is found by its id.
    */
   create = async (input: Start, options?: RequestOptions): Promise<AgentSession> => {
     const { vaultId, vaultName, ttlSeconds, expiresAt, noExpiry, home, ...rest } = input;
@@ -449,8 +447,8 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
   };
 
   /**
-   * Give a live session a new name. A name that another live session on the
-   * vault has answers 409, and `error.details[0].issue` is `"name_taken"`.
+   * Give a live session a new name. A name is a label: another session on
+   * the vault may have the same name. A session is found by its id.
    */
   rename = (id: string, input: { name: string }, options?: RequestOptions): Promise<AgentSessionDetails> =>
     this.#http.json({ method: "PATCH", path: `/v2/agent-sessions/${seg(id)}`, body: { name: input.name }, options });
