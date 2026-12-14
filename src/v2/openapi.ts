@@ -402,7 +402,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An agent session on this vault that is not over (live or paused) already has this name, or the vault cannot take agent sessions. */
+                /** @description The vault cannot take agent sessions. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -578,7 +578,7 @@ export interface paths {
         put?: never;
         /**
          * Poll an agent session request
-         * @description Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no, or they approved and the session could not be started (then details[0].issue says why: vault_lost, end_passed, name_taken, service_gone, not_allowed or refused, and you may start a new request). expired_token: the request is over. 200: your session is started, and this answer holds its token, once. A poll after that is expired_token: the token is never given twice. If the 200 does not reach you, the session is live and nobody holds its token: it is not ended for you. Your person finds it in the vault's list of agent sessions with lastUsedAt null, and can end it there. Start a new request.
+         * @description Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no, or they approved and the session could not be started (then details[0].issue says why: vault_lost, end_passed, service_gone, not_allowed or refused, and you may start a new request). expired_token: the request is over. 200: your session is started, and this answer holds its token, once. A poll after that is expired_token: the token is never given twice. If the 200 does not reach you, the session is live and nobody holds its token: it is not ended for you. Your person finds it in the vault's list of agent sessions with lastUsedAt null, and can end it there. Start a new request.
          */
         post: {
             parameters: {
@@ -849,7 +849,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description details[0].issue says why: name_taken (a session on the vault that is not over, live or paused, has this name: field name), ambiguous (vaultName names more than one vault: field vaultName) or no_access_record (the vault cannot take sessions: field vaultId). An ended session's name is free at once. */
+                /** @description details[0].issue says why: ambiguous (vaultName names more than one vault: field vaultName) or no_access_record (the vault cannot take sessions: field vaultId). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1143,7 +1143,7 @@ export interface paths {
         };
         /**
          * List what you can use, as an agent session
-         * @description The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: only a person can add it to the session. A paired password manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.
+         * @description The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: the session cannot add it, whoever can manage the session can. A paired password manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.
          */
         get: {
             parameters: {
@@ -1472,7 +1472,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The session is over (ended or expired), or details[0].issue is name_taken: another session on the vault that is not over (live or paused) has the new name (field name). */
+                /** @description The session is over (ended or expired). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8074,6 +8074,7 @@ export interface components {
             kind: string | null;
             /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
             lastUsedAt: string | null;
+            /** @description A label for a person to read. Another session may have the same name: a session is found by its id. */
             name: string;
             /**
              * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
@@ -8261,6 +8262,7 @@ export interface components {
             kind: string | null;
             /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
             lastUsedAt: string | null;
+            /** @description A label for a person to read. Another session may have the same name: a session is found by its id. */
             name: string;
             /**
              * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
@@ -8377,7 +8379,7 @@ export interface components {
              * @example 3600
              */
             expiresIn?: number;
-            /** @description 1 to 64 characters. Unset: the name the agent asked for, else the server picks one. */
+            /** @description 1 to 64 characters. Another session may have the same name. Unset: the name the agent asked for, else the server picks one. */
             name?: string;
             /**
              * @description true: the session runs until someone ends it.
@@ -8445,7 +8447,7 @@ export interface components {
              * @example 3600
              */
             expiresIn?: number;
-            /** @description The new name. 1 to 64 characters. */
+            /** @description The new name. 1 to 64 characters. Another session may have the same name. */
             name?: string;
             /**
              * @description true: the session runs until someone ends it.
@@ -8469,6 +8471,7 @@ export interface components {
             kind: string | null;
             /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
             lastUsedAt: string | null;
+            /** @description A label for a person to read. Another session may have the same name: a session is found by its id. */
             name: string;
             /**
              * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
@@ -9176,7 +9179,7 @@ export interface components {
              * @example claude
              */
             kind?: string;
-            /** @description 1 to 64 characters. Unset: the server names it from its kind or runtime and 4 hex characters. */
+            /** @description 1 to 64 characters. Another session may have the same name. Unset: the server names it from its kind or runtime and 4 hex characters. */
             name?: string;
             /**
              * @description true: the session runs until someone ends it.
@@ -9208,7 +9211,7 @@ export interface components {
              * @example claude
              */
             kind?: string;
-            /** @description The name you ask for, 1 to 64 characters, with no control or invisible characters and no line break. Your person sees it as your own words and may change it. Unset: the server picks one. */
+            /** @description The name you ask for, 1 to 64 characters, with no control or invisible characters and no line break. Your person sees it as your own words and may change it. Another session may have the same name. Unset: the server picks one. */
             name?: string;
             /**
              * @description What you run on, for example docker or macos. A label your person sees.
@@ -9232,6 +9235,7 @@ export interface components {
             kind: string | null;
             /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
             lastUsedAt: string | null;
+            /** @description A label for a person to read. Another session may have the same name: a session is found by its id. */
             name: string;
             /**
              * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
