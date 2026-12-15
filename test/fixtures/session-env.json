@@ -6,8 +6,8 @@
     "(an SDK, the CLI) can check itself against the same cases. The connect script writes",
     "the same values but for NO_PROXY, where it may name fewer hosts: here NO_PROXY always",
     "names the API and the gateway, the two hosts of the allow list. The names are in the",
-    "script's order. The last ten are fixed: git rewrites GitHub's SSH remotes to https,",
-    "and GH_TOKEN is a placeholder the gateway replaces with the session's credential."
+    "script's order. The last eleven are fixed: GH_TOKEN is a placeholder the gateway",
+    "replaces with the session's credential, and git rewrites GitHub's SSH remotes to https."
   ],
   "cases": [
     {
@@ -15,7 +15,10 @@
       "input": {
         "sessionId": "agt_0123",
         "vaultId": "vlt_4567",
-        "gateway": { "address": "gateway.onecli.sh:443", "scheme": "https" },
+        "gateway": {
+          "address": "gateway.onecli.sh:443",
+          "scheme": "https"
+        },
         "apiUrl": "https://api.onecli.sh",
         "home": "/tmp/onecli"
       },
@@ -41,7 +44,8 @@
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
         "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
-        "GIT_CONFIG_COUNT": "4",
+        "GH_TOKEN": "onecli-gateway-placeholder",
+        "ONECLI_GIT_CONFIG_AT": "0",
         "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
         "GIT_CONFIG_VALUE_0": "git@github.com:",
         "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
@@ -50,7 +54,7 @@
         "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
         "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
         "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
-        "GH_TOKEN": "onecli-gateway-placeholder"
+        "GIT_CONFIG_COUNT": "4"
       },
       "allowHosts": ["gateway.onecli.sh", "api.onecli.sh"]
     },
@@ -59,7 +63,10 @@
       "input": {
         "sessionId": "agt-89ab",
         "vaultId": "vlt-cdef",
-        "gateway": { "address": "10.0.0.5:10255", "scheme": "http" },
+        "gateway": {
+          "address": "10.0.0.5:10255",
+          "scheme": "http"
+        },
         "apiUrl": "http://10.0.0.5:10254",
         "home": "/home/agent/.onecli"
       },
@@ -85,7 +92,8 @@
         "PGSSLROOTCERT": "/home/agent/.onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/home/agent/.onecli/ca-bundle.pem",
         "DENO_CERT": "/home/agent/.onecli/ca-bundle.pem",
-        "GIT_CONFIG_COUNT": "4",
+        "GH_TOKEN": "onecli-gateway-placeholder",
+        "ONECLI_GIT_CONFIG_AT": "0",
         "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
         "GIT_CONFIG_VALUE_0": "git@github.com:",
         "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
@@ -94,7 +102,7 @@
         "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
         "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
         "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
-        "GH_TOKEN": "onecli-gateway-placeholder"
+        "GIT_CONFIG_COUNT": "4"
       },
       "allowHosts": ["10.0.0.5"]
     },
@@ -103,7 +111,10 @@
       "input": {
         "sessionId": "agt_0123",
         "vaultId": "vlt_4567",
-        "gateway": { "address": "gateway.internal:10255", "scheme": "http" },
+        "gateway": {
+          "address": "gateway.internal:10255",
+          "scheme": "http"
+        },
         "apiUrl": "http://[fd00::5]:10254",
         "home": "/tmp/onecli"
       },
@@ -129,7 +140,8 @@
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
         "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
-        "GIT_CONFIG_COUNT": "4",
+        "GH_TOKEN": "onecli-gateway-placeholder",
+        "ONECLI_GIT_CONFIG_AT": "0",
         "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
         "GIT_CONFIG_VALUE_0": "git@github.com:",
         "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
@@ -138,7 +150,7 @@
         "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
         "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
         "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
-        "GH_TOKEN": "onecli-gateway-placeholder"
+        "GIT_CONFIG_COUNT": "4"
       },
       "allowHosts": ["gateway.internal", "fd00::5"]
     },
@@ -147,7 +159,10 @@
       "input": {
         "sessionId": "agt_0123",
         "vaultId": "vlt_4567",
-        "gateway": { "address": "localhost:10255", "scheme": "http" },
+        "gateway": {
+          "address": "localhost:10255",
+          "scheme": "http"
+        },
         "apiUrl": "http://localhost:10254/onecli",
         "home": "/tmp/onecli"
       },
@@ -173,7 +188,8 @@
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
         "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
-        "GIT_CONFIG_COUNT": "4",
+        "GH_TOKEN": "onecli-gateway-placeholder",
+        "ONECLI_GIT_CONFIG_AT": "0",
         "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
         "GIT_CONFIG_VALUE_0": "git@github.com:",
         "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
@@ -182,7 +198,7 @@
         "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
         "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
         "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
-        "GH_TOKEN": "onecli-gateway-placeholder"
+        "GIT_CONFIG_COUNT": "4"
       },
       "allowHosts": ["localhost"]
     }

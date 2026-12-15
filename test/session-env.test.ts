@@ -54,10 +54,10 @@ describe("the sandbox's environment", () => {
     expect(allowHostsFor(input.apiUrl, input.gateway)).toEqual(allowHosts);
   });
 
-  it("has 31 names, and every value is plain: no space, quote, dollar sign or backtick", () => {
+  it("has 32 names, and every value is plain: no space, quote, dollar sign or backtick", () => {
     for (const { input } of fixture.cases) {
       const env = buildSessionEnv({ ...input, token: TOKEN });
-      expect(Object.keys(env)).toHaveLength(31);
+      expect(Object.keys(env)).toHaveLength(32);
       for (const value of Object.values(env)) expect(value).toMatch(/^[A-Za-z0-9_.:/@,[\]-]+$/);
     }
   });
