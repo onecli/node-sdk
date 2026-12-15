@@ -274,7 +274,7 @@ describe("the types", () => {
     // Plain data that is read later never has a token.
     expectTypeOf<AgentSessionDetails>().not.toHaveProperty("token");
     expectTypeOf<AgentSessionSummary>().not.toHaveProperty("token");
-    expectTypeOf<AgentSessionSummary>().not.toHaveProperty("services");
+    expectTypeOf<AgentSessionSummary["services"]>().toEqualTypeOf<AgentSessionService[]>();
     // Four states, on the list and on one session alike.
     expectTypeOf<AgentSessionStatus>().toEqualTypeOf<"live" | "paused" | "expired" | "ended">();
     expectTypeOf<AgentSessionSummary["status"]>().toEqualTypeOf<AgentSessionStatus>();

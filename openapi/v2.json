@@ -168,6 +168,10 @@
               "null"
             ]
           },
+          "requestCount": {
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "type": "integer"
+          },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
             "example": "docker",
@@ -178,7 +182,7 @@
             ]
           },
           "serviceCount": {
-            "description": "How many services and sources the session may use.",
+            "description": "How many services and sources the session may use: the length of services.",
             "type": "integer"
           },
           "services": {
@@ -253,19 +257,20 @@
           "runtime",
           "status",
           "startedBy",
+          "services",
           "serviceCount",
+          "requestCount",
           "createdAt",
           "expiresAt",
           "endedAt",
-          "lastUsedAt",
-          "services"
+          "lastUsedAt"
         ],
         "type": "object"
       },
       "AgentSessionCheck": {
         "properties": {
           "code": {
-            "description": "The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code. null: none.",
+            "description": "The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code, or service_not_found when serviceId names none of your services for the call. null: none.",
             "type": [
               "string",
               "null"
@@ -339,6 +344,12 @@
           "method": {
             "description": "The HTTP method of the call you plan.",
             "pattern": "^[A-Za-z]{1,16}$",
+            "type": "string"
+          },
+          "serviceId": {
+            "description": "The service the call would name with its x-onecli-service-id header. Where more than one of your services could serve the call, the check uses this one. Leave it out for a call that names none.",
+            "maxLength": 64,
+            "minLength": 1,
             "type": "string"
           },
           "url": {
@@ -745,6 +756,10 @@
               "null"
             ]
           },
+          "requestCount": {
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "type": "integer"
+          },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
             "example": "docker",
@@ -755,8 +770,15 @@
             ]
           },
           "serviceCount": {
-            "description": "How many services and sources the session may use.",
+            "description": "How many services and sources the session may use: the length of services.",
             "type": "integer"
+          },
+          "services": {
+            "description": "What the session may use, by name. Never a value.",
+            "items": {
+              "$ref": "#/components/schemas/AgentSessionService"
+            },
+            "type": "array"
           },
           "startedBy": {
             "$ref": "#/components/schemas/AgentSessionStartedBy"
@@ -823,7 +845,9 @@
           "runtime",
           "status",
           "startedBy",
+          "services",
           "serviceCount",
+          "requestCount",
           "createdAt",
           "expiresAt",
           "endedAt",
@@ -1367,6 +1391,10 @@
               "null"
             ]
           },
+          "requestCount": {
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "type": "integer"
+          },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
             "example": "docker",
@@ -1377,7 +1405,7 @@
             ]
           },
           "serviceCount": {
-            "description": "How many services and sources the session may use.",
+            "description": "How many services and sources the session may use: the length of services.",
             "type": "integer"
           },
           "services": {
@@ -1457,12 +1485,13 @@
           "runtime",
           "status",
           "startedBy",
+          "services",
           "serviceCount",
+          "requestCount",
           "createdAt",
           "expiresAt",
           "endedAt",
           "lastUsedAt",
-          "services",
           "token",
           "gateway"
         ],
@@ -4068,6 +4097,10 @@
               "null"
             ]
           },
+          "requestCount": {
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "type": "integer"
+          },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
             "example": "docker",
@@ -4078,7 +4111,7 @@
             ]
           },
           "serviceCount": {
-            "description": "How many services and sources the session may use.",
+            "description": "How many services and sources the session may use: the length of services.",
             "type": "integer"
           },
           "services": {
@@ -4158,12 +4191,13 @@
           "runtime",
           "status",
           "startedBy",
+          "services",
           "serviceCount",
+          "requestCount",
           "createdAt",
           "expiresAt",
           "endedAt",
           "lastUsedAt",
-          "services",
           "token",
           "gateway"
         ],

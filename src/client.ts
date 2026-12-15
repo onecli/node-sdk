@@ -99,6 +99,17 @@ export interface SandboxOptions extends RequestOptions {
   home?: string;
 }
 
+/** Options of `OneCLIAgentSession#check`. */
+export interface CheckOptions extends RequestOptions {
+  /**
+   * The service the call would name with its `x-onecli-service-id` header.
+   * Where several of the session's services serve the call, the answer is
+   * for this one. An id the session does not have answers `blocked` with
+   * code `service_not_found`.
+   */
+  serviceId?: string;
+}
+
 const settingsOf = (options: TransportOptions): HttpSettings => ({
   timeout: options.timeout ?? DEFAULT_TIMEOUT,
   maxRetries: options.maxRetries ?? DEFAULT_MAX_RETRIES,
@@ -179,18 +190,23 @@ export class OneCLIAgentSession {
    * of the vault in `service`: `request({ service: answer.service.id })`
    * asks for it. With `code: "permission_not_set"` or `"permission_never"`
    * the session has the service, and only a person can change what agents
-   * may do with it.
+   * may do with it. `serviceId` asks about one service, as the call's
+   * `x-onecli-service-id` header would pick it.
    */
-  check = async (method: string, url: string, options?: RequestOptions): Promise<SessionCheck | SessionCheckUnknown> => {
+  check = async (method: string, url: string, options?: CheckOptions): Promise<SessionCheck | SessionCheckUnknown> => {
     if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
     if (!/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
       throw new OneCLIError("check: the url must be a full http or https address.");
+    }
+    const serviceId = options?.serviceId;
+    if (serviceId !== undefined && (typeof serviceId !== "string" || serviceId.length === 0 || serviceId.length > 64)) {
+      throw new OneCLIError("check: serviceId must be a service's id, from 1 to 64 characters.");
     }
     try {
       return await this.#http.json<SessionCheck>({
         method: "POST",
         path: "/v2/agent-sessions/me/check",
-        body: { method: method.toUpperCase(), url },
+        body: { method: method.toUpperCase(), url, ...(serviceId === undefined ? {} : { serviceId }) },
         options,
       });
     } catch (error) {
