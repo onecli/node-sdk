@@ -10,12 +10,32 @@
  * tell the script where to put its files, so the paths below are known before
  * it runs.
  *
+ * Git and gh get a few fixed names too (`GIT_AND_GH_ENV`). SSH never reaches
+ * the gateway and an agent holds no SSH key, so git rewrites GitHub's SSH
+ * remotes to https (git 2.31 and later read `GIT_CONFIG_COUNT`, `_KEY_n` and
+ * `_VALUE_n`). gh refuses to run without a token, so `GH_TOKEN` is a
+ * placeholder the gateway replaces with the session's credential.
+ *
  * Every value is checked against a strict set of characters first: they come
  * from a server and end up in a shell's environment.
  */
 import { OneCLIError } from "./errors.js";
 import { TOKEN_CHARS, TOKEN_PREFIXES } from "./token-prefixes.js";
 import type { SessionGateway } from "./v2/types.js";
+
+/** The names for git and gh, in the order the connect script writes them, after `DENO_CERT`. */
+const GIT_AND_GH_ENV: ReadonlyArray<readonly [string, string]> = [
+  ["GIT_CONFIG_COUNT", "4"],
+  ["GIT_CONFIG_KEY_0", "url.https://github.com/.insteadOf"],
+  ["GIT_CONFIG_VALUE_0", "git@github.com:"],
+  ["GIT_CONFIG_KEY_1", "url.https://github.com/.insteadOf"],
+  ["GIT_CONFIG_VALUE_1", "ssh://git@github.com/"],
+  ["GIT_CONFIG_KEY_2", "url.https://gist.github.com/.insteadOf"],
+  ["GIT_CONFIG_VALUE_2", "git@gist.github.com:"],
+  ["GIT_CONFIG_KEY_3", "url.https://gist.github.com/.insteadOf"],
+  ["GIT_CONFIG_VALUE_3", "ssh://git@gist.github.com/"],
+  ["GH_TOKEN", "onecli-gateway-placeholder"],
+];
 
 /** Where the setup command puts its files in the sandbox, unless `home` says otherwise. */
 export const DEFAULT_HOME = "/tmp/onecli";
@@ -164,6 +184,7 @@ export const buildSessionEnv = (input: SessionEnvInput): Record<string, string> 
     PGSSLROOTCERT: bundleFile,
     AWS_CA_BUNDLE: bundleFile,
     DENO_CERT: bundleFile,
+    ...Object.fromEntries(GIT_AND_GH_ENV),
   };
 };
 

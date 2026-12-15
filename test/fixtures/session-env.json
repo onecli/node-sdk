@@ -5,7 +5,9 @@
     "so that no key-shaped text is in this file. Any client that builds this environment",
     "(an SDK, the CLI) can check itself against the same cases. The connect script writes",
     "the same values but for NO_PROXY, where it may name fewer hosts: here NO_PROXY always",
-    "names the API and the gateway, the two hosts of the allow list."
+    "names the API and the gateway, the two hosts of the allow list. The names are in the",
+    "script's order. The last ten are fixed: git rewrites GitHub's SSH remotes to https,",
+    "and GH_TOKEN is a placeholder the gateway replaces with the session's credential."
   ],
   "cases": [
     {
@@ -38,7 +40,17 @@
         "GIT_SSL_CAINFO": "/tmp/onecli/ca-bundle.pem",
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
-        "DENO_CERT": "/tmp/onecli/ca-bundle.pem"
+        "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
+        "GIT_CONFIG_COUNT": "4",
+        "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_0": "git@github.com:",
+        "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_1": "ssh://git@github.com/",
+        "GIT_CONFIG_KEY_2": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
+        "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
+        "GH_TOKEN": "onecli-gateway-placeholder"
       },
       "allowHosts": ["gateway.onecli.sh", "api.onecli.sh"]
     },
@@ -72,7 +84,17 @@
         "GIT_SSL_CAINFO": "/home/agent/.onecli/ca-bundle.pem",
         "PGSSLROOTCERT": "/home/agent/.onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/home/agent/.onecli/ca-bundle.pem",
-        "DENO_CERT": "/home/agent/.onecli/ca-bundle.pem"
+        "DENO_CERT": "/home/agent/.onecli/ca-bundle.pem",
+        "GIT_CONFIG_COUNT": "4",
+        "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_0": "git@github.com:",
+        "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_1": "ssh://git@github.com/",
+        "GIT_CONFIG_KEY_2": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
+        "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
+        "GH_TOKEN": "onecli-gateway-placeholder"
       },
       "allowHosts": ["10.0.0.5"]
     },
@@ -106,7 +128,17 @@
         "GIT_SSL_CAINFO": "/tmp/onecli/ca-bundle.pem",
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
-        "DENO_CERT": "/tmp/onecli/ca-bundle.pem"
+        "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
+        "GIT_CONFIG_COUNT": "4",
+        "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_0": "git@github.com:",
+        "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_1": "ssh://git@github.com/",
+        "GIT_CONFIG_KEY_2": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
+        "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
+        "GH_TOKEN": "onecli-gateway-placeholder"
       },
       "allowHosts": ["gateway.internal", "fd00::5"]
     },
@@ -140,7 +172,17 @@
         "GIT_SSL_CAINFO": "/tmp/onecli/ca-bundle.pem",
         "PGSSLROOTCERT": "/tmp/onecli/ca-bundle.pem",
         "AWS_CA_BUNDLE": "/tmp/onecli/ca-bundle.pem",
-        "DENO_CERT": "/tmp/onecli/ca-bundle.pem"
+        "DENO_CERT": "/tmp/onecli/ca-bundle.pem",
+        "GIT_CONFIG_COUNT": "4",
+        "GIT_CONFIG_KEY_0": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_0": "git@github.com:",
+        "GIT_CONFIG_KEY_1": "url.https://github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_1": "ssh://git@github.com/",
+        "GIT_CONFIG_KEY_2": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_2": "git@gist.github.com:",
+        "GIT_CONFIG_KEY_3": "url.https://gist.github.com/.insteadOf",
+        "GIT_CONFIG_VALUE_3": "ssh://git@gist.github.com/",
+        "GH_TOKEN": "onecli-gateway-placeholder"
       },
       "allowHosts": ["localhost"]
     }
