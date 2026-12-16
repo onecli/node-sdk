@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.8.0](https://github.com/onecli/node-sdk/compare/v4.7.0...v4.8.0) (2026-12-16)
+
+
+### Features
+
+* git and gh in the session env, and check with serviceId ([#81](https://github.com/onecli/node-sdk/issues/81)) ([2f83c36](https://github.com/onecli/node-sdk/commit/2f83c36bff63c6063efe70142fe65c56214fb44e))
+
 ## [4.7.0](https://github.com/onecli/node-sdk/compare/v4.6.0...v4.7.0) (2026-12-13)
 
 
