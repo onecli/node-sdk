@@ -4,6 +4,7 @@ export type {
   OneCLIAgentSessionOptions,
   OneCLIIdentityOptions,
   SandboxOptions,
+  CheckOptions,
   TransportOptions,
 } from "./client.js";
 import type * as owner from "./owner.js";

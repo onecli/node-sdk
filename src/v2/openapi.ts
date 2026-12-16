@@ -8081,12 +8081,14 @@ export interface components {
              * @example boat
              */
             provider: string | null;
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            requestCount: number;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use. */
+            /** @description How many services and sources the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -8112,7 +8114,7 @@ export interface components {
             vaultId: string;
         };
         AgentSessionCheck: {
-            /** @description The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code. null: none. */
+            /** @description The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code, or service_not_found when serviceId names none of your services for the call. null: none. */
             code: string | null;
             /**
              * @description allowed: it would be sent with your service. blocked: it would be refused, by a rule, by no rule allowing it, by a usage limit, because the app is not available to your vault, or because it is plain http and would carry a credential. reason says which. needs_approval: a person must approve it first. no_service: it would be sent with no credential, and code says why when the vault has a service for it (see code). With no code, the vault has nothing for it. destination_refused: the gateway does not send there.
@@ -8135,6 +8137,8 @@ export interface components {
         AgentSessionCheckRequest: {
             /** @description The HTTP method of the call you plan. */
             method: string;
+            /** @description The service the call would name with its x-onecli-service-id header. Where more than one of your services could serve the call, the check uses this one. Leave it out for a call that names none. */
+            serviceId?: string;
             /** @description The full address of the call you plan. */
             url: string;
         };
@@ -8269,13 +8273,17 @@ export interface components {
              * @example boat
              */
             provider: string | null;
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            requestCount: number;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use. */
+            /** @description How many services and sources the session may use: the length of services. */
             serviceCount: number;
+            /** @description What the session may use, by name. Never a value. */
+            services: components["schemas"]["AgentSessionService"][];
             startedBy: components["schemas"]["AgentSessionStartedBy"];
             /**
              * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
@@ -8478,12 +8486,14 @@ export interface components {
              * @example boat
              */
             provider: string | null;
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            requestCount: number;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use. */
+            /** @description How many services and sources the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -9242,12 +9252,14 @@ export interface components {
              * @example boat
              */
             provider: string | null;
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            requestCount: number;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use. */
+            /** @description How many services and sources the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];

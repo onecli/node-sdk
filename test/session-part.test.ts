@@ -111,6 +111,19 @@ describe("check", () => {
     expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
   });
 
+  it("sends serviceId only when given", async () => {
+    const calls = recordFetch(() => jsonAnswer(200, { decision: "allowed" }));
+    await me().check("GET", "https://api.github.com/user", { serviceId: "svc_1" });
+    expect(calls[0]?.body).toEqual({ method: "GET", url: "https://api.github.com/user", serviceId: "svc_1" });
+  });
+
+  it("refuses a serviceId that is empty or longer than 64 characters before any call", async () => {
+    const calls = recordFetch();
+    await expect(me().check("GET", "https://x.test", { serviceId: "" })).rejects.toThrow(OneCLIError);
+    await expect(me().check("GET", "https://x.test", { serviceId: "s".repeat(65) })).rejects.toThrow(OneCLIError);
+    expect(calls).toEqual([]);
+  });
+
   it("maps a 503 to unknown", async () => {
     recordFetch(() => jsonAnswer(503, errorBody("unavailable", "The gateway cannot tell now.")));
     await expect(me().check("GET", "https://api.github.com/user")).resolves.toEqual({
