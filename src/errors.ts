@@ -22,8 +22,18 @@ const SECRET_RE = new RegExp(`(?<![A-Za-z0-9])(?:${PREFIX}${CHAR}+|(?!${PREFIX}(
  */
 const URL_USERINFO_RE = /(:\/\/)[^\s/@]*@/g;
 
+/**
+ * The credentials `vaults.connectSource` sends: a 1Password service account
+ * token (`ops_` and base64url) and a Bitwarden pairing code (the PSK and the
+ * fingerprint, 64 hex characters each, joined by `_`).
+ */
+const SOURCE_SECRET_RE = /(?<![A-Za-z0-9])(?:ops_[A-Za-z0-9_\-+/=.]{8,}|[0-9a-fA-F]{64}_[0-9a-fA-F]{64})(?![A-Za-z0-9])/g;
+
 export const redact = (text: string): string =>
-  text.replace(URL_USERINFO_RE, `$1${REDACTED}@`).replace(SECRET_RE, REDACTED);
+  text
+    .replace(URL_USERINFO_RE, `$1${REDACTED}@`)
+    .replace(SOURCE_SECRET_RE, REDACTED)
+    .replace(SECRET_RE, REDACTED);
 
 /** Every error this package throws. Its message never holds a key or a token. */
 export class OneCLIError extends Error {

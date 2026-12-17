@@ -313,15 +313,24 @@ describe("owner part on /v2", () => {
     expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
     expect(calls[4]?.body).toEqual({ ref: "op://v/i/f1" });
 
-    // A refused token is the server's error, with no echo of the token.
-    answer(json(422, { error: { code: "validation_error", message: "The password manager refused the connection.", details: [{ issue: "connection_rejected", message: "Refused." }] }, requestId: "r1" }));
-    const refused = await oc.vaults.connectSource("v1", { provider: "bitwarden", pairingCode: token }).catch((e: unknown) => e);
-    expect(refused).toBeInstanceOf(OneCLIApiError);
-    expect(String(refused)).not.toContain(token);
-    expect(JSON.stringify(refused)).not.toContain(token);
-    expect(inspect(refused, { depth: 10 })).not.toContain(token);
     // Tried once: a connect is never sent twice.
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(6);
+  });
+
+  it.each([
+    ["onepassword", "serviceAccountToken", `ops_${"eyJzaWduSW5BZGRyZXNzIjoibXkuMXBhc3N3b3JkLmNvbSJ9".repeat(3)}`],
+    ["bitwarden", "pairingCode", `${"0123456789abcdef".repeat(4)}_${"fedcba9876543210".repeat(4)}`],
+  ] as const)("a %s %s the server echoes never reaches an error", async (provider, field, secret) => {
+    const echo = `refused ${secret} here`;
+    answer(json(422, { error: { code: "validation_error", message: echo, details: [{ field, issue: "connection_rejected", message: echo }] }, requestId: "r1" }));
+    const input = provider === "onepassword" ? { provider, serviceAccountToken: secret } : { provider, pairingCode: secret };
+    const refused = await owner().vaults.connectSource("v1", input).catch((e: unknown) => e);
+    if (!(refused instanceof OneCLIApiError)) throw new Error("expected a OneCLIApiError");
+    expect(refused.details[0]?.issue).toBe("connection_rejected");
+    expect(refused.details[0]?.message).toBe("refused [redacted] here");
+    for (const text of [refused.message, refused.reason, String(refused), JSON.stringify(refused), inspect(refused, { depth: 10 }), refused.stack ?? ""]) {
+      expect(text).not.toContain(secret);
+    }
   });
 
   it("sends a connect or a check again only on a 429, never after a 503 that may have run", async () => {

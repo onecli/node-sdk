@@ -29,6 +29,12 @@ describe("redact", () => {
     expect(redact(`Bearer=${token}`)).toBe("Bearer=[redacted]");
   });
 
+  it("removes a 1Password service account token and a Bitwarden pairing code", () => {
+    expect(redact("a ops_eyJhbGciOiJ9.x-y_z+w/v= b")).toBe("a [redacted] b");
+    expect(redact(`a ${"ab".repeat(32)}_${"CD".repeat(32)} b`)).toBe("a [redacted] b");
+    expect(redact("the ops_ word and a sha256 " + "ab".repeat(32))).toBe("the ops_ word and a sha256 " + "ab".repeat(32));
+  });
+
   it("removes URL user info and leaves plain words", () => {
     expect(redact("http://x:oc_agent_abcdefgh123@gw:1")).toBe("http://[redacted]@gw:1");
     expect(redact("the process_id oc_ is fine")).toBe("the process_id oc_ is fine");
