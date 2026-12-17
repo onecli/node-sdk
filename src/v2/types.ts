@@ -33,8 +33,38 @@ export interface ListVaultsOptions extends PageOptions {
   /** Find vaults by name. */
   q?: string;
 }
-/** A password manager paired with a vault. Its id is what `sourceIds` takes. */
+/** A password manager connected to a vault. Never its token or pairing code. */
 export type Source = S["Source"];
+/** A source with whether it works now. */
+export type SourceDetails = S["SourceDetails"];
+/** Whether a source works now, and why not. */
+export type SourceLive = S["SourceLive"];
+/** The password managers a source can be: `onepassword` or `bitwarden`. */
+export type SourceProvider = S["ConnectSourceBody"]["provider"];
+/**
+ * What `vaults.connectSource` takes: a 1Password service account token, or
+ * the pairing code `aac listen --psk` prints for Bitwarden. Sent once, never
+ * shown again.
+ */
+export type ConnectSourceInput = S["ConnectSourceBody"];
+/** A folder, an item or a field of a source. Names only, never a value. */
+export type SourceEntry = S["SourceEntry"];
+export interface ListSourceEntriesOptions extends PageOptions {
+  /** An entry's `id`: list what is under it. Unset: the top level. */
+  parent?: string;
+  /** Browse sources: names that contain it. Search sources (Bitwarden): the website, required. */
+  search?: string;
+}
+/** The answer of a check that found the item. Any other result is an error. */
+export type SourceCheck = S["SourceCheck"];
+/** Where a key reads its value: an item in a source of its vault. null: a value kept here, or an app. */
+export type KeySource = S["KeySource"];
+/** What a key write takes to read its value from a source instead of a value. */
+export type KeySourceInput = NonNullable<S["ReplaceServiceValue"]["source"]>;
+/** Exactly one of a value kept here and an item in a source. The server refuses both or neither. */
+export type ServiceValueInput = { value: string; source?: never } | { source: KeySourceInput; value?: never };
+/** A generated key body with its optional value and source made exactly one of the two. */
+type WithValueOrSource<T> = T extends unknown ? Omit<T, "value" | "source"> & ServiceValueInput : never;
 
 // Services
 export type Service = S["Service"];
@@ -42,7 +72,8 @@ export type ServiceDetails = S["ServiceDetails"];
 export type ServiceKind = S["Service"]["kind"];
 export type ServiceState = S["Service"]["state"];
 export type PermissionSummary = S["PermissionSummary"];
-export type CreateServiceInput = Exclude<S["ServiceCreate"], { kind: "app" }>;
+/** An API key or an LLM key, with exactly one of `value` and `source`. */
+export type CreateServiceInput = WithValueOrSource<Exclude<S["ServiceCreate"], { kind: "app" }>>;
 export type CreateApiKeyInput = Extract<CreateServiceInput, { kind: "api_key" }>;
 export type CreateLlmKeyInput = Extract<CreateServiceInput, { kind: "llm_key" }>;
 export type UpdateServiceInput = S["ServiceUpdate"];
@@ -57,6 +88,8 @@ export type ServiceVersionRestored = S["ServiceVersionRestored"];
 export interface ListServicesOptions extends PageOptions {
   /** true: list deleted services (restorable for 30 days) instead of live ones. */
   deleted?: boolean;
+  /** Only keys that read their value from this password manager. */
+  source?: SourceProvider;
 }
 
 // Agent sessions (owner view)
@@ -72,7 +105,7 @@ export type AgentSessionDetails = S["AgentSession"];
  * someone ended it, its key was revoked, its machine was deleted, or its device was signed out.
  */
 export type AgentSessionStatus = S["AgentSession"]["status"];
-/** One thing a session may use: a service of its vault, or a paired password manager. */
+/** One service a session may use. */
 export type AgentSessionService = S["AgentSessionService"];
 /** Who or what started the session, and through what. `identity` is set when `via` is `identity`. */
 export type AgentSessionStartedBy = S["AgentSessionStartedBy"];
@@ -138,8 +171,7 @@ export type AgentSessionLifetime =
     };
 /**
  * The services a session may use: their ids, or `"all"` for every service
- * the vault has now. `"all"` never takes a source, and a service added to
- * the vault later is not in the session.
+ * the vault has now. A service added to the vault later is not in the session.
  */
 export type AgentSessionServices = "all" | string[];
 /** No vault named: the session starts on a machine's one vault. */
@@ -152,8 +184,6 @@ type StartAgentSessionOn<VaultChoice> = AgentSessionLabels &
   AgentSessionLifetime & {
     /** Required. There is no default: a session uses what you name here. */
     services: AgentSessionServices;
-    /** The vault's paired password managers the session may read from, by id. Unset: none. */
-    sourceIds?: string[];
     /**
      * The folder in the sandbox where the setup command puts the certificate
      * files. Default `/tmp/onecli`. An absolute path.
@@ -176,7 +206,7 @@ export interface ListAgentSessionsOptions extends PageOptions {
   vault?: string;
   /** Only sessions whose name contains this, in any case. 1 to 100 characters. */
   q?: string;
-  /** Only the sessions that were given this service or this source, by its id. */
+  /** Only the sessions that were given this service, by its id. */
   service?: string;
   /** live: only sessions that are not over, live or paused. ended: only sessions that are over, ended or expired. */
   status?: "live" | "ended";

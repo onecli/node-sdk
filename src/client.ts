@@ -21,6 +21,7 @@ import {
   paginate,
   ServiceReads,
   Services,
+  Sources,
   VaultReads,
   Vaults,
 } from "./owner.js";
@@ -288,6 +289,7 @@ export class OneCLI {
   readonly #http: Http;
   readonly vaults: Vaults;
   readonly services: Services;
+  readonly sources: Sources;
   readonly agentSessions: AgentSessions;
   readonly approvals: Approvals;
   readonly keys: Keys;
@@ -303,6 +305,7 @@ export class OneCLI {
     this.#http = new Http(url, key, settingsOf(options));
     this.vaults = new Vaults(this.#http);
     this.services = new Services(this.#http);
+    this.sources = new Sources(this.#http);
     this.agentSessions = new AgentSessions(this.#http);
     this.approvals = new Approvals(this.#http);
     this.keys = new Keys(this.#http);

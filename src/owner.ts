@@ -14,6 +14,7 @@ import type {
   ApprovalList,
   AuthKey,
   AuthKeyInput,
+  ConnectSourceInput,
   CreateServiceInput,
   ExtendAgentSessionInput,
   IdentityStartAgentSessionInput,
@@ -21,6 +22,7 @@ import type {
   ListActivityOptions,
   ListAgentSessionsOptions,
   ListServicesOptions,
+  ListSourceEntriesOptions,
   NewAuthKey,
   ListVaultsOptions,
   Machine,
@@ -35,9 +37,13 @@ import type {
   ServiceDetails,
   ServicePermissions,
   ServicePermissionsInput,
+  ServiceValueInput,
   ServiceVersion,
   ServiceVersionRestored,
   Source,
+  SourceCheck,
+  SourceDetails,
+  SourceEntry,
   StartAgentSessionInput,
   StartedAgentSession,
   UpdateServiceInput,
@@ -195,9 +201,9 @@ export class VaultReads {
   getByName = (name: string, options?: RequestOptions): Promise<Vault> => vaultByName(this.#http, name, options);
 
   /**
-   * One page of the password managers paired with a vault. A source's id is
-   * what `agentSessions.create` takes in `sourceIds`. Never the pairing data.
-   * `sessionsCanList` says whether a session can list the source in `sourceIds`.
+   * One page of the password managers connected to a vault: one source per
+   * provider. `usedBy` counts the keys that read their value from it. Never
+   * the token or pairing code.
    */
   sources = (vaultId: string, page: PageOptions = {}, options?: RequestOptions): Promise<Page<Source>> =>
     this.#http.json({ method: "GET", path: `/v2/vaults/${seg(vaultId)}/sources`, query: { ...page }, options });
@@ -229,6 +235,62 @@ export class Vaults extends VaultReads {
   /** Delete a vault with its services. Every agent session on it ends. */
   delete = (id: string, options?: RequestOptions): Promise<void> =>
     this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(id)}`, options });
+
+  /**
+   * Connect a password manager to a vault, or replace the vault's connection
+   * to that provider. Needs vault manage. Everyone who manages the vault can
+   * then use anything the account can read. The token or pairing code is
+   * sent once and never shown again. It sends no Idempotency-Key: it is sent
+   * again only on a 429, which the server answers before the call runs. A token the provider refuses answers 422
+   * (`connection_rejected` in `error.details[0].issue`).
+   */
+  connectSource = (vaultId: string, input: ConnectSourceInput, options?: RequestOptions): Promise<Source> =>
+    this.#http.json({ method: "POST", path: `/v2/vaults/${seg(vaultId)}/sources`, body: input, options });
+}
+
+/** A connected password manager, by its id. `vaults.sources` lists them and `vaults.connectSource` connects one. */
+export class Sources {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** One source, with `live`: whether it works now. */
+  get = (id: string, options?: RequestOptions): Promise<SourceDetails> =>
+    this.#http.json({ method: "GET", path: `/v2/sources/${seg(id)}`, options });
+
+  /** Disconnect a source. Needs vault manage. The keys that read from it send nothing until it is connected again. */
+  disconnect = (id: string, options?: RequestOptions): Promise<void> =>
+    this.#http.json({ method: "DELETE", path: `/v2/sources/${seg(id)}`, options });
+
+  /**
+   * One page of a source's folders, items and fields, names only, never a
+   * value. A field's `ref` is what a key's `source.ref` takes. Browse sources
+   * (1Password) list level by level with `parent`. Search sources
+   * (Bitwarden) need `search`: the website. Needs vault manage.
+   */
+  entries = (
+    id: string,
+    query: ListSourceEntriesOptions = {},
+    options?: RequestOptions,
+  ): Promise<Page<SourceEntry>> =>
+    this.#http.json({ method: "GET", path: `/v2/sources/${seg(id)}/entries`, query: { ...query }, options });
+
+  iterateEntries = (
+    id: string,
+    query: Omit<ListSourceEntriesOptions, "cursor"> = {},
+    options?: RequestOptions,
+  ): AsyncGenerator<SourceEntry> => paginate((cursor) => this.entries(id, { ...query, cursor }, options));
+
+  /**
+   * Whether the source can read the item at `ref` now. Answers `{ found: true }`
+   * and never the value. Otherwise it throws: 422 with `not_found`,
+   * `not_header_safe` or `invalid_ref` in `error.details[0].issue`, 409
+   * `not_connected`, 503 or 429. Like every POST with no Idempotency-Key, it
+   * is sent again only on a 429.
+   */
+  check = (id: string, ref: string, options?: RequestOptions): Promise<SourceCheck> =>
+    this.#http.json({ method: "POST", path: `/v2/sources/${seg(id)}/checks`, body: { ref }, options });
 }
 
 const ifMatch = (o?: VersionOptions): Record<string, string> | undefined =>
@@ -267,7 +329,11 @@ export class Services extends ServiceReads {
     this.#http = http;
   }
 
-  /** Add an API key or an LLM key to a vault. Apps are connected in their own flow. */
+  /**
+   * Add an API key or an LLM key to a vault, with exactly one of `value` and
+   * `source` (an item in a source connected to the vault, which needs vault
+   * manage). Apps are connected in their own flow.
+   */
   create = (vaultId: string, input: CreateServiceInput, options?: IdempotentOptions): Promise<Service> =>
     this.#http.json({
       method: "POST",
@@ -291,12 +357,20 @@ export class Services extends ServiceReads {
       options,
     });
 
-  /** Give a key a new value. `ifMatch` is required: the version you read. */
-  setValue = (id: string, value: string, options: VersionOptions & { ifMatch: number }): Promise<ServiceDetails> =>
+  /**
+   * Give a key a new value: a value (a string, or `{ value }`), or `{ source }`
+   * to read it from an item in a source connected to its vault (needs vault
+   * manage). `ifMatch` is required: the version you read.
+   */
+  setValue = (
+    id: string,
+    input: string | ServiceValueInput,
+    options: VersionOptions & { ifMatch: number },
+  ): Promise<ServiceDetails> =>
     this.#http.json({
       method: "PUT",
       path: `/v2/services/${seg(id)}/value`,
-      body: { value },
+      body: typeof input === "string" ? { value: input } : input,
       headers: ifMatch(options),
       options,
     });
@@ -466,9 +540,8 @@ export class AgentSessions<Start extends IdentityStartAgentSessionInput = StartA
   };
 
   /**
-   * Let a live session use one more service of its vault, or one of the
-   * vault's sources. Adding one it already has changes nothing.
-   * A source whose `sessionsCanList` is false answers 422.
+   * Let a live session use one more service of its vault. Adding one it
+   * already has changes nothing.
    */
   addService = (id: string, serviceId: string, options?: RequestOptions): Promise<void> =>
     this.#http.json({

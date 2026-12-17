@@ -33,7 +33,12 @@ import type {
   SandboxSession,
   Service,
   ServiceKind,
+  KeySource,
+  ServiceValueInput,
   Source,
+  SourceCheck,
+  SourceDetails,
+  SourceEntry,
   StartAgentSessionInput,
   StartedAgentSession,
   Vault,
@@ -78,11 +83,10 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
   // @ts-expect-error ttlSeconds is a number
   const ttlText: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSeconds: "600" };
 
-  // The words that describe the agent, and the password managers it may read.
+  // The words that describe the agent.
   const labelled: StartAgentSessionInput = {
     vaultName: "Production",
     services: ["s1"],
-    sourceIds: ["src1"],
     name: "nightly",
     runtime: "docker",
     provider: "e2b",
@@ -90,6 +94,9 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
     home: "/home/agent/.onecli",
     ttlSeconds: 900,
   };
+  // @ts-expect-error sessions take no password managers: a key points at an item
+  const withSources: StartAgentSessionInput = { vaultId: "v1", services: "all", sourceIds: [] };
+  void withSources;
   // @ts-expect-error a field the call does not have
   const typo: StartAgentSessionInput = { vaultId: "v1", services: "all", ttlSecond: 600 };
   // @ts-expect-error the server takes no host label any more
@@ -128,6 +135,27 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
   expectTypeOf(onecli.vaults.getByName("Production", { timeout: 2000 })).resolves.toEqualTypeOf<Vault>();
   expectTypeOf(onecli.vaults.create({ name: "Prod" }, { idempotencyKey: "k", maxRetries: 3 })).resolves.toEqualTypeOf<Vault>();
   expectTypeOf(onecli.vaults.sources("v1", { limit: 5 }, { signal })).resolves.toEqualTypeOf<Page<Source>>();
+  expectTypeOf(onecli.vaults.connectSource("v1", { provider: "bitwarden", pairingCode: "c" })).resolves.toEqualTypeOf<Source>();
+  // @ts-expect-error a 1Password connection takes a service account token, not a pairing code
+  void onecli.vaults.connectSource("v1", { provider: "onepassword", pairingCode: "c" });
+  expectTypeOf(onecli.sources.get("s1")).resolves.toEqualTypeOf<SourceDetails>();
+  expectTypeOf(onecli.sources.entries("s1", { parent: "p", search: "x" })).resolves.toEqualTypeOf<Page<SourceEntry>>();
+  expectTypeOf(onecli.sources.check("s1", "op://v/i/f")).resolves.toEqualTypeOf<SourceCheck>();
+  expectTypeOf(onecli.sources.disconnect("s1")).resolves.toEqualTypeOf<void>();
+  expectTypeOf<Service["source"]>().toEqualTypeOf<KeySource>();
+  const fromSource: ServiceValueInput = { source: { provider: "bitwarden", ref: "bw://id/password" } };
+  // @ts-expect-error a value or a source, not both
+  const both: ServiceValueInput = { value: "v", source: { provider: "bitwarden", ref: "bw://id/password" } };
+  void [fromSource, both];
+  const keyHost = { kind: "api_key", name: "k", hostPattern: "api.example.com", injectionConfig: { headerName: "authorization" } } as const;
+  // @ts-expect-error a key needs a value or a source
+  void onecli.services.create("v1", { ...keyHost });
+  // @ts-expect-error not both
+  void onecli.services.create("v1", { ...keyHost, value: "v", source: { provider: "onepassword", ref: "op://v/i/f" } });
+  expectTypeOf(onecli.services.create("v1", { ...keyHost, source: { provider: "onepassword", ref: "op://v/i/f" } })).resolves.toEqualTypeOf<Service>();
+  expectTypeOf(onecli.services.create("v1", { kind: "llm_key", provider: "openai", value: "v" })).resolves.toEqualTypeOf<Service>();
+  // @ts-expect-error only the providers the server knows
+  void onecli.services.list("v1", { source: "lastpass" });
   expectTypeOf(onecli.services.update("i1", { name: "n" }, { ifMatch: 3, signal })).resolves.toEqualTypeOf<Service>();
   expectTypeOf(onecli.services.delete("i1", { destroy: true, signal })).resolves.toEqualTypeOf<void>();
   // @ts-expect-error setValue needs the version that was read
@@ -307,10 +335,10 @@ describe("the types", () => {
   });
 
   it("keep a vault's kinds of service apart from what a session may hold", () => {
-    // A vault's service is an app or a key. Only a session's own list also has a source.
+    // A vault's service is an app or a key, and so is each service of a session.
     expectTypeOf<ServiceKind>().toEqualTypeOf<"app" | "api_key" | "llm_key">();
     expectTypeOf<OwnService["kind"]>().toEqualTypeOf<"app" | "api_key" | "llm_key">();
-    expectTypeOf<AgentSessionService["kind"]>().toEqualTypeOf<"app" | "api_key" | "llm_key" | "source">();
+    expectTypeOf<AgentSessionService["kind"]>().toEqualTypeOf<"app" | "api_key" | "llm_key">();
     // true: a service of the organization shared with the vault, not the vault's own.
     expectTypeOf<AgentSessionService["shared"]>().toEqualTypeOf<boolean>();
     expectTypeOf<Service>().toHaveProperty("app");

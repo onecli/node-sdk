@@ -24,6 +24,7 @@ export type Keys = owner.Keys;
 export type OrgRules = owner.OrgRules;
 export type ServiceReads = owner.ServiceReads;
 export type Services = owner.Services;
+export type Sources = owner.Sources;
 export type VaultReads = owner.VaultReads;
 export type Vaults = owner.Vaults;
 export type {
