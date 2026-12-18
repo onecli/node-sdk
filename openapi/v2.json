@@ -1141,7 +1141,7 @@
           },
           "sourceIds": {
             "deprecated": true,
-            "description": "Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.",
+            "description": "Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.",
             "items": {
               "description": "A source's id.",
               "maxLength": 64,
@@ -2238,7 +2238,7 @@
             ]
           },
           "provider": {
-            "description": "The password manager: onepassword or bitwarden.",
+            "description": "The secret manager: onepassword or bitwarden.",
             "type": "string"
           },
           "ref": {
@@ -3686,11 +3686,11 @@
       },
       "ReplaceServiceValue": {
         "additionalProperties": false,
-        "description": "Exactly one of value (a value kept here) and source (an item the gateway reads from a password manager connected to the vault).",
+        "description": "Exactly one of value (a value kept here) and source (an item the gateway reads from a secret manager connected to the vault).",
         "properties": {
           "source": {
             "additionalProperties": false,
-            "description": "Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field.",
+            "description": "Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.",
             "example": {
               "label": [
                 "Engineering",
@@ -3703,12 +3703,10 @@
             "properties": {
               "label": {
                 "items": {
-                  "maxLength": 200,
-                  "minLength": 1,
+                  "maxLength": 512,
                   "type": "string"
                 },
                 "maxItems": 4,
-                "minItems": 1,
                 "type": "array"
               },
               "provider": {
@@ -3951,7 +3949,7 @@
               },
               "source": {
                 "additionalProperties": false,
-                "description": "Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field.",
+                "description": "Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.",
                 "example": {
                   "label": [
                     "Engineering",
@@ -3964,12 +3962,10 @@
                 "properties": {
                   "label": {
                     "items": {
-                      "maxLength": 200,
-                      "minLength": 1,
+                      "maxLength": 512,
                       "type": "string"
                     },
                     "maxItems": 4,
-                    "minItems": 1,
                     "type": "array"
                   },
                   "provider": {
@@ -4029,7 +4025,7 @@
               },
               "source": {
                 "additionalProperties": false,
-                "description": "Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field.",
+                "description": "Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.\n\n- `provider`: `onepassword` or `bitwarden`.\n- `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.\n- `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.",
                 "example": {
                   "label": [
                     "Engineering",
@@ -4042,12 +4038,10 @@
                 "properties": {
                   "label": {
                     "items": {
-                      "maxLength": 200,
-                      "minLength": 1,
+                      "maxLength": 512,
                       "type": "string"
                     },
                     "maxItems": 4,
-                    "minItems": 1,
                     "type": "array"
                   },
                   "provider": {
@@ -4293,7 +4287,7 @@
             "type": "array"
           },
           "source": {
-            "description": "inline: a value kept here. Otherwise the password manager whose item it read, when used.",
+            "description": "inline: a value kept here. Otherwise the secret manager whose item it read, when used.",
             "enum": [
               "inline",
               "onepassword",
@@ -4637,19 +4631,19 @@
             ]
           },
           "name": {
-            "description": "The name the password manager gave, when it gave one.",
+            "description": "The name the secret manager gave, when it gave one.",
             "type": [
               "string",
               "null"
             ]
           },
           "provider": {
-            "description": "The password manager, for example onepassword.",
+            "description": "The secret manager, for example onepassword.",
             "type": "string"
           },
           "sessionsCanList": {
             "deprecated": true,
-            "description": "Deprecated, always false: password managers are no longer added to sessions. A key points at an item instead.",
+            "description": "Deprecated, always false: secret managers are no longer added to sessions. A key points at an item instead.",
             "type": "boolean"
           },
           "status": {
@@ -4753,7 +4747,7 @@
             "type": "boolean"
           },
           "problem": {
-            "description": "Why it does not work now. unavailable: the password manager or the gateway cannot be reached. listener_offline: the paired listener is not running. rejected: the password manager refused the stored connection. null: no problem.",
+            "description": "Why it does not work now. unavailable: the secret manager or the gateway cannot be reached. listener_offline: the paired listener is not running. rejected: the secret manager refused the stored connection. null: no problem.",
             "enum": [
               "unavailable",
               "listener_offline",
@@ -4843,7 +4837,7 @@
           },
           "sourceIds": {
             "deprecated": true,
-            "description": "Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.",
+            "description": "Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.",
             "items": {
               "description": "A source's id.",
               "maxLength": 64,
@@ -6295,7 +6289,7 @@
                 }
               }
             },
-            "description": "Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions)."
+            "description": "Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions)."
           },
           "429": {
             "content": {
@@ -6900,7 +6894,7 @@
                 }
               }
             },
-            "description": "Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions)."
+            "description": "Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions)."
           },
           "429": {
             "content": {
@@ -7194,7 +7188,7 @@
     },
     "/v2/agent-sessions/me/services": {
       "get": {
-        "description": "The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: the session cannot add it, whoever can manage the session can. A paired password manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.",
+        "description": "The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: the session cannot add it, whoever can manage the session can. A paired secret manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.",
         "parameters": [
           {
             "description": "How many rows, 1 to 100. Default 50.",
@@ -7879,7 +7873,7 @@
                 }
               }
             },
-            "description": "No such session on a vault you can use, or no such service in its vault (a password manager's id too: they are no longer added to sessions)."
+            "description": "No such session on a vault you can use, or no such service in its vault (a secret manager's id too: they are no longer added to sessions)."
           },
           "409": {
             "content": {
@@ -12752,7 +12746,7 @@
         }
       },
       "patch": {
-        "description": "Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault. A key read from a password manager stays in its vault: its source is connected there.",
+        "description": "Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault. A key read from a secret manager stays in its vault: its source is connected there.",
         "parameters": [
           {
             "description": "The service's id.",
@@ -12857,7 +12851,7 @@
                 }
               }
             },
-            "description": "Not valid, an app (apps cannot be moved), or a key read from a password manager (issue source_key_not_movable)."
+            "description": "Not valid, an app (apps cannot be moved), or a key read from a secret manager (issue source_key_not_movable)."
           },
           "429": {
             "content": {
@@ -13286,7 +13280,7 @@
     },
     "/v2/services/{id}/value": {
       "put": {
-        "description": "Sets a new value on a key, as a new version: a value sent here, or an item in a password manager connected to the vault (source, for who manages the vault). Agents use it on their next request. Never answers with the value. Audited as rotate.",
+        "description": "Sets a new value on a key, as a new version: a value sent here, or an item in a secret manager connected to the vault (source, for who manages the vault). Agents use it on their next request. Never answers with the value. Audited as rotate.",
         "parameters": [
           {
             "description": "The service's id.",
@@ -13381,7 +13375,7 @@
                 }
               }
             },
-            "description": "If-Match is stale (the key changed since you read it), or the source is not connected to the vault (issue source_not_connected)."
+            "description": "If-Match is stale (the key changed since you read it), or the secret manager is not connected to the vault (issue source_not_connected)."
           },
           "422": {
             "content": {
@@ -13570,7 +13564,7 @@
     },
     "/v2/services/{id}/versions/{version}/restore": {
       "post": {
-        "description": "Makes version n the key's value again, as a new version. A version read from a password manager brings back its reference: for who manages the vault, while that source is connected to it. Audited as restore.",
+        "description": "Makes version n the key's value again, as a new version. A version read from a secret manager brings back its reference: for who manages the vault, while that source is connected to it. Audited as restore.",
         "parameters": [
           {
             "description": "Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict.",
@@ -13662,7 +13656,7 @@
                 }
               }
             },
-            "description": "The version's source is not connected to the vault (issue source_not_connected)."
+            "description": "The version's secret manager is not connected to the vault (issue source_not_connected)."
           },
           "422": {
             "content": {
@@ -14647,7 +14641,7 @@
     },
     "/v2/sources/{id}": {
       "delete": {
-        "description": "Disconnects a password manager from its vault. Keys that point at it stay, and send nothing until it is connected again.",
+        "description": "Disconnects a secret manager from its vault. Keys that point at it stay, and send nothing until it is connected again.",
         "parameters": [
           {
             "description": "The source's id.",
@@ -14744,7 +14738,7 @@
                 }
               }
             },
-            "description": "The gateway or the password manager could not be reached."
+            "description": "The gateway or the secret manager could not be reached."
           }
         },
         "security": [
@@ -14752,7 +14746,7 @@
             "userBearer": []
           }
         ],
-        "summary": "Disconnect a source",
+        "summary": "Disconnect a secret manager",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -14764,7 +14758,7 @@
         }
       },
       "get": {
-        "description": "One source of a vault you can use, and whether it works now. Never the connection's data.",
+        "description": "One secret manager of a vault you can use, and whether it works now. Never the connection's data.",
         "parameters": [
           {
             "description": "The source's id.",
@@ -14788,7 +14782,7 @@
                 }
               }
             },
-            "description": "The source."
+            "description": "The secret manager."
           },
           "400": {
             "content": {
@@ -14866,7 +14860,7 @@
             "userBearer": []
           }
         ],
-        "summary": "Get a source",
+        "summary": "Get a secret manager",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -14995,7 +14989,7 @@
                 }
               }
             },
-            "description": "The password manager is limiting requests."
+            "description": "The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait."
           },
           "500": {
             "content": {
@@ -15015,7 +15009,7 @@
                 }
               }
             },
-            "description": "The gateway or the password manager could not be reached."
+            "description": "The gateway or the secret manager could not be reached."
           }
         },
         "security": [
@@ -15129,7 +15123,7 @@
                 }
               }
             },
-            "description": "One page of entries, in the password manager's order."
+            "description": "One page of entries, in the secret manager's order."
           },
           "400": {
             "content": {
@@ -15189,7 +15183,7 @@
                 }
               }
             },
-            "description": "Not valid, or details[0].issue is not_supported: this source cannot do that (search providers need search and take no parent)."
+            "description": "Not valid, or details[0].issue is not_supported: this secret manager cannot do that (search providers need search and take no parent)."
           },
           "429": {
             "content": {
@@ -15199,7 +15193,7 @@
                 }
               }
             },
-            "description": "The password manager is limiting requests."
+            "description": "The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait."
           },
           "500": {
             "content": {
@@ -15219,7 +15213,7 @@
                 }
               }
             },
-            "description": "The gateway or the password manager could not be reached."
+            "description": "The gateway or the secret manager could not be reached."
           }
         },
         "security": [
@@ -15227,7 +15221,7 @@
             "userBearer": []
           }
         ],
-        "summary": "List a source's entries",
+        "summary": "List a secret manager's entries",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -16906,7 +16900,7 @@
     },
     "/v2/vaults/{id}/services": {
       "get": {
-        "description": "The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With source, the keys that read their value from that password manager. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).",
+        "description": "The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With source, the keys that read their value from that secret manager. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).",
         "parameters": [
           {
             "description": "The vault's id.",
@@ -16975,12 +16969,12 @@
             }
           },
           {
-            "description": "Only keys that read their value from this password manager. Not taken together with deleted=true.",
+            "description": "Only keys that read their value from this secret manager. Not taken together with deleted=true.",
             "in": "query",
             "name": "source",
             "required": false,
             "schema": {
-              "description": "Only keys that read their value from this password manager. Not taken together with deleted=true.",
+              "description": "Only keys that read their value from this secret manager. Not taken together with deleted=true.",
               "enum": [
                 "onepassword",
                 "bitwarden"
@@ -17111,7 +17105,7 @@
         }
       },
       "post": {
-        "description": "Adds an API key or an LLM key, allowed on the vault at once. Its value is sent here, or read by the gateway from an item in a password manager connected to the vault (source, for who manages the vault). An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.",
+        "description": "Adds an API key or an LLM key, allowed on the vault at once. Its value is sent here, or read by the gateway from an item in a secret manager connected to the vault (source, for who manages the vault). An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.",
         "parameters": [
           {
             "description": "Optional. 1 to 255 visible characters. A retry with the same key, path and body returns the first answer (with Idempotent-Replayed: true) for 24 hours. The same key with another path or body is 422 idempotency_conflict.",
@@ -17206,7 +17200,7 @@
                 }
               }
             },
-            "description": "The vault already holds a service with this name, or the source is not connected to it (issue source_not_connected)."
+            "description": "The vault already holds a service with this name, or the secret manager is not connected to it (issue source_not_connected)."
           },
           "422": {
             "content": {
@@ -17258,7 +17252,7 @@
     },
     "/v2/vaults/{id}/sources": {
       "get": {
-        "description": "The password managers connected to one vault, newest first. Never the connection's data.",
+        "description": "The secret managers connected to one vault, newest first. Never the connection's data.",
         "parameters": [
           {
             "description": "The vault's id.",
@@ -17326,7 +17320,7 @@
                 }
               }
             },
-            "description": "One page of sources."
+            "description": "One page of secret managers."
           },
           "400": {
             "content": {
@@ -17407,7 +17401,7 @@
             "identityBearer": []
           }
         ],
-        "summary": "List a vault's sources",
+        "summary": "List a vault's secret managers",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -17420,7 +17414,7 @@
         }
       },
       "post": {
-        "description": "Connects a password manager to a vault, or replaces the vault's connection of that provider. Everyone who manages the vault can then point its keys at anything the account can read.",
+        "description": "Connects a secret manager to a vault, or replaces the vault's connection of that provider. Anyone who manages the vault can then point its keys at anything the account can read.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
@@ -17525,7 +17519,7 @@
                 }
               }
             },
-            "description": "Not valid, or details[0].issue is connection_rejected: the password manager refused what you entered."
+            "description": "Not valid, or details[0].issue is connection_rejected: the secret manager refused what you entered."
           },
           "429": {
             "content": {
@@ -17535,7 +17529,7 @@
                 }
               }
             },
-            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+            "description": "The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait."
           },
           "500": {
             "content": {
@@ -17555,7 +17549,7 @@
                 }
               }
             },
-            "description": "The gateway or the password manager could not be reached."
+            "description": "The gateway or the secret manager could not be reached."
           }
         },
         "security": [
@@ -17563,7 +17557,7 @@
             "userBearer": []
           }
         ],
-        "summary": "Connect a source to a vault",
+        "summary": "Connect a secret manager",
         "x-onecli-access": {
           "credentials": [
             "key",
