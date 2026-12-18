@@ -108,9 +108,9 @@ const stripe = await onecli.services.create(vault.id, {
 
 No answer ever carries a service's value. Every owner call is in the [table below](#owner-calls).
 
-### Keys from a password manager
+### Keys from a secret manager
 
-A key can read its value from an item in a password manager connected to its vault (a source) instead of a value kept in OneCLI. The gateway reads the item when a request needs it, keeps it in memory for about 5 minutes, and sends it only to the key's own host. Connecting a source, and pointing a key at it, needs vault manage. Everyone who manages the vault can use anything the account can read: give it access only to what agents need.
+A key's value can stay in a secret manager (1Password or Bitwarden) connected to its vault. In the API a connected secret manager is a source. The gateway reads the item when a request needs it and sends it only to the key's host. Connecting one, and pointing a key at it, needs vault manage.
 
 ```typescript
 // 1Password: a service account token. Bitwarden: { provider: "bitwarden", pairingCode } from `aac listen --psk`.
@@ -167,7 +167,7 @@ await sandbox.exec("curl https://api.stripe.com/v1/balance"); // the gateway add
 
 - A list of service ids: the session may use those and nothing else. `onecli.services.list(vault.id)` gives the ids. An empty list starts a session with no service.
 - `"all"`: every service the vault has now. A service added to the vault later is not in the session.
-- Password managers are not added to sessions: a key points at an item in one (see [Keys from a password manager](#keys-from-a-password-manager)), and a session that has the key gets its value.
+- Secret managers are not added to sessions: a key points at an item in one (see [Keys from a secret manager](#keys-from-a-secret-manager)), and a session that has the key gets its value.
 
 Leaving `services` out is a type error. Sent anyway from plain JavaScript, the server refuses the call with 422 and starts nothing. The SDK never reads a missing list as `"all"`.
 
@@ -376,7 +376,7 @@ The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services tha
 | `vaults.list({ q?, limit?, cursor? })`, `vaults.iterate()` | `GET /v2/vaults` |
 | `vaults.get(id)`, `vaults.create({ name })`, `vaults.rename(id, { name })`, `vaults.delete(id)` | `/v2/vaults/:id` |
 | `vaults.getByName(name)` (the one vault with exactly this name) | `GET /v2/vaults?q=` |
-| `vaults.sources(id, { limit?, cursor? })`, `vaults.iterateSources(id)` (connected password managers, with `capabilities` and `usedBy`) | `GET /v2/vaults/:id/sources` |
+| `vaults.sources(id, { limit?, cursor? })`, `vaults.iterateSources(id)` (connected secret managers, with `capabilities` and `usedBy`) | `GET /v2/vaults/:id/sources` |
 | `vaults.connectSource(id, { provider: "onepassword", serviceAccountToken } or { provider: "bitwarden", pairingCode })` (connects or replaces, needs manage) | `POST /v2/vaults/:id/sources` |
 | `sources.get(id)` (with `live: { connected, problem }`), `sources.disconnect(id)` | `/v2/sources/:id` |
 | `sources.entries(id, { parent?, search?, limit?, cursor? })`, `sources.iterateEntries(id, { parent?, search? })` (names and refs, never a value) | `GET /v2/sources/:id/entries` |

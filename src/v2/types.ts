@@ -33,13 +33,13 @@ export interface ListVaultsOptions extends PageOptions {
   /** Find vaults by name. */
   q?: string;
 }
-/** A password manager connected to a vault. Never its token or pairing code. */
+/** A secret manager connected to a vault. Never its token or pairing code. */
 export type Source = S["Source"];
 /** A source with whether it works now. */
 export type SourceDetails = S["SourceDetails"];
 /** Whether a source works now, and why not. */
 export type SourceLive = S["SourceLive"];
-/** The password managers a source can be: `onepassword` or `bitwarden`. */
+/** The secret managers a source can be: `onepassword` or `bitwarden`. */
 export type SourceProvider = S["ConnectSourceBody"]["provider"];
 /**
  * What `vaults.connectSource` takes: a 1Password service account token, or
@@ -88,7 +88,7 @@ export type ServiceVersionRestored = S["ServiceVersionRestored"];
 export interface ListServicesOptions extends PageOptions {
   /** true: list deleted services (restorable for 30 days) instead of live ones. */
   deleted?: boolean;
-  /** Only keys that read their value from this password manager. */
+  /** Only keys that read their value from this secret manager. */
   source?: SourceProvider;
 }
 

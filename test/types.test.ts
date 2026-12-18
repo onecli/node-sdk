@@ -94,7 +94,7 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
     home: "/home/agent/.onecli",
     ttlSeconds: 900,
   };
-  // @ts-expect-error sessions take no password managers: a key points at an item
+  // @ts-expect-error sessions take no secret managers: a key points at an item
   const withSources: StartAgentSessionInput = { vaultId: "v1", services: "all", sourceIds: [] };
   void withSources;
   // @ts-expect-error a field the call does not have
