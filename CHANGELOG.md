@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.9.0](https://github.com/onecli/node-sdk/compare/v4.8.0...v4.9.0) (2026-12-18)
+
+
+### Features
+
+* keys read their value from a password manager source ([#83](https://github.com/onecli/node-sdk/issues/83)) ([3623bda](https://github.com/onecli/node-sdk/commit/3623bda268322a1e0d01ae8425f9f0d539230254))
+
 ## [4.8.0](https://github.com/onecli/node-sdk/compare/v4.7.0...v4.8.0) (2026-12-16)
 
 
