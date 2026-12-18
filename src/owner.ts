@@ -201,7 +201,7 @@ export class VaultReads {
   getByName = (name: string, options?: RequestOptions): Promise<Vault> => vaultByName(this.#http, name, options);
 
   /**
-   * One page of the password managers connected to a vault: one source per
+   * One page of the secret managers connected to a vault: one source per
    * provider. `usedBy` counts the keys that read their value from it. Never
    * the token or pairing code.
    */
@@ -237,7 +237,7 @@ export class Vaults extends VaultReads {
     this.#http.json({ method: "DELETE", path: `/v2/vaults/${seg(id)}`, options });
 
   /**
-   * Connect a password manager to a vault, or replace the vault's connection
+   * Connect a secret manager to a vault, or replace the vault's connection
    * to that provider. Needs vault manage. Everyone who manages the vault can
    * then use anything the account can read. The token or pairing code is
    * sent once and never shown again. It sends no Idempotency-Key: it is sent
@@ -248,7 +248,7 @@ export class Vaults extends VaultReads {
     this.#http.json({ method: "POST", path: `/v2/vaults/${seg(vaultId)}/sources`, body: input, options });
 }
 
-/** A connected password manager, by its id. `vaults.sources` lists them and `vaults.connectSource` connects one. */
+/** A connected secret manager, by its id. `vaults.sources` lists them and `vaults.connectSource` connects one. */
 export class Sources {
   readonly #http: Http;
   constructor(http: Http) {

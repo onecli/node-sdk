@@ -413,7 +413,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions). */
+                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -860,7 +860,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions). */
+                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1145,7 +1145,7 @@ export interface paths {
         };
         /**
          * List what you can use, as an agent session
-         * @description The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: the session cannot add it, whoever can manage the session can. A paired password manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.
+         * @description The services the calling session was given, newest first, with what each allows. A service of the vault that the session was not given is not listed: the session cannot add it, whoever can manage the session can. A paired secret manager the session was given is not a service and is not listed here. Never a value, and nothing derived from one.
          */
         get: {
             parameters: {
@@ -1574,7 +1574,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use, or no such service in its vault (a password manager's id too: they are no longer added to sessions). */
+                /** @description No such session on a vault you can use, or no such service in its vault (a secret manager's id too: they are no longer added to sessions). */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -5741,7 +5741,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, move, turn off, or set plain http for a service
-         * @description Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault. A key read from a password manager stays in its vault: its source is connected there.
+         * @description Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault. A key read from a secret manager stays in its vault: its source is connected there.
          */
         patch: {
             parameters: {
@@ -5816,7 +5816,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, an app (apps cannot be moved), or a key read from a password manager (issue source_key_not_movable). */
+                /** @description Not valid, an app (apps cannot be moved), or a key read from a secret manager (issue source_key_not_movable). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6181,7 +6181,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a key's value
-         * @description Sets a new value on a key, as a new version: a value sent here, or an item in a password manager connected to the vault (source, for who manages the vault). Agents use it on their next request. Never answers with the value. Audited as rotate.
+         * @description Sets a new value on a key, as a new version: a value sent here, or an item in a secret manager connected to the vault (source, for who manages the vault). Agents use it on their next request. Never answers with the value. Audited as rotate.
          */
         put: {
             parameters: {
@@ -6247,7 +6247,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description If-Match is stale (the key changed since you read it), or the source is not connected to the vault (issue source_not_connected). */
+                /** @description If-Match is stale (the key changed since you read it), or the secret manager is not connected to the vault (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6419,7 +6419,7 @@ export interface paths {
         put?: never;
         /**
          * Put an earlier version back
-         * @description Makes version n the key's value again, as a new version. A version read from a password manager brings back its reference: for who manages the vault, while that source is connected to it. Audited as restore.
+         * @description Makes version n the key's value again, as a new version. A version read from a secret manager brings back its reference: for who manages the vault, while that source is connected to it. Audited as restore.
          */
         post: {
             parameters: {
@@ -6481,7 +6481,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The version's source is not connected to the vault (issue source_not_connected). */
+                /** @description The version's secret manager is not connected to the vault (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7410,8 +7410,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get a source
-         * @description One source of a vault you can use, and whether it works now. Never the connection's data.
+         * Get a secret manager
+         * @description One secret manager of a vault you can use, and whether it works now. Never the connection's data.
          */
         get: {
             parameters: {
@@ -7425,7 +7425,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The source. */
+                /** @description The secret manager. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7502,8 +7502,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Disconnect a source
-         * @description Disconnects a password manager from its vault. Keys that point at it stay, and send nothing until it is connected again.
+         * Disconnect a secret manager
+         * @description Disconnects a secret manager from its vault. Keys that point at it stay, and send nothing until it is connected again.
          */
         delete: {
             parameters: {
@@ -7587,7 +7587,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The gateway or the password manager could not be reached. */
+                /** @description The gateway or the secret manager could not be reached. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -7698,7 +7698,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The password manager is limiting requests. */
+                /** @description The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7716,7 +7716,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The gateway or the password manager could not be reached. */
+                /** @description The gateway or the secret manager could not be reached. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -7741,7 +7741,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a source's entries
+         * List a secret manager's entries
          * @description What a person picks a key's value from: folders, items and fields, by name. Never a value.
          */
         get: {
@@ -7765,7 +7765,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One page of entries, in the password manager's order. */
+                /** @description One page of entries, in the secret manager's order. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7823,7 +7823,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is not_supported: this source cannot do that (search providers need search and take no parent). */
+                /** @description Not valid, or details[0].issue is not_supported: this secret manager cannot do that (search providers need search and take no parent). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -7832,7 +7832,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The password manager is limiting requests. */
+                /** @description The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -7850,7 +7850,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The gateway or the password manager could not be reached. */
+                /** @description The gateway or the secret manager could not be reached. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -9178,7 +9178,7 @@ export interface paths {
         };
         /**
          * List a vault's services
-         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With source, the keys that read their value from that password manager. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
+         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With source, the keys that read their value from that secret manager. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
          */
         get: {
             parameters: {
@@ -9191,7 +9191,7 @@ export interface paths {
                     deleted?: "true" | "false";
                     /** @description Only services of this kind. Not taken together with deleted=true. */
                     kind?: "app" | "api_key" | "llm_key";
-                    /** @description Only keys that read their value from this password manager. Not taken together with deleted=true. */
+                    /** @description Only keys that read their value from this secret manager. Not taken together with deleted=true. */
                     source?: "onepassword" | "bitwarden";
                 };
                 header?: never;
@@ -9284,7 +9284,7 @@ export interface paths {
         put?: never;
         /**
          * Add a key to a vault
-         * @description Adds an API key or an LLM key, allowed on the vault at once. Its value is sent here, or read by the gateway from an item in a password manager connected to the vault (source, for who manages the vault). An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.
+         * @description Adds an API key or an LLM key, allowed on the vault at once. Its value is sent here, or read by the gateway from an item in a secret manager connected to the vault (source, for who manages the vault). An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.
          */
         post: {
             parameters: {
@@ -9350,7 +9350,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The vault already holds a service with this name, or the source is not connected to it (issue source_not_connected). */
+                /** @description The vault already holds a service with this name, or the secret manager is not connected to it (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -9402,8 +9402,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a vault's sources
-         * @description The password managers connected to one vault, newest first. Never the connection's data.
+         * List a vault's secret managers
+         * @description The secret managers connected to one vault, newest first. Never the connection's data.
          */
         get: {
             parameters: {
@@ -9422,7 +9422,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description One page of sources. */
+                /** @description One page of secret managers. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -9502,8 +9502,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Connect a source to a vault
-         * @description Connects a password manager to a vault, or replaces the vault's connection of that provider. Everyone who manages the vault can then point its keys at anything the account can read.
+         * Connect a secret manager
+         * @description Connects a secret manager to a vault, or replaces the vault's connection of that provider. Anyone who manages the vault can then point its keys at anything the account can read.
          */
         post: {
             parameters: {
@@ -9578,7 +9578,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is connection_rejected: the password manager refused what you entered. */
+                /** @description Not valid, or details[0].issue is connection_rejected: the secret manager refused what you entered. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -9587,7 +9587,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                /** @description The secret manager is limiting requests: try again in a minute. Also answered when an auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries; then Retry-After is the seconds to wait. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -9605,7 +9605,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The gateway or the password manager could not be reached. */
+                /** @description The gateway or the secret manager could not be reached. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -9995,7 +9995,7 @@ export interface components {
             services: "all" | string[];
             /**
              * @deprecated
-             * @description Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
+             * @description Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
              */
             sourceIds?: string[];
             /**
@@ -10343,7 +10343,7 @@ export interface components {
         KeySource: {
             /** @description The names it was picked by, for display, for example ["Engineering", "OpenAI", "credential"]. null: none kept. */
             label: string[] | null;
-            /** @description The password manager: onepassword or bitwarden. */
+            /** @description The secret manager: onepassword or bitwarden. */
             provider: string;
             /** @description The item's reference, for example op://Engineering/OpenAI/credential or bw://<item id>/password. Never the value. */
             ref: string;
@@ -10714,14 +10714,14 @@ export interface components {
         RenameDevice: {
             name: string;
         };
-        /** @description Exactly one of value (a value kept here) and source (an item the gateway reads from a password manager connected to the vault). */
+        /** @description Exactly one of value (a value kept here) and source (an item the gateway reads from a secret manager connected to the vault). */
         ReplaceServiceValue: {
             /**
-             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             * @description Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.
              *
              *     - `provider`: `onepassword` or `bitwarden`.
              *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
-             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.
              * @example {
              *       "label": [
              *         "Engineering",
@@ -10811,11 +10811,11 @@ export interface components {
             /** @description Only calls whose path matches, for example `/v1/*` (that path and everything under it). Left out: every path on the host. */
             pathPattern?: string;
             /**
-             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             * @description Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.
              *
              *     - `provider`: `onepassword` or `bitwarden`.
              *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
-             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.
              * @example {
              *       "label": [
              *         "Engineering",
@@ -10842,11 +10842,11 @@ export interface components {
             /** @enum {string} */
             provider: "anthropic" | "openai";
             /**
-             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             * @description Where the gateway reads the value instead of one kept here: an item in a secret manager connected to this vault. Needs vault manage.
              *
              *     - `provider`: `onepassword` or `bitwarden`.
              *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
-             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field. Each is kept trimmed and cut to 200 characters (ending in …), and an empty one is left out.
              * @example {
              *       "label": [
              *         "Engineering",
@@ -10916,7 +10916,7 @@ export interface components {
             current: boolean;
             hosts: string[];
             /**
-             * @description inline: a value kept here. Otherwise the password manager whose item it read, when used.
+             * @description inline: a value kept here. Otherwise the secret manager whose item it read, when used.
              * @enum {string}
              */
             source: "inline" | "onepassword" | "bitwarden";
@@ -11031,13 +11031,13 @@ export interface components {
             id: string;
             /** @description ISO 8601. null: not recorded. */
             lastConnectedAt: string | null;
-            /** @description The name the password manager gave, when it gave one. */
+            /** @description The name the secret manager gave, when it gave one. */
             name: string | null;
-            /** @description The password manager, for example onepassword. */
+            /** @description The secret manager, for example onepassword. */
             provider: string;
             /**
              * @deprecated
-             * @description Deprecated, always false: password managers are no longer added to sessions. A key points at an item instead.
+             * @description Deprecated, always false: secret managers are no longer added to sessions. A key points at an item instead.
              */
             sessionsCanList: boolean;
             /** @description The connection's state, as the gateway wrote it. Usually "paired": disconnecting removes the row. */
@@ -11066,7 +11066,7 @@ export interface components {
         SourceLive: {
             connected: boolean;
             /**
-             * @description Why it does not work now. unavailable: the password manager or the gateway cannot be reached. listener_offline: the paired listener is not running. rejected: the password manager refused the stored connection. null: no problem.
+             * @description Why it does not work now. unavailable: the secret manager or the gateway cannot be reached. listener_offline: the paired listener is not running. rejected: the secret manager refused the stored connection. null: no problem.
              * @enum {string|null}
              */
             problem: "unavailable" | "listener_offline" | "rejected" | null;
@@ -11109,7 +11109,7 @@ export interface components {
             services: "all" | string[];
             /**
              * @deprecated
-             * @description Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
+             * @description Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
              */
             sourceIds?: string[];
             /** @description The vault the session is on, by id. One you can use. Send this or vaultName. Only a machine may leave both out: the session is then on its own vault. */
