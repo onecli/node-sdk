@@ -266,8 +266,8 @@ describe("owner part on /v2", () => {
     }).rejects.toThrow(/cursor twice/);
   });
 
-  it("a vault's sources, whose ids sourceIds takes", async () => {
-    const source = { id: "src1", provider: "bitwarden", name: null, status: "paired", lastConnectedAt: null, createdAt: "t" };
+  it("a vault's sources", async () => {
+    const source = { id: "src1", provider: "bitwarden", name: null, status: "paired", lastConnectedAt: null, createdAt: "t", sessionsCanList: false, capabilities: { browse: false, search: true }, usedBy: 2 };
     answer(json(200, { data: [source], nextCursor: "c2" }), json(200, { data: [source], nextCursor: "c2" }), json(200, { data: [], nextCursor: null }));
     const oc = owner();
     expect((await oc.vaults.sources("v1", { limit: 1 })).data).toEqual([source]);
@@ -279,6 +279,87 @@ describe("owner part on /v2", () => {
       `GET ${URL_}/v2/vaults/v1/sources`,
       `GET ${URL_}/v2/vaults/v1/sources?cursor=c2`,
     ]);
+  });
+
+  it("connects, reads, browses, checks and disconnects a source, and never sends a retry of the connect", async () => {
+    const source = { id: "src1", provider: "onepassword", name: "Eng", status: "paired", lastConnectedAt: null, createdAt: "t", sessionsCanList: false, capabilities: { browse: true, search: false }, usedBy: 0 };
+    const field = { id: "f1", kind: "field", name: "credential", detail: "concealed", ref: "op://v/i/f1" };
+    answer(
+      json(201, source),
+      json(200, { ...source, live: { connected: true, problem: null } }),
+      json(200, { data: [field], nextCursor: "c2" }),
+      json(200, { data: [], nextCursor: null }),
+      json(200, { found: true }),
+      json(204, null),
+    );
+    const oc = owner();
+    const token = "made-up-service-account-token";
+    expect(await oc.vaults.connectSource("v1", { provider: "onepassword", serviceAccountToken: token })).toEqual(source);
+    expect((await oc.sources.get("src1")).live).toEqual({ connected: true, problem: null });
+    const refs: (string | null)[] = [];
+    for await (const e of oc.sources.iterateEntries("src1", { parent: "v/i", search: "cred" })) refs.push(e.ref);
+    expect(refs).toEqual(["op://v/i/f1"]);
+    expect(await oc.sources.check("src1", "op://v/i/f1")).toEqual({ found: true });
+    await oc.sources.disconnect("src1");
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      `POST ${URL_}/v2/vaults/v1/sources`,
+      `GET ${URL_}/v2/sources/src1`,
+      `GET ${URL_}/v2/sources/src1/entries?parent=v%2Fi&search=cred`,
+      `GET ${URL_}/v2/sources/src1/entries?parent=v%2Fi&search=cred&cursor=c2`,
+      `POST ${URL_}/v2/sources/src1/checks`,
+      `DELETE ${URL_}/v2/sources/src1`,
+    ]);
+    expect(calls[0]?.body).toEqual({ provider: "onepassword", serviceAccountToken: token });
+    expect(calls[0]?.headers["idempotency-key"]).toBeUndefined();
+    expect(calls[4]?.body).toEqual({ ref: "op://v/i/f1" });
+
+    // Tried once: a connect is never sent twice.
+    expect(calls).toHaveLength(6);
+  });
+
+  it.each([
+    ["onepassword", "serviceAccountToken", `ops_${"eyJzaWduSW5BZGRyZXNzIjoibXkuMXBhc3N3b3JkLmNvbSJ9".repeat(3)}`],
+    ["bitwarden", "pairingCode", `${"0123456789abcdef".repeat(4)}_${"fedcba9876543210".repeat(4)}`],
+  ] as const)("a %s %s the server echoes never reaches an error", async (provider, field, secret) => {
+    const echo = `refused ${secret} here`;
+    answer(json(422, { error: { code: "validation_error", message: echo, details: [{ field, issue: "connection_rejected", message: echo }] }, requestId: "r1" }));
+    const input = provider === "onepassword" ? { provider, serviceAccountToken: secret } : { provider, pairingCode: secret };
+    const refused = await owner().vaults.connectSource("v1", input).catch((e: unknown) => e);
+    if (!(refused instanceof OneCLIApiError)) throw new Error("expected a OneCLIApiError");
+    expect(refused.details[0]?.issue).toBe("connection_rejected");
+    expect(refused.details[0]?.message).toBe("refused [redacted] here");
+    for (const text of [refused.message, refused.reason, String(refused), JSON.stringify(refused), inspect(refused, { depth: 10 }), refused.stack ?? ""]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it("sends a connect or a check again only on a 429, never after a 503 that may have run", async () => {
+    const token = "made-up-pairing-code";
+    const busy = { error: { code: "unavailable", message: "Unavailable.", details: [] }, requestId: "r1" };
+    answer(json(503, busy), json(503, busy), json(429, busy), json(200, { found: true }));
+    const oc = new OneCLI({ key: KEY, url: URL_, maxRetries: 3 });
+    const connect = await oc.vaults.connectSource("v1", { provider: "bitwarden", pairingCode: token }).catch((e: unknown) => e);
+    expect(connect).toBeInstanceOf(OneCLIApiError);
+    await expect(oc.sources.check("src1", "bw://id/password")).rejects.toBeInstanceOf(OneCLIApiError);
+    expect(await oc.sources.check("src1", "bw://id/password")).toEqual({ found: true });
+    expect(calls).toHaveLength(4);
+    expect(calls.every((c) => c.headers["idempotency-key"] === undefined)).toBe(true);
+    expect(inspect(connect, { depth: 10 })).not.toContain(token);
+  });
+
+  it("a key that reads its value from a source", async () => {
+    answer(json(201, {}), json(200, {}), json(200, {}), json(200, { data: [], nextCursor: null }));
+    const oc = owner();
+    const source = { provider: "onepassword" as const, ref: "op://v/i/f", label: ["v", "i", "f"] };
+    await oc.services.create("v1", { kind: "api_key", name: "k", source, hostPattern: "api.example.com", injectionConfig: { headerName: "authorization", valueFormat: "Bearer {value}" } });
+    await oc.services.setValue("i1", { source }, { ifMatch: 2 });
+    await oc.services.setValue("i1", { value: "made-up-value" }, { ifMatch: 3 });
+    await oc.services.list("v1", { source: "bitwarden" });
+    expect(calls[0]?.body).toMatchObject({ source });
+    expect(calls[0]?.body).not.toHaveProperty("value");
+    expect(calls[1]?.body).toEqual({ source });
+    expect(calls[2]?.body).toEqual({ value: "made-up-value" });
+    expect(calls[3]?.url).toBe(`${URL_}/v2/vaults/v1/services?source=bitwarden`);
   });
 
   it("services", async () => {

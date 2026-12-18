@@ -84,9 +84,9 @@ describe("agentSessions.create", () => {
 
   it("sends the services as given: ids, or the word all", async () => {
     const calls = recordFetch(inOrder(jsonAnswer(201, started), jsonAnswer(201, started)));
-    await owner().agentSessions.create({ vaultId: "vlt_1", services: ["svc_1", "svc_2"], sourceIds: ["src_1"] });
+    await owner().agentSessions.create({ vaultId: "vlt_1", services: ["svc_1", "svc_2"] });
     await owner().agentSessions.create({ vaultId: "vlt_1", services: "all" });
-    expect(calls[0]?.body).toEqual({ vaultId: "vlt_1", services: ["svc_1", "svc_2"], sourceIds: ["src_1"] });
+    expect(calls[0]?.body).toEqual({ vaultId: "vlt_1", services: ["svc_1", "svc_2"] });
     expect(calls[1]?.body).toEqual({ vaultId: "vlt_1", services: "all" });
   });
 

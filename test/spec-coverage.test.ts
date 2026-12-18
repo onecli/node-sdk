@@ -85,8 +85,14 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
 
   "vaults.sources": (oc) => oc.vaults.sources("v1", { limit: 5, cursor: "c1" }),
   "vaults.iterateSources": (oc) => drain(oc.vaults.iterateSources("v1")),
+  "vaults.connectSource": (oc) => oc.vaults.connectSource("v1", { provider: "bitwarden", pairingCode: "made-up-code" }),
+  "sources.get": (oc) => oc.sources.get("src1"),
+  "sources.disconnect": (oc) => oc.sources.disconnect("src1"),
+  "sources.entries": (oc) => oc.sources.entries("src1", { parent: "p1", search: "open", limit: 5, cursor: "c1" }),
+  "sources.iterateEntries": (oc) => drain(oc.sources.iterateEntries("src1", { search: "api.example.com" })),
+  "sources.check": (oc) => oc.sources.check("src1", "op://v/i/f"),
 
-  "services.list": (oc) => oc.services.list("v1", { deleted: true, limit: 5, cursor: "c1" }),
+  "services.list": (oc) => oc.services.list("v1", { deleted: true, source: "onepassword", limit: 5, cursor: "c1" }),
   "services.iterate": (oc) => drain(oc.services.iterate("v1")),
   "services.create": (oc) =>
     oc.services.create("v1", { kind: "api_key", name: "k", value: "made-up-value", hostPattern: "api.example.com", injectionConfig: { headerName: "authorization", valueFormat: "Bearer {value}" } }),
@@ -227,6 +233,16 @@ const NOT_COVERED: Record<string, string> = {
   "DELETE /v2/vaults/{id}/logo": "dashboard only: removes the vault's image, signed in.",
   "GET /v2/vault-logos/{vaultId}/{key}": "an image for an <img> tag, not a JSON call.",
   "POST /v2/organizations": "signed-in session only: makes an organization.",
+  "POST /v2/signups": "the CLI's own: an agent with no account signs up (`onecli signup`).",
+  "GET /v2/signups/me": "the CLI's own: the agent reads its sign-up with the device key it gave.",
+  "PATCH /v2/signups/me": "the CLI's own: the agent changes its sign-up.",
+  "DELETE /v2/signups/me": "the CLI's own: the agent deletes its unclaimed sign-up.",
+  "POST /v2/signups/lookup": "dashboard only: the claim page looks the link up.",
+  "POST /v2/signups/verify": "signed-in session only: a person finds a sign-up by its code.",
+  "POST /v2/signups/{id}/claim": "signed-in session only: a person claims a sign-up.",
+  "GET /v2/skill/{file}": "a markdown file of the skill for an agent to read, not a JSON call.",
+  "GET /v2/vaults/{id}/requested-services": "dashboard only: what agents asked for when their sign-up was claimed.",
+  "DELETE /v2/vaults/{id}/requested-services": "dashboard only: clears what agents asked for.",
 };
 
 interface Operation {

@@ -32,6 +32,8 @@ export interface paths {
                     from?: string;
                     /** @description ISO 8601. Only requests at or before this. */
                     to?: string;
+                    /** @description Only requests whose host or path holds these words, or whose agent session's name does. Any case, read as text and never as a pattern. */
+                    q?: string;
                 };
                 header?: never;
                 path?: never;
@@ -393,7 +395,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not a live code, no such vault that you can use, or a service or source that is not in it. */
+                /** @description Not a live code, no such vault that you can use, or a service that is not in it. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -411,7 +413,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is source_not_listable: a source you gave is one an agent session cannot list (sessionsCanList false on the vault's sources). */
+                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -694,7 +696,7 @@ export interface paths {
                     q?: string;
                     /** @description live: only sessions that are not over, live or paused. ended: only sessions that are over, ended or expired. Unset: both. */
                     status?: "live" | "ended";
-                    /** @description Only the sessions that were given this service or this source. Works together with vault, status and q. An id that names nothing you can see: an empty list. */
+                    /** @description Only the sessions that were given this service. Works together with vault, status and q. An id that names nothing you can see: an empty list. */
                     service?: string;
                     /** @description Only the sessions this identity started. One you cannot reach: 404. */
                     identity?: string;
@@ -840,7 +842,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such vault in this organization, no vault of that name among the ones you can use, or a service or source that is not in it. */
+                /** @description No such vault in this organization, no vault of that name among the ones you can use, or a service that is not in it. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -858,7 +860,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or details[0].issue is source_not_listable: a source you gave is one an agent session cannot list (sessionsCanList false on the vault's sources). */
+                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, password managers are no longer added to sessions). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1522,7 +1524,7 @@ export interface paths {
         get?: never;
         /**
          * Add a service to an agent session
-         * @description Lets a session that is not over (live or paused) use one more service of its vault, or one of the vault's sources. Adding one it already has changes nothing.
+         * @description Lets a session that is not over (live or paused) use one more service of its vault. Adding one it already has changes nothing.
          */
         put: {
             parameters: {
@@ -1531,7 +1533,7 @@ export interface paths {
                 path: {
                     /** @description The session's id. */
                     id: string;
-                    /** @description The id of a service of the session's vault, or a source. */
+                    /** @description The id of a service of the session's vault. */
                     serviceId: string;
                 };
                 cookie?: never;
@@ -1572,7 +1574,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description No such session on a vault you can use, or no such service or source in its vault. */
+                /** @description No such session on a vault you can use, or no such service in its vault (a password manager's id too: they are no longer added to sessions). */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -1590,7 +1592,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description details[0].issue is source_not_listable: the id is a source an agent session cannot list (sessionsCanList false on the vault's sources). */
+                /** @description Validation failed. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -1631,7 +1633,7 @@ export interface paths {
                 path: {
                     /** @description The session's id. */
                     id: string;
-                    /** @description The id of a service of the session's vault, or a source. */
+                    /** @description The id of a service of the session's vault. */
                     serviceId: string;
                 };
                 cookie?: never;
@@ -3720,6 +3722,15 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
+                /** @description Not signed out: a person claimed this device's sign-up during the call. The key of this call moved to another device while it signed out, and still works. Call again to sign that device out. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
                 /** @description Validation failed. */
                 422: {
                     headers: {
@@ -3763,7 +3774,7 @@ export interface paths {
         };
         /**
          * List your devices
-         * @description Your devices, newest first: the terminals onecli login signed in, signed in or not. A signed-in session that names no organization lists them in every organization you are an active member of; a key, or a session that names one, in that organization.
+         * @description Your devices, newest first: the terminals onecli login signed in and the machines whose agent sign-up you claimed, signed in or not. A signed-in session that names no organization lists them in every organization you are an active member of; a key, or a session that names one, in that organization.
          */
         get: {
             parameters: {
@@ -5730,7 +5741,7 @@ export interface paths {
         head?: never;
         /**
          * Rename, move, turn off, or set plain http for a service
-         * @description Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault.
+         * @description Renames a service, moves a key to another vault you can use, turns it on or off for agents, or turns plain http on or off for it. A move resets the key's permissions to the default on the new vault. A key read from a password manager stays in its vault: its source is connected there.
          */
         patch: {
             parameters: {
@@ -5805,7 +5816,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, or an app (apps cannot be moved). */
+                /** @description Not valid, an app (apps cannot be moved), or a key read from a password manager (issue source_key_not_movable). */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6170,7 +6181,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a key's value
-         * @description Sets a new value on a key, as a new version. Agents use it on their next request. Never answers with the value. Audited as rotate.
+         * @description Sets a new value on a key, as a new version: a value sent here, or an item in a password manager connected to the vault (source, for who manages the vault). Agents use it on their next request. Never answers with the value. Audited as rotate.
          */
         put: {
             parameters: {
@@ -6218,7 +6229,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this service's vault. */
+                /** @description You cannot use this service's vault, or a source needs you to manage it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6236,7 +6247,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description If-Match is stale: the key changed since you read it. */
+                /** @description If-Match is stale (the key changed since you read it), or the source is not connected to the vault (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6245,7 +6256,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not valid, an app, a key read from 1Password, or a value a URL path cannot carry. */
+                /** @description Not valid, an app, or a value a URL path cannot carry. */
                 422: {
                     headers: {
                         [name: string]: unknown;
@@ -6408,7 +6419,7 @@ export interface paths {
         put?: never;
         /**
          * Put an earlier version back
-         * @description Makes version n the key's value again, as a new version. A 1Password version brings back its reference. Audited as restore.
+         * @description Makes version n the key's value again, as a new version. A version read from a password manager brings back its reference: for who manages the vault, while that source is connected to it. Audited as restore.
          */
         post: {
             parameters: {
@@ -6452,7 +6463,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Not allowed. */
+                /** @description You cannot use this service's vault, or the version reads from a source and you do not manage the vault. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6470,7 +6481,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Another call with this Idempotency-Key is still running. */
+                /** @description The version's source is not connected to the vault (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6514,6 +6525,739 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/signups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign up as an agent
+         * @description For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address. GET /v1/instance says whether this server takes agent sign-ups (capabilities.agentSignUps).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartSignup"];
+                };
+            };
+            responses: {
+                /** @description The sign-up, with its key and its link shown once. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StartedSignup"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Too many sign-ups from this address in an hour, or too many unclaimed accounts in all. The message says how long to wait, and so does Retry-After. With a person at hand, onecli login needs no sign-up. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a key (its CREDENTIAL_PEPPER_SECRET setting is missing or too short), or the account could not be set up. Nothing was kept: try again. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/signups/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a sign-up by its claim link
+         * @description For the claim page, before any sign-in: shows which agent asks, for what, and the code to compare. Marks the link as opened. It changes nothing else: only a signed-in person's claim does.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LookUpSignup"];
+                };
+            };
+            responses: {
+                /** @description The sign-up the link names. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignupClaim"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a live claim link. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Too many calls from this address. See Retry-After. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a key: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/signups/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read your sign-up
+         * @description With the device key the sign-up gave you. Says whether a person has opened the link or claimed, where your key works now, and each service you asked for as asked or connected. Works before and after the claim.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your sign-up. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Signup"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Delete your sign-up
+         * @description While unclaimed. Deletes the unclaimed account with everything in it. Your key and the link stop at once.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The sign-up is claimed: it can no longer be changed or deleted here. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /**
+         * Change your sign-up
+         * @description While unclaimed. services replaces what you asked for. email binds the claim to another address, which gets the one mail, or to none (null).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeSignup"];
+                };
+            };
+            responses: {
+                /** @description Your sign-up, changed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ChangedSignup"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The sign-up is claimed: it can no longer be changed or deleted here. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/v2/signups/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Look up a sign-up by its code
+         * @description For a signed-in person who came by the mailed link. Finds the unclaimed sign-up that is bound to their address and has this code. It needs no organization: the person picks one when they claim. A wrong code counts: 5 in 15 minutes lock the person's code field for 15 minutes. A sign-in only: a key is answered 403, whatever it may do.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifySignup"];
+                };
+            };
+            responses: {
+                /** @description The sign-up the code names. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignupClaim"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a live code for your address. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Too many wrong codes. See Retry-After. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a key: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/signups/{id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim a sign-up
+         * @description For a signed-in person. Approves the agent's machine into the organization of this call: makes a device of yours there, as approving onecli login does, and moves the agent's key onto it. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The sign-up's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ClaimSignup"];
+                };
+            };
+            responses: {
+                /** @description Claimed. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClaimedSignup"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours. The message names it, masked. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not a live claim link or code, or no such vault that you can use. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Too many wrong codes. See Retry-After. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make a key: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/skill": {
         parameters: {
             query?: never;
@@ -6523,7 +7267,7 @@ export interface paths {
         };
         /**
          * The OneCLI skill for agents
-         * @description A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own.
+         * @description A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own, and it names the agent sign-up only where that deployment takes them.
          */
         get: {
             parameters: {
@@ -6563,6 +7307,551 @@ export interface paths {
                 };
                 /** @description Unexpected error. */
                 500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/skill/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A file of the OneCLI skill
+         * @description One of the files the skill's page names, as markdown: what an agent reads when it needs more than the page (calling under onecli run, placeholders for a tool that wants a key, writes a person approves, the gateway's refusals, a service with no built-in app). Needs no credential. The same text for every caller, on every deployment.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The file's name, as the page gives it. */
+                    file: "run.md" | "placeholders.md" | "writes.md" | "errors.md" | "connections.md";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The file, as markdown. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/markdown": string;
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The skill has no file of that name. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/sources/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a source
+         * @description One source of a vault you can use, and whether it works now. Never the connection's data.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The source's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The source. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourceDetails"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use its vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such source in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Disconnect a source
+         * @description Disconnects a password manager from its vault. Keys that point at it stay, and send nothing until it is connected again.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The source's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Disconnected. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault but not manage it, or your key may not manage. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such source in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway or the password manager could not be reached. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/sources/{id}/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a reference
+         * @description Whether a reference reads a value that can be sent. The value never leaves the gateway.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The source's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CheckSourceBody"];
+                };
+            };
+            responses: {
+                /** @description Found. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourceCheck"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault but not manage it, or your key may not manage. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such source in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description details[0].issue is not_connected. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description details[0].issue is not_found, not_header_safe (the value cannot go in a header) or invalid_ref. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The password manager is limiting requests. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway or the password manager could not be reached. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/sources/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a source's entries
+         * @description What a person picks a key's value from: folders, items and fields, by name. Never a value.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description How many rows, 1 to 100. Default 50. */
+                    limit?: number;
+                    /** @description The nextCursor of the previous page. Opaque. */
+                    cursor?: string;
+                    /** @description The id of an entry from an earlier answer: list what is under it. Unset: the top. Browse providers only. */
+                    parent?: string;
+                    /** @description Browse providers: keep the names that contain it (any case). Search providers: required, the website to look for. */
+                    search?: string;
+                };
+                header?: never;
+                path: {
+                    /** @description The source's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of entries, in the password manager's order. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["SourceEntry"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault but not manage it, or your key may not manage. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such source in this organization, or no such parent. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description details[0].issue is not_connected. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, or details[0].issue is not_supported: this source cannot do that (search providers need search and take no parent). */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The password manager is limiting requests. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway or the password manager could not be reached. */
+                503: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -7688,6 +8977,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/vaults/{id}/requested-services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what agents asked for on a vault
+         * @description The services agents asked for when their sign-up was claimed into this vault in the last 30 days, and that the vault does not have yet. A name only: an app of the catalogue, or a host. Nothing is connected by asking.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description What was asked for and is not there yet. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["VaultRequestedServices"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Clear what agents asked for on a vault
+         * @description Empties the vault's list of asked services. Nothing else changes: no service, no agent session, no device.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cleared. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/vaults/{id}/services": {
         parameters: {
             query?: never;
@@ -7697,7 +9178,7 @@ export interface paths {
         };
         /**
          * List a vault's services
-         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
+         * @description The apps and keys in one vault, newest first. Never a value, and nothing derived from one. With kind, services of that kind alone. With source, the keys that read their value from that password manager. With deleted=true, the vault's deleted services instead (Recently deleted), the last deleted first. An identity reads the services of a vault it reaches, to choose them for a session, and not the deleted ones (403).
          */
         get: {
             parameters: {
@@ -7710,6 +9191,8 @@ export interface paths {
                     deleted?: "true" | "false";
                     /** @description Only services of this kind. Not taken together with deleted=true. */
                     kind?: "app" | "api_key" | "llm_key";
+                    /** @description Only keys that read their value from this password manager. Not taken together with deleted=true. */
+                    source?: "onepassword" | "bitwarden";
                 };
                 header?: never;
                 path: {
@@ -7801,7 +9284,7 @@ export interface paths {
         put?: never;
         /**
          * Add a key to a vault
-         * @description Adds an API key or an LLM key, allowed on the vault at once. An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.
+         * @description Adds an API key or an LLM key, allowed on the vault at once. Its value is sent here, or read by the gateway from an item in a password manager connected to the vault (source, for who manages the vault). An agent session uses it only when it lists it: one started later with it or with all the services, or one a person adds it to. A session that is running does not get it. The answer never carries the value.
          */
         post: {
             parameters: {
@@ -7849,7 +9332,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description You cannot use this vault. */
+                /** @description You cannot use this vault, or a source needs you to manage it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -7867,7 +9350,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The vault already holds a service with this name. */
+                /** @description The vault already holds a service with this name, or the source is not connected to it (issue source_not_connected). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -7920,7 +9403,7 @@ export interface paths {
         };
         /**
          * List a vault's sources
-         * @description The password managers paired with one vault, newest first. Never the pairing data. An identity reads the sources of a vault it reaches, to choose them for a session.
+         * @description The password managers connected to one vault, newest first. Never the connection's data.
          */
         get: {
             parameters: {
@@ -8018,7 +9501,121 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Connect a source to a vault
+         * @description Connects a password manager to a vault, or replaces the vault's connection of that provider. Everyone who manages the vault can then point its keys at anything the account can read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConnectSourceBody"];
+                };
+            };
+            responses: {
+                /** @description Replaced the vault's connection of that provider. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Source"];
+                    };
+                };
+                /** @description Connected. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Source"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You can use this vault but not manage it, or your key may not manage. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, or details[0].issue is connection_rejected: the password manager refused what you entered. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway or the password manager could not be reached. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8088,7 +9685,7 @@ export interface components {
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use: the length of services. */
+            /** @description How many services the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -8206,16 +9803,16 @@ export interface components {
             };
         };
         AgentSessionService: {
-            /** @description The app or LLM provider, for example github or anthropic. For a source: its provider. null for a plain API key. */
+            /** @description The app or LLM provider, for example github or anthropic. null for a plain API key. */
             app: string | null;
             id: string;
             /**
-             * @description app, api_key and llm_key: a service of the vault. source: a paired password manager.
+             * @description app, api_key and llm_key: a service of the vault.
              * @enum {string}
              */
-            kind: "app" | "api_key" | "llm_key" | "source";
+            kind: "app" | "api_key" | "llm_key";
             name: string;
-            /** @description true: a service of the organization that is shared with this vault. It is not the vault's own, so it is not in GET /v2/vaults/{id}/services and has no page under the vault. false: the vault's own service, or a source. */
+            /** @description true: a service of the organization that is shared with this vault. It is not the vault's own, so it is not in GET /v2/vaults/{id}/services and has no page under the vault. false: the vault's own service. */
             shared: boolean;
         };
         AgentSessionStartedBy: {
@@ -8280,7 +9877,7 @@ export interface components {
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use: the length of services. */
+            /** @description How many services the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -8394,9 +9991,12 @@ export interface components {
              * @enum {boolean}
              */
             noExpiry?: true;
-            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. "all" never takes a source, and a service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
+            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. A service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
             services: "all" | string[];
-            /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
+            /**
+             * @deprecated
+             * @description Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
+             */
             sourceIds?: string[];
             /**
              * @description The code the agent showed, with or without its dash.
@@ -8463,6 +10063,87 @@ export interface components {
              */
             noExpiry?: true;
         };
+        ChangeSignup: {
+            /**
+             * Format: email
+             * @description A new address gets the one mail. null: the claim is bound to no address.
+             * @example person@example.com
+             */
+            email?: string | null;
+            /** @description What you need your person to connect: app ids of the catalogue, or hosts. At most 20. A name that is neither comes back under unknownServices and never fails the call. */
+            services?: string[];
+        };
+        ChangedSignup: {
+            /** @description ISO 8601. */
+            claimedAt: string | null;
+            /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
+            claimedBy: string | null;
+            /** @description The device your key belongs to now. It changes at the claim. */
+            device: {
+                id: string;
+                name: string;
+            };
+            /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
+            email: string | null;
+            /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
+            expiresAt: string | null;
+            id: string;
+            /**
+             * @description sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.
+             * @enum {string}
+             */
+            mail: "sent" | "not_sent" | "none";
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            manages: boolean;
+            /** @description ISO 8601. When the claim page was first opened. null: never. */
+            openedAt: string | null;
+            /** @description The organization your key works in now. */
+            organizationId: string;
+            /** @description What you asked for, each asked or connected. */
+            services: components["schemas"]["SignupService"][];
+            /**
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @enum {string}
+             */
+            status: "unclaimed" | "claimed";
+            /** @description The names that are no app of the catalogue and no host. They are not kept. */
+            unknownServices: components["schemas"]["SignupUnknownService"][];
+            /** @description The vault to start agent sessions on now. It changes at the claim: never keep it in a script. */
+            vaultId: string;
+        };
+        CheckSourceBody: {
+            /** @description The reference to check, for example op://vault/item/field. */
+            ref: string;
+        };
+        /** @description Send exactly one of claimToken (you opened the agent's link) and code (you came by the mailed link). */
+        ClaimSignup: {
+            /** @description The token in the fragment of the link the agent handed over. */
+            claimToken?: string;
+            /**
+             * @description The code the agent showed, with or without its dash.
+             * @example KTRM-DQWX
+             */
+            code?: string;
+            /** @description true: the agent's key may manage OneCLI as you, as a key from onecli login may. false, or a sign-up that asked for use only: it only starts agent sessions. */
+            manage: boolean;
+            /** @description The vault the agent starts on. One you can use. */
+            vaultId: string;
+        };
+        ClaimedSignup: {
+            /** @description The device made for the agent's machine, listed as yours. */
+            device: {
+                id: string;
+                name: string;
+            };
+            id: string;
+            manages: boolean;
+            organizationId: string;
+            /** @description What the agent asked for, each asked or connected. */
+            services: components["schemas"]["SignupService"][];
+            /** @enum {string} */
+            status: "claimed";
+            vaultId: string;
+        };
         CollectedAgentSessionRequest: {
             /** @description ISO 8601. */
             createdAt: string;
@@ -8493,7 +10174,7 @@ export interface components {
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use: the length of services. */
+            /** @description How many services the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -8522,6 +10203,17 @@ export interface components {
                 name: string;
             };
             vaultId: string;
+        };
+        ConnectSourceBody: {
+            /** @enum {string} */
+            provider: "onepassword";
+            /** @description A 1Password service account token. Never shown again. */
+            serviceAccountToken: string;
+        } | {
+            /** @description The code `aac listen --psk` prints on the machine that runs the Bitwarden listener. */
+            pairingCode: string;
+            /** @enum {string} */
+            provider: "bitwarden";
         };
         Counts: {
             /** @description How many of those vaults hold at least one live service. */
@@ -8576,7 +10268,7 @@ export interface components {
             vaultId: string;
         };
         Device: {
-            /** @description Which agent ran onecli login (claude, codex, ...), as the CLI said. A label only. null when signed out, or unknown. */
+            /** @description Which agent ran onecli login or onecli signup (claude, codex, ...), as the CLI said. A label only. null when signed out, or unknown. */
             agentKind: string | null;
             /** @description ISO 8601. */
             createdAt: string;
@@ -8646,6 +10338,19 @@ export interface components {
             lastUsedAt: string | null;
             name: string;
             permissions: ("manage" | "approve")[];
+        };
+        /** @description Where the key reads its value. null: a value kept here, or an app. */
+        KeySource: {
+            /** @description The names it was picked by, for display, for example ["Engineering", "OpenAI", "credential"]. null: none kept. */
+            label: string[] | null;
+            /** @description The password manager: onepassword or bitwarden. */
+            provider: string;
+            /** @description The item's reference, for example op://Engineering/OpenAI/credential or bw://<item id>/password. Never the value. */
+            ref: string;
+        } | null;
+        LookUpSignup: {
+            /** @description The token in the fragment of the link the agent handed over. */
+            claimToken: string;
         };
         Machine: {
             /** @description Its auth keys that are neither revoked nor run out. */
@@ -9009,9 +10714,32 @@ export interface components {
         RenameDevice: {
             name: string;
         };
+        /** @description Exactly one of value (a value kept here) and source (an item the gateway reads from a password manager connected to the vault). */
         ReplaceServiceValue: {
-            /** @description The key's new value. Stored encrypted. No answer ever carries it back. */
-            value: string;
+            /**
+             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             *
+             *     - `provider`: `onepassword` or `bitwarden`.
+             *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             * @example {
+             *       "label": [
+             *         "Engineering",
+             *         "OpenAI",
+             *         "credential"
+             *       ],
+             *       "provider": "onepassword",
+             *       "ref": "op://Engineering/OpenAI/credential"
+             *     }
+             */
+            source?: {
+                label?: string[];
+                /** @enum {string} */
+                provider: "onepassword" | "bitwarden";
+                ref: string;
+            };
+            /** @description The key's new value. Stored encrypted. No answer ever carries it back. Send this or source. */
+            value?: string;
         };
         Service: {
             /** @description The gateway may send this service over plain http://. Off unless a person turns it on. */
@@ -9037,6 +10765,7 @@ export interface components {
             purgeAt: string | null;
             /** @description ISO 8601. When the value was last set: made, given a new value, or refreshed by the gateway. */
             rotatedAt: string;
+            source: components["schemas"]["KeySource"];
             /**
              * @description ready, reauth_required (the app must be signed in again) or disconnected.
              * @enum {string}
@@ -9081,8 +10810,30 @@ export interface components {
             name: string;
             /** @description Only calls whose path matches, for example `/v1/*` (that path and everything under it). Left out: every path on the host. */
             pathPattern?: string;
-            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
-            value: string;
+            /**
+             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             *
+             *     - `provider`: `onepassword` or `bitwarden`.
+             *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             * @example {
+             *       "label": [
+             *         "Engineering",
+             *         "OpenAI",
+             *         "credential"
+             *       ],
+             *       "provider": "onepassword",
+             *       "ref": "op://Engineering/OpenAI/credential"
+             *     }
+             */
+            source?: {
+                label?: string[];
+                /** @enum {string} */
+                provider: "onepassword" | "bitwarden";
+                ref: string;
+            };
+            /** @description The key itself. Stored encrypted. No answer ever carries it back. Send this or source. */
+            value?: string;
         } | {
             /** @enum {string} */
             kind: "llm_key";
@@ -9090,8 +10841,30 @@ export interface components {
             name?: string;
             /** @enum {string} */
             provider: "anthropic" | "openai";
-            /** @description The key itself. Stored encrypted. No answer ever carries it back. */
-            value: string;
+            /**
+             * @description Where the gateway reads the value instead of one kept here: an item in a password manager connected to this vault. Needs vault manage.
+             *
+             *     - `provider`: `onepassword` or `bitwarden`.
+             *     - `ref`: for onepassword `op://vault/item/field` or `op://vault/item/section/field`; for bitwarden `bw://<item id>/password` or `bw://<item id>/username`. `GET /v2/sources/{id}/entries` lists them.
+             *     - `label`: up to 4 names to show for it, for example the vault, item and field.
+             * @example {
+             *       "label": [
+             *         "Engineering",
+             *         "OpenAI",
+             *         "credential"
+             *       ],
+             *       "provider": "onepassword",
+             *       "ref": "op://Engineering/OpenAI/credential"
+             *     }
+             */
+            source?: {
+                label?: string[];
+                /** @enum {string} */
+                provider: "onepassword" | "bitwarden";
+                ref: string;
+            };
+            /** @description The key itself. Stored encrypted. No answer ever carries it back. Send this or source. */
+            value?: string;
         } | ({
             /** @enum {string} */
             kind: "app";
@@ -9143,10 +10916,10 @@ export interface components {
             current: boolean;
             hosts: string[];
             /**
-             * @description inline: a value kept here. onepassword: a 1Password reference, read when used.
+             * @description inline: a value kept here. Otherwise the password manager whose item it read, when used.
              * @enum {string}
              */
-            source: "inline" | "onepassword";
+            source: "inline" | "onepassword" | "bitwarden";
             version: number;
         };
         ServiceVersionRestored: {
@@ -9157,20 +10930,146 @@ export interface components {
             /** @description The new version. */
             version: number;
         };
+        Signup: {
+            /** @description ISO 8601. */
+            claimedAt: string | null;
+            /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
+            claimedBy: string | null;
+            /** @description The device your key belongs to now. It changes at the claim. */
+            device: {
+                id: string;
+                name: string;
+            };
+            /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
+            email: string | null;
+            /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
+            expiresAt: string | null;
+            id: string;
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            manages: boolean;
+            /** @description ISO 8601. When the claim page was first opened. null: never. */
+            openedAt: string | null;
+            /** @description The organization your key works in now. */
+            organizationId: string;
+            /** @description What you asked for, each asked or connected. */
+            services: components["schemas"]["SignupService"][];
+            /**
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @enum {string}
+             */
+            status: "unclaimed" | "claimed";
+            /** @description The vault to start agent sessions on now. It changes at the claim: never keep it in a script. */
+            vaultId: string;
+        };
+        SignupAskedService: {
+            /**
+             * @description app: an app of the catalogue. host: a bare host, to be shown as that host.
+             * @enum {string}
+             */
+            kind: "app" | "host";
+            /** @description The app id of the catalogue, or the host. */
+            name: string;
+        };
+        SignupClaim: {
+            /** @description ISO 8601. */
+            claimedAt: string | null;
+            /** @description Who claimed, masked. null: not claimed. */
+            claimedBy: string | null;
+            /**
+             * @description The code to compare with the one the agent printed. 8 letters in two groups of four.
+             * @example KTRM-DQWX
+             */
+            code: string;
+            /** @description ISO 8601. */
+            createdAt: string;
+            /** @description The address the claim is bound to, masked. null: any signed-in person may claim. */
+            email: string | null;
+            /** @description ISO 8601. When the link stops. null once claimed. */
+            expiresAt: string | null;
+            id: string;
+            /** @description Which agent it says it is, in its own words. null: it did not say. */
+            kind: string | null;
+            /** @description What the agent calls its machine, in its own words: nothing checked it. null: it gave none. */
+            name: string | null;
+            /** @description What the agent asked for. */
+            services: components["schemas"]["SignupAskedService"][];
+            /** @enum {string} */
+            status: "unclaimed" | "claimed";
+            /** @description true: the agent asked for a key that only uses. */
+            useOnly: boolean;
+        };
+        SignupService: {
+            /**
+             * @description app: an app of the catalogue. host: a bare host, to be shown as that host.
+             * @enum {string}
+             */
+            kind: "app" | "host";
+            /** @description The app id of the catalogue, or the host. */
+            name: string;
+            /**
+             * @description connected: the vault this sign-up works in has it now. asked: not yet.
+             * @enum {string}
+             */
+            state: "asked" | "connected";
+        };
+        SignupUnknownService: {
+            /** @description Up to 3 app ids of the catalogue that are close to it. */
+            closest: string[];
+            /** @description The name as you gave it. */
+            name: string;
+        };
         Source: {
+            /** @description How a person finds an item in it. */
+            capabilities: {
+                /** @description true: its entries can be listed level by level. */
+                browse: boolean;
+                /** @description true: an item is found by a website. */
+                search: boolean;
+            };
             /** @description ISO 8601. */
             createdAt: string;
             id: string;
-            /** @description ISO 8601. null: not recorded. Nothing records it today. */
+            /** @description ISO 8601. null: not recorded. */
             lastConnectedAt: string | null;
             /** @description The name the password manager gave, when it gave one. */
             name: string | null;
-            /** @description The password manager, for example bitwarden. */
+            /** @description The password manager, for example onepassword. */
             provider: string;
-            /** @description true: an agent session uses this source only when it lists it. false: it is used through keys that point at it, by every agent session that has the key, and a session cannot list it. */
+            /**
+             * @deprecated
+             * @description Deprecated, always false: password managers are no longer added to sessions. A key points at an item instead.
+             */
             sessionsCanList: boolean;
-            /** @description The pairing's state, as the gateway wrote it. Today always "paired": unpairing removes the row. */
+            /** @description The connection's state, as the gateway wrote it. Usually "paired": disconnecting removes the row. */
             status: string;
+            /** @description How many keys of this vault read their value from this provider. */
+            usedBy: number;
+        };
+        SourceCheck: {
+            /** @enum {boolean} */
+            found: true;
+        };
+        SourceDetails: components["schemas"]["Source"] & {
+            live: components["schemas"]["SourceLive"];
+        };
+        SourceEntry: {
+            /** @description More about it: an item's category, a field's type, or the username and site Bitwarden found. */
+            detail: string | null;
+            /** @description Pass as ?parent= to list what is under it. */
+            id: string;
+            /** @enum {string} */
+            kind: "folder" | "item" | "field";
+            name: string;
+            /** @description For a field: the reference a key points at. null for a folder or an item. */
+            ref: string | null;
+        };
+        SourceLive: {
+            connected: boolean;
+            /**
+             * @description Why it does not work now. unavailable: the password manager or the gateway cannot be reached. listener_offline: the paired listener is not running. rejected: the password manager refused the stored connection. null: no problem.
+             * @enum {string|null}
+             */
+            problem: "unavailable" | "listener_offline" | "rejected" | null;
         };
         /** @description Send exactly one of vaultId and vaultName (a machine may send neither). Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
         StartAgentSession: {
@@ -9206,9 +11105,12 @@ export interface components {
              * @example docker
              */
             runtime?: string;
-            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. "all" never takes a source, and a service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
+            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. A service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
             services: "all" | string[];
-            /** @description The vault's paired password managers the session may read from, by id (GET /v2/vaults/{id}/sources). Unset: none. */
+            /**
+             * @deprecated
+             * @description Deprecated: password managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
+             */
             sourceIds?: string[];
             /** @description The vault the session is on, by id. One you can use. Send this or vaultName. Only a machine may leave both out: the session is then on its own vault. */
             vaultId?: string;
@@ -9228,6 +11130,28 @@ export interface components {
              * @example docker
              */
             runtime?: string;
+        };
+        StartSignup: {
+            /**
+             * Format: email
+             * @description Your person's address, only if they gave it to you. Then only a sign-in with this address can claim, and OneCLI sends it one mail. Never guess it.
+             * @example person@example.com
+             */
+            email?: string;
+            /**
+             * @description Which agent you are: a short lowercase label such as claude, codex or cursor. It never decides access.
+             * @example claude
+             */
+            kind?: string;
+            /**
+             * @description What this machine is called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.
+             * @example build-box
+             */
+            name?: string;
+            /** @description What you need your person to connect: app ids of the catalogue, or hosts. At most 20. A name that is neither comes back under unknownServices and never fails the call. */
+            services?: string[];
+            /** @description true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. */
+            useOnly?: boolean;
         };
         StartedAgentSession: {
             /** @description ISO 8601. */
@@ -9259,7 +11183,7 @@ export interface components {
              * @example docker
              */
             runtime: string | null;
-            /** @description How many services and sources the session may use: the length of services. */
+            /** @description How many services the session may use: the length of services. */
             serviceCount: number;
             /** @description What the session may use, by name. Never a value. */
             services: components["schemas"]["AgentSessionService"][];
@@ -9304,6 +11228,56 @@ export interface components {
             userCode: string;
             /** @description Where your person signs in. The link carries the code, so the page shows it for your person to compare with userCode as you printed it. Show both: a person who was sent a link by somebody else then sees a code that is not on their own screen. */
             verificationUrl: string;
+        };
+        StartedSignup: {
+            /** @description The link for your person. Shown here once. Whoever opens it and signs in can approve this machine into their own organization, so give it to your person only, and never put it in a log. */
+            claimUrl: string;
+            /** @description ISO 8601. */
+            claimedAt: string | null;
+            /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
+            claimedBy: string | null;
+            /**
+             * @description Always show this to your person, next to the link. The page shows it for them to compare, and asks for it when they came by mail. 8 letters in two groups of four.
+             * @example KTRM-DQWX
+             */
+            code: string;
+            /** @description The device your key belongs to now. It changes at the claim. */
+            device: {
+                id: string;
+                name: string;
+            };
+            /**
+             * @description Your key (oc_device_...). Shown here once. Store it now (onecli signup does) and never print it: it cannot be read again.
+             * @example oc_device_exampleexampl_example
+             */
+            deviceKey: string;
+            /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
+            email: string | null;
+            /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
+            expiresAt: string | null;
+            id: string;
+            /**
+             * @description sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.
+             * @enum {string}
+             */
+            mail: "sent" | "not_sent" | "none";
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            manages: boolean;
+            /** @description ISO 8601. When the claim page was first opened. null: never. */
+            openedAt: string | null;
+            /** @description The organization your key works in now. */
+            organizationId: string;
+            /** @description What you asked for, each asked or connected. */
+            services: components["schemas"]["SignupService"][];
+            /**
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @enum {string}
+             */
+            status: "unclaimed" | "claimed";
+            /** @description The names that are no app of the catalogue and no host. They are not kept. */
+            unknownServices: components["schemas"]["SignupUnknownService"][];
+            /** @description The vault to start agent sessions on now. It changes at the claim: never keep it in a script. */
+            vaultId: string;
         };
         ToolPermission: {
             /** @enum {string} */
@@ -9413,12 +11387,33 @@ export interface components {
         VaultName: {
             name: string;
         };
+        VaultRequestedServices: {
+            /** @description Newest first, each name once, at most 100. What the vault has by now is left out. */
+            services: {
+                /**
+                 * @description app: an app of the catalogue. host: a bare host, to be shown as that host.
+                 * @enum {string}
+                 */
+                kind: "app" | "host";
+                /** @description The app id of the catalogue, or the host. */
+                name: string;
+                /** @description ISO 8601. When the agent's sign-up was claimed. */
+                requestedAt: string;
+            }[];
+        };
         VerifyAgentSessionRequest: {
             /**
              * @description The code the agent showed, with or without its dash.
              * @example KTRM-DQWX
              */
             userCode: string;
+        };
+        VerifySignup: {
+            /**
+             * @description The code the agent showed, with or without its dash.
+             * @example KTRM-DQWX
+             */
+            code: string;
         };
     };
     responses: never;

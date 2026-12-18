@@ -108,6 +108,36 @@ const stripe = await onecli.services.create(vault.id, {
 
 No answer ever carries a service's value. Every owner call is in the [table below](#owner-calls).
 
+### Keys from a password manager
+
+A key can read its value from an item in a password manager connected to its vault (a source) instead of a value kept in OneCLI. The gateway reads the item when a request needs it, keeps it in memory for about 5 minutes, and sends it only to the key's own host. Connecting a source, and pointing a key at it, needs vault manage. Everyone who manages the vault can use anything the account can read: give it access only to what agents need.
+
+```typescript
+// 1Password: a service account token. Bitwarden: { provider: "bitwarden", pairingCode } from `aac listen --psk`.
+const op = await onecli.vaults.connectSource(vault.id, {
+  provider: "onepassword",
+  serviceAccountToken: process.env.OP_SERVICE_ACCOUNT_TOKEN!,
+});
+
+// Browse level by level (1Password). Bitwarden finds by website: { search: "api.openai.com" }.
+for await (const entry of onecli.sources.iterateEntries(op.id, { parent: "<vault id>/<item id>" })) {
+  console.log(entry.kind, entry.name, entry.ref); // names only, never a value
+}
+
+const ref = "op://Engineering/OpenAI/credential";
+await onecli.sources.check(op.id, ref); // { found: true }, or throws (not_found, not_header_safe, invalid_ref, ...)
+
+const openai = await onecli.services.create(vault.id, {
+  kind: "api_key",
+  name: "OpenAI",
+  source: { provider: "onepassword", ref, label: ["Engineering", "OpenAI", "credential"] },
+  hostPattern: "api.openai.com",
+  injectionConfig: { headerName: "Authorization", valueFormat: "Bearer {value}" },
+});
+```
+
+A service's `source` says where its value comes from (`{ provider, ref, label }`, or `null` for a value kept here). `services.setValue(id, { source }, { ifMatch })` points an existing key at an item, and `services.setValue(id, value, { ifMatch })` goes back to a value. `services.list(vaultId, { source: "onepassword" })` lists the keys that read from 1Password. A 1Password ref is `op://<vault>/<item>/<field>` (or with a section), a Bitwarden ref is `bw://<item id>/password` or `bw://<item id>/username`.
+
 ## An agent session for a sandbox
 
 `agentSessions.create` starts a session and answers everything a sandbox needs to call APIs through the gateway. `Sandbox` below stands for your sandbox provider's own SDK. Each one has its own names for the two options.
@@ -137,7 +167,7 @@ await sandbox.exec("curl https://api.stripe.com/v1/balance"); // the gateway add
 
 - A list of service ids: the session may use those and nothing else. `onecli.services.list(vault.id)` gives the ids. An empty list starts a session with no service.
 - `"all"`: every service the vault has now. A service added to the vault later is not in the session.
-- `sourceIds`: the vault's paired password managers the session may read from, by id (`onecli.vaults.sources(vault.id)`). `"all"` never takes one. Only a source whose `sessionsCanList` is true can be listed. One that is false is used through the keys that point at it, by every session that has the key, and listing it answers 422 with `source_not_listable` in `error.details[0].issue`.
+- Password managers are not added to sessions: a key points at an item in one (see [Keys from a password manager](#keys-from-a-password-manager)), and a session that has the key gets its value.
 
 Leaving `services` out is a type error. Sent anyway from plain JavaScript, the server refuses the call with 422 and starts nothing. The SDK never reads a missing list as `"all"`.
 
@@ -346,17 +376,21 @@ The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services tha
 | `vaults.list({ q?, limit?, cursor? })`, `vaults.iterate()` | `GET /v2/vaults` |
 | `vaults.get(id)`, `vaults.create({ name })`, `vaults.rename(id, { name })`, `vaults.delete(id)` | `/v2/vaults/:id` |
 | `vaults.getByName(name)` (the one vault with exactly this name) | `GET /v2/vaults?q=` |
-| `vaults.sources(id, { limit?, cursor? })`, `vaults.iterateSources(id)` (paired password managers) | `GET /v2/vaults/:id/sources` |
-| `services.list(vaultId, { deleted? })`, `services.iterate(vaultId)` | `GET /v2/vaults/:id/services` |
-| `services.create(vaultId, input)` (an API key or an LLM key) | `POST /v2/vaults/:id/services` |
+| `vaults.sources(id, { limit?, cursor? })`, `vaults.iterateSources(id)` (connected password managers, with `capabilities` and `usedBy`) | `GET /v2/vaults/:id/sources` |
+| `vaults.connectSource(id, { provider: "onepassword", serviceAccountToken } or { provider: "bitwarden", pairingCode })` (connects or replaces, needs manage) | `POST /v2/vaults/:id/sources` |
+| `sources.get(id)` (with `live: { connected, problem }`), `sources.disconnect(id)` | `/v2/sources/:id` |
+| `sources.entries(id, { parent?, search?, limit?, cursor? })`, `sources.iterateEntries(id, { parent?, search? })` (names and refs, never a value) | `GET /v2/sources/:id/entries` |
+| `sources.check(id, ref)` (`{ found: true }` or throws, never the value) | `POST /v2/sources/:id/checks` |
+| `services.list(vaultId, { deleted?, source? })`, `services.iterate(vaultId)` | `GET /v2/vaults/:id/services` |
+| `services.create(vaultId, input)` (an API key or an LLM key, with `value` or `source`) | `POST /v2/vaults/:id/services` |
 | `services.get(id)`, `services.update(id, change, { ifMatch? })`, `services.delete(id, { destroy? })`, `services.restore(id)` | `/v2/services/:id` |
-| `services.setValue(id, value, { ifMatch })` | `PUT /v2/services/:id/value` |
+| `services.setValue(id, value or { value } or { source }, { ifMatch })` | `PUT /v2/services/:id/value` |
 | `services.versions(id)`, `services.restoreVersion(id, version)` | `/v2/services/:id/versions` |
 | `services.getPermissions(id)`, `services.setPermissions(id, { service, tools? })` | `/v2/services/:id/permissions` |
-| `agentSessions.list({ vault?, q?, service?, status?, identity? })`, `agentSessions.iterate()` (`q`: the name contains it, `service`: only sessions that were given this service or source, `status`: `live` for the sessions that are not over, live or paused, or `ended`, `identity`: only the sessions this identity started) | `GET /v2/agent-sessions` |
-| `agentSessions.create({ vaultId or vaultName, services, sourceIds?, name?, runtime?, provider?, kind?, ttlSeconds? or expiresAt? or noExpiry?, home? })` | `POST /v2/agent-sessions` |
+| `agentSessions.list({ vault?, q?, service?, status?, identity? })`, `agentSessions.iterate()` (`q`: the name contains it, `service`: only sessions that were given this service, `status`: `live` for the sessions that are not over, live or paused, or `ended`, `identity`: only the sessions this identity started) | `GET /v2/agent-sessions` |
+| `agentSessions.create({ vaultId or vaultName, services, name?, runtime?, provider?, kind?, ttlSeconds? or expiresAt? or noExpiry?, home? })` | `POST /v2/agent-sessions` |
 | `agentSessions.get(id)`, `agentSessions.rename(id, { name })`, `agentSessions.extend(id, { ttlSeconds or expiresAt or noExpiry })`, `agentSessions.end(id)` | `/v2/agent-sessions/:id` |
-| `agentSessions.addService(id, serviceId)`, `agentSessions.removeService(id, serviceId)` (a service's id or a source's) | `PUT`, `DELETE /v2/agent-sessions/:id/services/:serviceId` |
+| `agentSessions.addService(id, serviceId)`, `agentSessions.removeService(id, serviceId)` (a service's id) | `PUT`, `DELETE /v2/agent-sessions/:id/services/:serviceId` |
 | `approvals.list({ vault? })`, `approvals.decide(id, { vault, decision })` (a key needs `approve`) | `/v2/approvals` |
 | `machines.list(vaultId, { limit?, cursor? })`, `machines.iterate(vaultId)` | `GET /v2/vaults/:id/machines` |
 | `machines.create(vaultId, { name, description? })` | `POST /v2/vaults/:id/machines` |
