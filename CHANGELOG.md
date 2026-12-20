@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.10.0](https://github.com/onecli/node-sdk/compare/v4.9.0...v4.10.0) (2026-12-20)
+
+
+### Features
+
+* sign-up by whose computer, requestService and one url on gateway errors ([#86](https://github.com/onecli/node-sdk/issues/86)) ([ffac173](https://github.com/onecli/node-sdk/commit/ffac173ce498c653ee5e45bbfe5f93dbab910335))
+
 ## [4.9.0](https://github.com/onecli/node-sdk/compare/v4.8.0...v4.9.0) (2026-12-18)
 
 
