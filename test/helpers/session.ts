@@ -97,7 +97,7 @@ export const startedSignup = (change: Partial<StartedSignupAnswer> = {}): Starte
   manages: false,
   organizationId: "org_1",
   vaultId: "vlt_1",
-  services: [{ name: "github", kind: "app", state: "asked" }],
+  services: [{ name: "github", kind: "app", label: "GitHub", state: "asked" }],
   key: authKeyOf("signup0123456789"),
   claimUrl: "https://app.test/claim/sgn_1#ct_1",
   code: "KTRM-DQWX",

@@ -4440,6 +4440,10 @@
             ],
             "type": "string"
           },
+          "label": {
+            "description": "What a person calls it: the app's name (Gmail), or the host. Use it in a message to your person.",
+            "type": "string"
+          },
           "name": {
             "description": "The app id of the catalogue, or the host.",
             "type": "string"
@@ -4456,6 +4460,7 @@
         "required": [
           "name",
           "kind",
+          "label",
           "state"
         ],
         "type": "object"

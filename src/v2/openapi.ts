@@ -10523,6 +10523,8 @@ export interface components {
              * @enum {string}
              */
             kind: "app" | "host";
+            /** @description What a person calls it: the app's name (Gmail), or the host. Use it in a message to your person. */
+            label: string;
             /** @description The app id of the catalogue, or the host. */
             name: string;
             /**
