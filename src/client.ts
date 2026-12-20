@@ -29,6 +29,9 @@ import { endOwnSession, SandboxSession } from "./sandbox-session.js";
 import { Signups, startSignup, type StartedSignup } from "./signup.js";
 import type {
   SessionCheck,
+  SessionCheckCall,
+  SessionCheckRequest,
+  SessionCheckService,
   SessionCheckUnknown,
   OwnService,
   AgentSessionSelf,
@@ -108,9 +111,7 @@ export interface SignupOptions extends TransportOptions {
 }
 
 /** What `OneCLIAgentSession#check({ service })` asks about: an app id of the catalogue (`gmail`) or a host (`api.stripe.com`). */
-export interface CheckServiceTarget {
-  service: string;
-}
+export type CheckServiceTarget = SessionCheckService;
 
 /** Options of `OneCLIAgentSession#check`. */
 export interface CheckOptions extends RequestOptions {
@@ -123,7 +124,7 @@ export interface CheckOptions extends RequestOptions {
   serviceId?: string;
 }
 
-const checkCallBody = (method: string, url: unknown, options: CheckOptions | undefined): object => {
+const checkCallBody = (method: string, url: unknown, options: CheckOptions | undefined): SessionCheckCall => {
   if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
   if (typeof url !== "string" || !/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
     throw new OneCLIError("check: the url must be a full http or https address.");
@@ -135,7 +136,7 @@ const checkCallBody = (method: string, url: unknown, options: CheckOptions | und
   return { method: method.toUpperCase(), url, ...(serviceId === undefined ? {} : { serviceId }) };
 };
 
-const checkServiceBody = (target: CheckServiceTarget): object => {
+const checkServiceBody = (target: CheckServiceTarget): SessionCheckService => {
   const service: unknown = target?.service;
   if (typeof service !== "string" || service.length === 0 || service.length > 253) {
     throw new OneCLIError("check: service must be an app id or a host, from 1 to 253 characters.");
@@ -237,7 +238,7 @@ export class OneCLIAgentSession {
     second?: string | RequestOptions,
     third?: CheckOptions,
   ): Promise<SessionCheck | SessionCheckUnknown> => {
-    const body = typeof first === "string" ? checkCallBody(first, second, third) : checkServiceBody(first);
+    const body: SessionCheckRequest = typeof first === "string" ? checkCallBody(first, second, third) : checkServiceBody(first);
     const options = typeof first === "string" ? third : (second as RequestOptions | undefined);
     try {
       return await this.#http.json<SessionCheck>({ method: "POST", path: "/v2/agent-sessions/me/check", body, options });

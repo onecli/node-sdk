@@ -270,7 +270,7 @@
       "AgentSessionCheck": {
         "properties": {
           "app": {
-            "description": "The app the call is for, when known.",
+            "description": "The app the call is for. null: no app is known for it.",
             "properties": {
               "id": {
                 "type": "string"
@@ -349,7 +349,7 @@
             ]
           },
           "url": {
-            "description": "The link a person opens to fix it: add the app, add it to the session, set the permission, reconnect. null: nothing is for a person to do.",
+            "description": "The link a person opens to fix it: add the app or a key to the vault, add the service to this session, set its permission, or review the rule that blocks. The same link the call's own error carries. Show it to your person as it is. null: nothing is for a person to do.",
             "type": [
               "string",
               "null"
@@ -367,50 +367,58 @@
         ],
         "type": "object"
       },
+      "AgentSessionCheckCall": {
+        "properties": {
+          "method": {
+            "description": "The HTTP method of the call you plan.",
+            "pattern": "^[A-Za-z]{1,16}$",
+            "type": "string"
+          },
+          "serviceId": {
+            "description": "The service the call would name with its x-onecli-service-id header. Where more than one of your services could serve the call, the check uses this one. Leave it out for a call that names none.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "The full address of the call you plan.",
+            "maxLength": 8192,
+            "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s/?#]+",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "url"
+        ],
+        "type": "object"
+      },
       "AgentSessionCheckRequest": {
-        "oneOf": [
+        "anyOf": [
           {
-            "properties": {
-              "method": {
-                "description": "The HTTP method of the call you plan.",
-                "pattern": "^[A-Za-z]{1,16}$",
-                "type": "string"
-              },
-              "serviceId": {
-                "description": "The service the call would name with its x-onecli-service-id header. Where more than one of your services could serve the call, the check uses this one. Leave it out for a call that names none.",
-                "maxLength": 64,
-                "minLength": 1,
-                "type": "string"
-              },
-              "url": {
-                "description": "The full address of the call you plan.",
-                "maxLength": 8192,
-                "pattern": "^[hH][tT][tT][pP][sS]?:\\/\\/[^\\s/?#]+",
-                "type": "string"
-              }
-            },
-            "required": [
-              "method",
-              "url"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AgentSessionCheckCall"
           },
           {
-            "additionalProperties": false,
-            "properties": {
-              "service": {
-                "description": "An app id of the catalogue (gmail) or a host (api.stripe.com).",
-                "maxLength": 253,
-                "minLength": 1,
-                "type": "string"
-              }
-            },
-            "required": [
-              "service"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AgentSessionCheckService"
           }
-        ]
+        ],
+        "description": "A call you plan ({ method, url, serviceId? }), or a service you need ({ service })."
+      },
+      "AgentSessionCheckService": {
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "description": "An app id of the catalogue (gmail) or a host (api.stripe.com), instead of a call. The check asks about a call of that app's own, or about https://<host>/. Never a display name.",
+            "example": "gmail",
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
+        ],
+        "type": "object"
       },
       "AgentSessionCheckUnknown": {
         "properties": {
@@ -1200,7 +1208,7 @@
             "type": "string"
           },
           "expiresAt": {
-            "description": "ISO 8601. null: no end. The key stops by itself after 90 days unused.",
+            "description": "ISO 8601. null: no end. Such a key stops by itself after 90 days unused (lastUsedAt, else createdAt). Keys made before keys could go without an end keep theirs.",
             "type": [
               "string",
               "null"
@@ -1293,10 +1301,10 @@
       "ChangedSignup": {
         "properties": {
           "claimedAs": {
-            "description": "What the person claimed it as. null: not claimed yet.",
+            "description": "What the claim made of you: device or machine. null before the claim.",
             "enum": [
-              "device",
               "machine",
+              "device",
               null
             ],
             "type": [
@@ -1319,7 +1327,7 @@
             ]
           },
           "computer": {
-            "description": "What you said at the sign-up.",
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
             "enum": [
               "person",
               "agent"
@@ -1344,28 +1352,7 @@
             "type": "string"
           },
           "identity": {
-            "description": "What your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "device",
-                  "machine"
-                ],
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "kind",
-              "name"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/SignupIdentity"
           },
           "mail": {
             "description": "sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.",
@@ -1377,7 +1364,7 @@
             "type": "string"
           },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -1392,7 +1379,7 @@
             "type": "string"
           },
           "replaceKey": {
-            "description": "true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one.",
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
             "type": "boolean"
           },
           "services": {
@@ -1403,7 +1390,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -1425,6 +1412,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -1432,14 +1422,11 @@
           "manages",
           "organizationId",
           "vaultId",
+          "identity",
           "email",
           "services",
           "unknownServices",
-          "mail",
-          "computer",
-          "claimedAs",
-          "replaceKey",
-          "identity"
+          "mail"
         ],
         "type": "object"
       },
@@ -1462,6 +1449,14 @@
         "additionalProperties": false,
         "description": "Send exactly one of claimToken (you opened the agent's link) and code (you came by the mailed link).",
         "properties": {
+          "as": {
+            "description": "What the agent becomes. device: your device, as onecli login makes, reaching what you can use. machine: a machine on the vault, reaching that vault only, which works on if you leave. The agent said which it is (computer): the other one makes it swap its key once.",
+            "enum": [
+              "machine",
+              "device"
+            ],
+            "type": "string"
+          },
           "claimToken": {
             "description": "The token in the fragment of the link the agent handed over.",
             "maxLength": 200,
@@ -1476,62 +1471,80 @@
             "type": "string"
           },
           "manage": {
-            "description": "true: the agent's key may manage OneCLI as you, as a key from onecli login may. false, or a sign-up that asked for use only: it only starts agent sessions.",
+            "description": "A device only. true: the agent's key may manage OneCLI as you, as a key from onecli login may. Unset, false, or a sign-up that asked for use only: it only starts agent sessions.",
             "type": "boolean"
           },
-          "vaultId": {
-            "description": "The vault the agent starts on. One you can use.",
+          "name": {
+            "description": "A machine's name. Unset: the agent's. A name the vault has gets the next free number.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "vault": {
+            "$ref": "#/components/schemas/ClaimVault"
           }
         },
         "required": [
-          "vaultId",
-          "manage"
+          "as",
+          "vault"
         ],
         "type": "object"
+      },
+      "ClaimVault": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "enum": [
+                  true
+                ],
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "new"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "{ id }: a vault you can use, and for a machine one you manage. { new: true }: a new vault named after the agent, which you manage."
       },
       "ClaimedSignup": {
         "properties": {
           "claimedAs": {
-            "description": "What the person claimed it as. null: not claimed yet.",
             "enum": [
-              "device",
               "machine",
-              null
+              "device"
             ],
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           },
           "id": {
             "type": "string"
           },
           "identity": {
-            "description": "What your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignupIdentity"
               },
-              "kind": {
-                "enum": [
-                  "device",
-                  "machine"
-                ],
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
+              {
+                "description": "The device or machine made for the agent: your device, or a machine on the vault."
               }
-            },
-            "required": [
-              "id",
-              "kind",
-              "name"
-            ],
-            "type": "object"
+            ]
           },
           "manages": {
             "type": "boolean"
@@ -1540,7 +1553,7 @@
             "type": "string"
           },
           "replaceKey": {
-            "description": "true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one.",
+            "description": "true: you picked the other kind than the agent said. It swaps its key by itself the next time it looks.",
             "type": "boolean"
           },
           "services": {
@@ -1565,11 +1578,11 @@
           "status",
           "organizationId",
           "vaultId",
-          "manages",
-          "services",
           "claimedAs",
+          "identity",
+          "manages",
           "replaceKey",
-          "identity"
+          "services"
         ],
         "type": "object"
       },
@@ -1892,10 +1905,6 @@
                   "idempotency_conflict",
                   "precondition_required",
                   "rate_limited",
-                  "authorization_pending",
-                  "slow_down",
-                  "access_denied",
-                  "expired_token",
                   "internal",
                   "unavailable"
                 ],
@@ -2094,7 +2103,7 @@
       "Machine": {
         "properties": {
           "authKeyCount": {
-            "description": "Its auth keys that are neither revoked nor run out.",
+            "description": "Its auth keys that still work: not revoked, and not stopped by their end or by 90 days unused.",
             "type": "integer"
           },
           "canChange": {
@@ -2116,7 +2125,7 @@
                 ]
               },
               "left": {
-                "description": "true: the person who connected it is no longer an active member.",
+                "description": "true: the person who made it is no longer an active member. The machine works on: it belongs to its vault, not to them.",
                 "type": "boolean"
               },
               "person": {
@@ -3398,7 +3407,7 @@
             "description": "The key this call was made with: a machine's auth key, or a device key.",
             "properties": {
               "expiresAt": {
-                "description": "ISO 8601. null: no end.",
+                "description": "ISO 8601. null: a machine's key with no end, which stops after 90 days unused.",
                 "type": [
                   "string",
                   "null"
@@ -4151,10 +4160,10 @@
       "Signup": {
         "properties": {
           "claimedAs": {
-            "description": "What the person claimed it as. null: not claimed yet.",
+            "description": "What the claim made of you: device or machine. null before the claim.",
             "enum": [
-              "device",
               "machine",
+              "device",
               null
             ],
             "type": [
@@ -4177,7 +4186,7 @@
             ]
           },
           "computer": {
-            "description": "What you said at the sign-up.",
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
             "enum": [
               "person",
               "agent"
@@ -4202,31 +4211,10 @@
             "type": "string"
           },
           "identity": {
-            "description": "What your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "device",
-                  "machine"
-                ],
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "kind",
-              "name"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/SignupIdentity"
           },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -4241,7 +4229,7 @@
             "type": "string"
           },
           "replaceKey": {
-            "description": "true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one.",
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
             "type": "boolean"
           },
           "services": {
@@ -4252,7 +4240,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -4267,6 +4255,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -4274,12 +4265,9 @@
           "manages",
           "organizationId",
           "vaultId",
+          "identity",
           "email",
-          "services",
-          "computer",
-          "claimedAs",
-          "replaceKey",
-          "identity"
+          "services"
         ],
         "type": "object"
       },
@@ -4326,7 +4314,7 @@
             "type": "string"
           },
           "computer": {
-            "description": "What you said at the sign-up.",
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
             "enum": [
               "person",
               "agent"
@@ -4362,7 +4350,7 @@
             ]
           },
           "name": {
-            "description": "What the agent calls its machine, in its own words: nothing checked it. null: it gave none.",
+            "description": "What the agent calls itself, in its own words: nothing checked it. null: it gave none.",
             "type": [
               "string",
               "null"
@@ -4390,6 +4378,7 @@
         "required": [
           "id",
           "status",
+          "computer",
           "name",
           "kind",
           "useOnly",
@@ -4399,15 +4388,40 @@
           "email",
           "services",
           "claimedAt",
-          "claimedBy",
-          "computer"
+          "claimedBy"
+        ],
+        "type": "object"
+      },
+      "SignupIdentity": {
+        "description": "What your key belongs to now. It changes at the claim: never keep it in a script.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "device: a person's device. machine: a vault's machine.",
+            "enum": [
+              "machine",
+              "device"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
         ],
         "type": "object"
       },
       "SignupKey": {
         "properties": {
           "key": {
-            "description": "The new key, of the kind the person chose. Shown here once. Store it and drop the old one: it no longer works.",
+            "description": "Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.",
+            "example": "oc_auth_exampleexampl_example",
             "type": "string"
           }
         },
@@ -4739,7 +4753,7 @@
         "additionalProperties": false,
         "properties": {
           "computer": {
-            "description": "person: you work for a person at their computer, and your key is a device key (oc_device_...). agent: you run on your own, and your key is a machine's auth key (oc_auth_...). The person who claims may choose the other.",
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
             "enum": [
               "person",
               "agent"
@@ -4760,8 +4774,8 @@
             "type": "string"
           },
           "name": {
-            "description": "What this machine is called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.",
-            "example": "build-box",
+            "description": "What you are called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.",
+            "example": "release-bot",
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF\\uFFF9-\\uFFFB]+$",
@@ -4780,7 +4794,7 @@
             "type": "array"
           },
           "useOnly": {
-            "description": "true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. With computer agent it is 422: a machine never manages.",
+            "description": "Only with computer person. true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page.",
             "type": "boolean"
           }
         },
@@ -4953,14 +4967,14 @@
       "StartedSignup": {
         "properties": {
           "claimUrl": {
-            "description": "The link for your person. Shown here once. Whoever opens it and signs in can approve this machine into their own organization, so give it to your person only, and never put it in a log.",
+            "description": "The link for your person. Shown here once. Whoever opens it and signs in can approve you into their own organization, so give it to your person only, and never put it in a log.",
             "type": "string"
           },
           "claimedAs": {
-            "description": "What the person claimed it as. null: not claimed yet.",
+            "description": "What the claim made of you: device or machine. null before the claim.",
             "enum": [
-              "device",
               "machine",
+              "device",
               null
             ],
             "type": [
@@ -4988,7 +5002,7 @@
             "type": "string"
           },
           "computer": {
-            "description": "What you said at the sign-up.",
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
             "enum": [
               "person",
               "agent"
@@ -5013,32 +5027,11 @@
             "type": "string"
           },
           "identity": {
-            "description": "What your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "kind": {
-                "enum": [
-                  "device",
-                  "machine"
-                ],
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "kind",
-              "name"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/SignupIdentity"
           },
           "key": {
-            "description": "Your key: oc_device_... for computer person, oc_auth_... for agent. Shown here once. Store it now and never print it: it cannot be read again.",
-            "example": "oc_device_exampleexampl_example",
+            "description": "Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.",
+            "example": "oc_auth_exampleexampl_example",
             "type": "string"
           },
           "mail": {
@@ -5051,7 +5044,7 @@
             "type": "string"
           },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -5066,7 +5059,7 @@
             "type": "string"
           },
           "replaceKey": {
-            "description": "true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one.",
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
             "type": "boolean"
           },
           "services": {
@@ -5077,7 +5070,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -5099,6 +5092,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -5106,17 +5102,14 @@
           "manages",
           "organizationId",
           "vaultId",
+          "identity",
           "email",
           "services",
           "key",
           "claimUrl",
           "code",
           "unknownServices",
-          "mail",
-          "computer",
-          "claimedAs",
-          "replaceKey",
-          "identity"
+          "mail"
         ],
         "type": "object"
       },
@@ -5377,7 +5370,7 @@
             "type": "string"
           },
           "createdByYou": {
-            "description": "true: you made this vault.",
+            "description": "Whether you made this vault. false for an identity.",
             "type": "boolean"
           },
           "id": {
@@ -5569,6 +5562,11 @@
       },
       "personSession": {
         "description": "A signed-in session, for a call that belongs to the person and to no organization. No key is accepted.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "signupKeyBearer": {
+        "description": "The key an agent's sign-up gave it (oc_device_... or oc_auth_..., from POST /v2/signups or POST /v2/signups/me/key). It reads, changes and deletes its own sign-up, and fetches a replacement key when the sign-up says replaceKey.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -9050,7 +9048,7 @@
         }
       },
       "post": {
-        "description": "Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys.",
+        "description": "Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys. A key has no end: it works while the machine uses it, and stops by itself after 90 days unused.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -12929,7 +12927,7 @@
     },
     "/v2/signups": {
       "post": {
-        "description": "For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.",
+        "description": "For an agent with no account and no person at hand. Say whose computer you run on (computer). Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -12973,16 +12971,6 @@
               }
             },
             "description": "Bad request."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
           },
           "422": {
             "content": {
@@ -13182,7 +13170,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "409": {
             "content": {
@@ -13227,21 +13215,19 @@
         },
         "security": [
           {
-            "deviceBearer": []
-          },
-          {
-            "identityBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Delete your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
       },
       "get": {
-        "description": "With the device key the sign-up gave you. Says whether a person has opened the link or claimed, where your key works now, and each service you asked for as asked or connected. Works before and after the claim.",
+        "description": "With the key the sign-up gave you. Says whether a person has opened the link or claimed, what you became and where your key works now, whether your key must be swapped (replaceKey), and each service you asked for as asked or connected. Works before and after the claim.",
         "responses": {
           "200": {
             "content": {
@@ -13291,7 +13277,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "422": {
             "content": {
@@ -13326,15 +13312,13 @@
         },
         "security": [
           {
-            "deviceBearer": []
-          },
-          {
-            "identityBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Read your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
@@ -13400,7 +13384,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "409": {
             "content": {
@@ -13445,15 +13429,13 @@
         },
         "security": [
           {
-            "deviceBearer": []
-          },
-          {
-            "identityBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Change your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
@@ -13461,7 +13443,7 @@
     },
     "/v2/signups/me/key": {
       "post": {
-        "description": "Only while replaceKey is true. Answers the new key once. After it, the old key is refused everywhere and the new one reads /v2/signups/me.",
+        "description": "Only when GET /v2/signups/me says replaceKey: your person made you the other kind than you said. Answers your new key once, of that kind, and your old key stops. Store the new key and drop the old one at once (onecli does both). A second call is 409: the first one's key is the one to keep.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -13484,7 +13466,17 @@
                 }
               }
             },
-            "description": "The new key, shown once."
+            "description": "Your new key, shown once."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
           },
           "401": {
             "content": {
@@ -13496,6 +13488,26 @@
             },
             "description": "Not signed in."
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This key made no sign-up, or the key made for you is gone (your person signed it out or deleted it)."
+          },
           "409": {
             "content": {
               "application/json": {
@@ -13504,7 +13516,17 @@
                 }
               }
             },
-            "description": "replaceKey is false: there is no key to change to."
+            "description": "Nothing to replace: keep the key you have."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
           },
           "429": {
             "content": {
@@ -13514,7 +13536,7 @@
                 }
               }
             },
-            "description": "Too many tries."
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
           },
           "500": {
             "content": {
@@ -13529,15 +13551,13 @@
         },
         "security": [
           {
-            "deviceBearer": []
-          },
-          {
-            "identityBearer": []
+            "signupKeyBearer": []
           }
         ],
-        "summary": "Get the key of the kind your person chose",
+        "summary": "Fetch your replacement key",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
@@ -13676,7 +13696,7 @@
     },
     "/v2/signups/{id}/claim": {
       "post": {
-        "description": "For a signed-in person. Approves the agent's machine into the organization of this call: makes a device of yours there, as approving onecli login does, and moves the agent's key onto it. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.",
+        "description": "For a signed-in person. Approves the agent into the organization of this call, as your device (as approving onecli login does) or as a machine on a vault you manage. The kind the agent said keeps its key. The other kind makes the agent swap its key once. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
@@ -13751,7 +13771,7 @@
                 }
               }
             },
-            "description": "The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours. The message names it, masked."
+            "description": "The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours: the message names it, masked, and details say field email, issue bound_elsewhere. Or, for a machine, you can use the vault and do not manage it."
           },
           "404": {
             "content": {
@@ -13820,7 +13840,7 @@
     },
     "/v2/skill": {
       "get": {
-        "description": "A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own, and it names the agent sign-up only where that deployment takes them.",
+        "description": "A short markdown page that tells an agent what OneCLI is, how to set it up, how to call an API through the gateway, how to ask its person for an app, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own.",
         "responses": {
           "200": {
             "content": {

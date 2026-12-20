@@ -361,7 +361,12 @@ const session = (): OneCLIAgentSession => OneCLI.agentSession({ token: TOKEN, ur
 const identity = (): OneCLIIdentity => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 
 /** The security scheme of the spec that each part's credential answers to. */
-const SCHEME_OF = { [KEY]: "userBearer", [TOKEN]: "agentSessionBearer", [AUTH_KEY]: "identityBearer" };
+const SCHEME_OF: Record<string, readonly string[]> = {
+  [KEY]: ["userBearer"],
+  [TOKEN]: ["agentSessionBearer"],
+  // The sign-up routes (/v2/signups/me*) take the key a sign-up gave under signupKeyBearer.
+  [AUTH_KEY]: ["identityBearer", "signupKeyBearer"],
+};
 
 const operations = readOperations();
 const specKeys = operations.map((o) => o.key);
@@ -408,10 +413,10 @@ describe("the SDK and openapi/v2.json", () => {
     const wrong: string[] = [];
     for (const call of calls) {
       const bearer = call.headers.authorization?.replace("Bearer ", "");
-      const scheme = bearer === undefined ? undefined : SCHEME_OF[bearer];
+      const schemes = bearer === undefined ? undefined : SCHEME_OF[bearer];
       const operation = operationOf(operations, call);
-      if (!operation || scheme === undefined) continue;
-      if (!operation.security.includes(scheme)) wrong.push(`${operation.key} does not take ${scheme}`);
+      if (!operation || schemes === undefined) continue;
+      if (!schemes.some((s) => operation.security.includes(s))) wrong.push(`${operation.key} takes none of ${schemes.join(", ")}`);
     }
     expect(wrong).toEqual([]);
     expect(identityCalls.length).toBeGreaterThanOrEqual(Object.keys(IDENTITY_CALLS).length);

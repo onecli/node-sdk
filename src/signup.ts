@@ -7,7 +7,7 @@ import { OneCLIError } from "./errors.js";
 import type { Http, RequestOptions } from "./http.js";
 import { INSPECT, REDACTED } from "./printing.js";
 import { tokenKind } from "./token-prefixes.js";
-import type { Signup, SignupInput, StartedSignupAnswer } from "./v2/types.js";
+import type { Signup, SignupInput, SignupKeyAnswer, StartedSignupAnswer } from "./v2/types.js";
 
 const LOST_SIGNUP =
   "The call may have run: a sign-up may have started, with its key in the answer that was lost. Start a new one: an unclaimed sign-up is deleted after 7 days.";
@@ -15,7 +15,7 @@ const LOST_KEY =
   "The call may have run: the new key may have been made, and the old key may no longer work. Read the sign-up with the new key once your person gives it again, or start a new sign-up.";
 
 /** Whether an answer holds a key of a family a sign-up gives. */
-const holdsSignupKey = (answer: unknown): answer is { key: string } => {
+const holdsSignupKey = (answer: unknown): answer is SignupKeyAnswer => {
   if (typeof answer !== "object" || answer === null || !("key" in answer) || typeof answer.key !== "string") {
     return false;
   }

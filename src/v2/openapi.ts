@@ -2710,7 +2710,7 @@ export interface paths {
         put?: never;
         /**
          * Make an auth key for a machine identity
-         * @description Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys.
+         * @description Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys. A key has no end: it works while the machine uses it, and stops by itself after 90 days unused.
          */
         post: {
             parameters: {
@@ -5991,7 +5991,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up as an agent
-         * @description For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.
+         * @description For an agent with no account and no person at hand. Say whose computer you run on (computer). Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.
          */
         post: {
             parameters: {
@@ -6020,15 +6020,6 @@ export interface paths {
                 };
                 /** @description Bad request. */
                 400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
-                404: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -6189,7 +6180,7 @@ export interface paths {
         };
         /**
          * Read your sign-up
-         * @description With the device key the sign-up gave you. Says whether a person has opened the link or claimed, where your key works now, and each service you asked for as asked or connected. Works before and after the claim.
+         * @description With the key the sign-up gave you. Says whether a person has opened the link or claimed, what you became and where your key works now, whether your key must be swapped (replaceKey), and each service you asked for as asked or connected. Works before and after the claim.
          */
         get: {
             parameters: {
@@ -6236,7 +6227,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                /** @description This key made no sign-up. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -6323,7 +6314,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                /** @description This key made no sign-up. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -6425,7 +6416,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up. */
+                /** @description This key made no sign-up. */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -6484,8 +6475,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Get the key of the kind your person chose
-         * @description Only while replaceKey is true. Answers the new key once. After it, the old key is refused everywhere and the new one reads /v2/signups/me.
+         * Fetch your replacement key
+         * @description Only when GET /v2/signups/me says replaceKey: your person made you the other kind than you said. Answers your new key once, of that kind, and your old key stops. Store the new key and drop the old one at once (onecli does both). A second call is 409: the first one's key is the one to keep.
          */
         post: {
             parameters: {
@@ -6499,13 +6490,22 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description The new key, shown once. */
+                /** @description Your new key, shown once. */
                 201: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": components["schemas"]["SignupKey"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
                     };
                 };
                 /** @description Not signed in. */
@@ -6517,7 +6517,25 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description replaceKey is false: there is no key to change to. */
+                /** @description Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This key made no sign-up, or the key made for you is gone (your person signed it out or deleted it). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Nothing to replace: keep the key you have. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -6526,7 +6544,16 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description Too many tries. */
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -6681,7 +6708,7 @@ export interface paths {
         put?: never;
         /**
          * Claim a sign-up
-         * @description For a signed-in person. Approves the agent's machine into the organization of this call: makes a device of yours there, as approving onecli login does, and moves the agent's key onto it. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.
+         * @description For a signed-in person. Approves the agent into the organization of this call, as your device (as approving onecli login does) or as a machine on a vault you manage. The kind the agent said keeps its key. The other kind makes the agent swap its key once. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.
          */
         post: {
             parameters: {
@@ -6729,7 +6756,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours. The message names it, masked. */
+                /** @description The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours: the message names it, masked, and details say field email, issue bound_elsewhere. Or, for a machine, you can use the vault and do not manage it. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -6800,7 +6827,7 @@ export interface paths {
         };
         /**
          * The OneCLI skill for agents
-         * @description A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own, and it names the agent sign-up only where that deployment takes them.
+         * @description A short markdown page that tells an agent what OneCLI is, how to set it up, how to call an API through the gateway, how to ask its person for an app, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own.
          */
         get: {
             parameters: {
@@ -9244,7 +9271,7 @@ export interface components {
             vaultId: string;
         };
         AgentSessionCheck: {
-            /** @description The app the call is for, when known. */
+            /** @description The app the call is for. null: no app is known for it. */
             app: {
                 id: string;
                 name: string;
@@ -9268,18 +9295,24 @@ export interface components {
             service: {
                 id: string;
             } | null;
-            /** @description The link a person opens to fix it: add the app, add it to the session, set the permission, reconnect. null: nothing is for a person to do. */
+            /** @description The link a person opens to fix it: add the app or a key to the vault, add the service to this session, set its permission, or review the rule that blocks. The same link the call's own error carries. Show it to your person as it is. null: nothing is for a person to do. */
             url: string | null;
         };
-        AgentSessionCheckRequest: {
+        AgentSessionCheckCall: {
             /** @description The HTTP method of the call you plan. */
             method: string;
             /** @description The service the call would name with its x-onecli-service-id header. Where more than one of your services could serve the call, the check uses this one. Leave it out for a call that names none. */
             serviceId?: string;
             /** @description The full address of the call you plan. */
             url: string;
-        } | {
-            /** @description An app id of the catalogue (gmail) or a host (api.stripe.com). */
+        };
+        /** @description A call you plan ({ method, url, serviceId? }), or a service you need ({ service }). */
+        AgentSessionCheckRequest: components["schemas"]["AgentSessionCheckCall"] | components["schemas"]["AgentSessionCheckService"];
+        AgentSessionCheckService: {
+            /**
+             * @description An app id of the catalogue (gmail) or a host (api.stripe.com), instead of a call. The check asks about a call of that app's own, or about https://<host>/. Never a display name.
+             * @example gmail
+             */
             service: string;
         };
         AgentSessionCheckUnknown: {
@@ -9534,7 +9567,7 @@ export interface components {
         AuthKey: {
             /** @description ISO 8601. */
             createdAt: string;
-            /** @description ISO 8601. null: no end. The key stops by itself after 90 days unused. */
+            /** @description ISO 8601. null: no end. Such a key stops by itself after 90 days unused (lastUsedAt, else createdAt). Keys made before keys could go without an end keep theirs. */
             expiresAt: string | null;
             id: string;
             /** @description ISO 8601, to the minute. null: never used. */
@@ -9573,16 +9606,16 @@ export interface components {
         };
         ChangedSignup: {
             /**
-             * @description What the person claimed it as. null: not claimed yet.
+             * @description What the claim made of you: device or machine. null before the claim.
              * @enum {string|null}
              */
-            claimedAs: "device" | "machine" | null;
+            claimedAs: "machine" | "device" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
             claimedBy: string | null;
             /**
-             * @description What you said at the sign-up.
+             * @description Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.
              * @enum {string}
              */
             computer: "person" | "agent";
@@ -9591,30 +9624,24 @@ export interface components {
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
-            /** @description What your key belongs to now. It changes at the claim. */
-            identity: {
-                id: string;
-                /** @enum {string} */
-                kind: "device" | "machine";
-                name: string;
-            };
+            identity: components["schemas"]["SignupIdentity"];
             /**
              * @description sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.
              * @enum {string}
              */
             mail: "sent" | "not_sent" | "none";
-            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine. */
             manages: boolean;
             /** @description ISO 8601. When the claim page was first opened. null: never. */
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
-            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            /** @description true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else. */
             replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
-             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.
              * @enum {string}
              */
             status: "unclaimed" | "claimed";
@@ -9629,6 +9656,11 @@ export interface components {
         };
         /** @description Send exactly one of claimToken (you opened the agent's link) and code (you came by the mailed link). */
         ClaimSignup: {
+            /**
+             * @description What the agent becomes. device: your device, as onecli login makes, reaching what you can use. machine: a machine on the vault, reaching that vault only, which works on if you leave. The agent said which it is (computer): the other one makes it swap its key once.
+             * @enum {string}
+             */
+            as: "machine" | "device";
             /** @description The token in the fragment of the link the agent handed over. */
             claimToken?: string;
             /**
@@ -9636,28 +9668,27 @@ export interface components {
              * @example KTRM-DQWX
              */
             code?: string;
-            /** @description true: the agent's key may manage OneCLI as you, as a key from onecli login may. false, or a sign-up that asked for use only: it only starts agent sessions. */
-            manage: boolean;
-            /** @description The vault the agent starts on. One you can use. */
-            vaultId: string;
+            /** @description A device only. true: the agent's key may manage OneCLI as you, as a key from onecli login may. Unset, false, or a sign-up that asked for use only: it only starts agent sessions. */
+            manage?: boolean;
+            /** @description A machine's name. Unset: the agent's. A name the vault has gets the next free number. */
+            name?: string;
+            vault: components["schemas"]["ClaimVault"];
+        };
+        /** @description { id }: a vault you can use, and for a machine one you manage. { new: true }: a new vault named after the agent, which you manage. */
+        ClaimVault: {
+            id: string;
+        } | {
+            /** @enum {boolean} */
+            new: true;
         };
         ClaimedSignup: {
-            /**
-             * @description What the person claimed it as. null: not claimed yet.
-             * @enum {string|null}
-             */
-            claimedAs: "device" | "machine" | null;
+            /** @enum {string} */
+            claimedAs: "machine" | "device";
             id: string;
-            /** @description What your key belongs to now. It changes at the claim. */
-            identity: {
-                id: string;
-                /** @enum {string} */
-                kind: "device" | "machine";
-                name: string;
-            };
+            identity: components["schemas"]["SignupIdentity"] & unknown;
             manages: boolean;
             organizationId: string;
-            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            /** @description true: you picked the other kind than the agent said. It swaps its key by itself the next time it looks. */
             replaceKey: boolean;
             /** @description What the agent asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
@@ -9758,7 +9789,7 @@ export interface components {
         Error: {
             error: {
                 /** @enum {string} */
-                code: "bad_request" | "validation_failed" | "unauthenticated" | "session_over" | "session_paused" | "forbidden" | "not_found" | "conflict" | "gone" | "idempotency_conflict" | "precondition_required" | "rate_limited" | "authorization_pending" | "slow_down" | "access_denied" | "expired_token" | "internal" | "unavailable";
+                code: "bad_request" | "validation_failed" | "unauthenticated" | "session_over" | "session_paused" | "forbidden" | "not_found" | "conflict" | "gone" | "idempotency_conflict" | "precondition_required" | "rate_limited" | "internal" | "unavailable";
                 details: components["schemas"]["ErrorDetail"][];
                 /** @description A page that says what to do next. On a 401: how an agent gets an agent session. */
                 docUrl?: string;
@@ -9812,7 +9843,7 @@ export interface components {
             claimToken: string;
         };
         Machine: {
-            /** @description Its auth keys that are neither revoked nor run out. */
+            /** @description Its auth keys that still work: not revoked, and not stopped by their end or by 90 days unused. */
             authKeyCount: number;
             /** @description Whether you may rename, pause, turn on and delete it, and make and revoke its auth keys. */
             canChange: boolean;
@@ -9822,7 +9853,7 @@ export interface components {
             createdBy: {
                 /** @description The name of the API key that made it. null: a person made it in the dashboard. */
                 keyName: string | null;
-                /** @description true: the person who connected it is no longer an active member. */
+                /** @description true: the person who made it is no longer an active member. The machine works on: it belongs to its vault, not to them. */
                 left: boolean;
                 /** @description The name of who made it, or their email. null: the account is gone. */
                 person: string | null;
@@ -10145,7 +10176,7 @@ export interface components {
             };
             /** @description The key this call was made with: a machine's auth key, or a device key. */
             key: {
-                /** @description ISO 8601. null: no end. */
+                /** @description ISO 8601. null: a machine's key with no end, which stops after 90 days unused. */
                 expiresAt: string | null;
                 id: string;
                 name: string;
@@ -10390,16 +10421,16 @@ export interface components {
         };
         Signup: {
             /**
-             * @description What the person claimed it as. null: not claimed yet.
+             * @description What the claim made of you: device or machine. null before the claim.
              * @enum {string|null}
              */
-            claimedAs: "device" | "machine" | null;
+            claimedAs: "machine" | "device" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
             claimedBy: string | null;
             /**
-             * @description What you said at the sign-up.
+             * @description Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.
              * @enum {string}
              */
             computer: "person" | "agent";
@@ -10408,25 +10439,19 @@ export interface components {
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
-            /** @description What your key belongs to now. It changes at the claim. */
-            identity: {
-                id: string;
-                /** @enum {string} */
-                kind: "device" | "machine";
-                name: string;
-            };
-            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            identity: components["schemas"]["SignupIdentity"];
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine. */
             manages: boolean;
             /** @description ISO 8601. When the claim page was first opened. null: never. */
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
-            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            /** @description true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else. */
             replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
-             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.
              * @enum {string}
              */
             status: "unclaimed" | "claimed";
@@ -10453,7 +10478,7 @@ export interface components {
              */
             code: string;
             /**
-             * @description What you said at the sign-up.
+             * @description Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.
              * @enum {string}
              */
             computer: "person" | "agent";
@@ -10466,7 +10491,7 @@ export interface components {
             id: string;
             /** @description Which agent it says it is, in its own words. null: it did not say. */
             kind: string | null;
-            /** @description What the agent calls its machine, in its own words: nothing checked it. null: it gave none. */
+            /** @description What the agent calls itself, in its own words: nothing checked it. null: it gave none. */
             name: string | null;
             /** @description What the agent asked for. */
             services: components["schemas"]["SignupAskedService"][];
@@ -10475,8 +10500,21 @@ export interface components {
             /** @description true: the agent asked for a key that only uses. */
             useOnly: boolean;
         };
+        /** @description What your key belongs to now. It changes at the claim: never keep it in a script. */
+        SignupIdentity: {
+            id: string;
+            /**
+             * @description device: a person's device. machine: a vault's machine.
+             * @enum {string}
+             */
+            kind: "machine" | "device";
+            name: string;
+        };
         SignupKey: {
-            /** @description The new key, of the kind the person chose. Shown here once. Store it and drop the old one: it no longer works. */
+            /**
+             * @description Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.
+             * @example oc_auth_exampleexampl_example
+             */
             key: string;
         };
         SignupService: {
@@ -10600,7 +10638,7 @@ export interface components {
         };
         StartSignup: {
             /**
-             * @description person: you work for a person at their computer, and your key is a device key (oc_device_...). agent: you run on your own, and your key is a machine's auth key (oc_auth_...). The person who claims may choose the other.
+             * @description Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.
              * @enum {string}
              */
             computer: "person" | "agent";
@@ -10616,13 +10654,13 @@ export interface components {
              */
             kind?: string;
             /**
-             * @description What this machine is called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.
-             * @example build-box
+             * @description What you are called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.
+             * @example release-bot
              */
             name?: string;
             /** @description What you need your person to connect: app ids of the catalogue, or hosts. At most 20. A name that is neither comes back under unknownServices and never fails the call. */
             services?: string[];
-            /** @description true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. With computer agent it is 422: a machine never manages. */
+            /** @description Only with computer person. true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. */
             useOnly?: boolean;
         };
         StartedAgentSession: {
@@ -10686,13 +10724,13 @@ export interface components {
             vaultId: string;
         };
         StartedSignup: {
-            /** @description The link for your person. Shown here once. Whoever opens it and signs in can approve this machine into their own organization, so give it to your person only, and never put it in a log. */
+            /** @description The link for your person. Shown here once. Whoever opens it and signs in can approve you into their own organization, so give it to your person only, and never put it in a log. */
             claimUrl: string;
             /**
-             * @description What the person claimed it as. null: not claimed yet.
+             * @description What the claim made of you: device or machine. null before the claim.
              * @enum {string|null}
              */
-            claimedAs: "device" | "machine" | null;
+            claimedAs: "machine" | "device" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
@@ -10703,7 +10741,7 @@ export interface components {
              */
             code: string;
             /**
-             * @description What you said at the sign-up.
+             * @description Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.
              * @enum {string}
              */
             computer: "person" | "agent";
@@ -10712,16 +10750,10 @@ export interface components {
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
-            /** @description What your key belongs to now. It changes at the claim. */
-            identity: {
-                id: string;
-                /** @enum {string} */
-                kind: "device" | "machine";
-                name: string;
-            };
+            identity: components["schemas"]["SignupIdentity"];
             /**
-             * @description Your key: oc_device_... for computer person, oc_auth_... for agent. Shown here once. Store it now and never print it: it cannot be read again.
-             * @example oc_device_exampleexampl_example
+             * @description Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.
+             * @example oc_auth_exampleexampl_example
              */
             key: string;
             /**
@@ -10729,18 +10761,18 @@ export interface components {
              * @enum {string}
              */
             mail: "sent" | "not_sent" | "none";
-            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
+            /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine. */
             manages: boolean;
             /** @description ISO 8601. When the claim page was first opened. null: never. */
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
-            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            /** @description true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else. */
             replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
-             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.
+             * @description unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.
              * @enum {string}
              */
             status: "unclaimed" | "claimed";
@@ -10827,7 +10859,7 @@ export interface components {
             color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
             /** @description ISO 8601. */
             createdAt: string;
-            /** @description true: you made this vault. */
+            /** @description Whether you made this vault. false for an identity. */
             createdByYou: boolean;
             id: string;
             /** @description ISO 8601. The newest use of any service in the vault that is not deleted. null: never used. */

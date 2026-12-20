@@ -230,7 +230,9 @@ export type SignupService = S["SignupService"];
 /** A service name a sign-up gave that is neither an app of the catalogue nor a host. */
 export type SignupUnknownService = S["SignupUnknownService"];
 /** What a sign-up's key belongs to now: a `device` or a `machine`. */
-export type SignupIdentity = Signup["identity"];
+export type SignupIdentity = S["SignupIdentity"];
+/** The server's answer to `POST /v2/signups/me/key`. `signups.replaceKey()` answers it as a `SignupKey`. */
+export type SignupKeyAnswer = S["SignupKey"];
 
 // Approvals
 export type Approval = S["Approval"];
@@ -300,6 +302,10 @@ export type AgentSessionSelf = S["AgentSessionSelf"];
 export type OwnService = S["AgentSessionOwnService"];
 export type SessionCheck = S["AgentSessionCheck"];
 export type SessionCheckUnknown = S["AgentSessionCheckUnknown"];
+/** What `check` sends: a call you plan, or a service you need. */
+export type SessionCheckRequest = S["AgentSessionCheckRequest"];
+export type SessionCheckCall = S["AgentSessionCheckCall"];
+export type SessionCheckService = S["AgentSessionCheckService"];
 export type SessionCheckDecision = SessionCheck["decision"] | SessionCheckUnknown["decision"];
 /** The app a check is for, when known. */
 export type SessionCheckApp = NonNullable<SessionCheck["app"]>;
