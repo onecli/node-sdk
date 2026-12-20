@@ -23,14 +23,49 @@ const holdsSignupKey = (answer: unknown): answer is SignupKeyAnswer => {
   return kind === "device" || kind === "authKey";
 };
 
+/** Every field the started sign-up's answer must hold. */
+const STARTED_FIELDS: Record<keyof StartedSignupAnswer, true> = {
+  id: true,
+  status: true,
+  computer: true,
+  claimedAs: true,
+  replaceKey: true,
+  expiresAt: true,
+  openedAt: true,
+  claimedAt: true,
+  claimedBy: true,
+  manages: true,
+  organizationId: true,
+  vaultId: true,
+  identity: true,
+  email: true,
+  services: true,
+  key: true,
+  claimUrl: true,
+  code: true,
+  unknownServices: true,
+  mail: true,
+};
+
+const filledString = (value: unknown): value is string => typeof value === "string" && value !== "";
+
+/** Whether an answer is a whole started sign-up: every field, a sign-up's key, a link and a code. */
+const isStartedSignup = (answer: unknown): answer is StartedSignupAnswer =>
+  holdsSignupKey(answer) &&
+  Object.keys(STARTED_FIELDS).every((field) => field in answer) &&
+  "claimUrl" in answer &&
+  filledString(answer.claimUrl) &&
+  "code" in answer &&
+  filledString(answer.code);
+
 /** The answer's fields, as the server sent them. The constructor copies them. */
-export interface StartedSignup extends Readonly<Omit<StartedSignupAnswer, "key" | "claimUrl">> {}
+export interface StartedSignup extends Readonly<Omit<StartedSignupAnswer, "key" | "claimUrl" | "code">> {}
 
 /**
  * A started sign-up, with its key. Give your person `claimUrl` and `code`
  * together, and only to them: whoever opens the link and signs in can claim.
  *
- * The key and the link never show in `console.log`, `JSON.stringify` or a
+ * The key, the link and the code never show in `console.log`, `JSON.stringify` or a
  * spread of this object. The key (`oc_device_...` for `computer: "person"`,
  * `oc_auth_...` for `"agent"`) is shown once, here: read `key` to store it,
  * and do not log it. `OneCLI.identity({ authKey: started.key })` uses it.
@@ -38,12 +73,19 @@ export interface StartedSignup extends Readonly<Omit<StartedSignupAnswer, "key" 
 export class StartedSignup {
   readonly #key: string;
   readonly #claimUrl: string;
+  readonly #code: string;
 
   constructor(started: StartedSignupAnswer) {
-    const { key, claimUrl, ...fields } = started;
+    const { key, claimUrl, code, ...fields } = started;
     Object.assign(this, fields);
     this.#key = key;
     this.#claimUrl = claimUrl;
+    this.#code = code;
+  }
+
+  /** The code your person compares on the claim page. Give it with the link, to them only. */
+  get code(): string {
+    return this.#code;
   }
 
   /** The link for your person, with its claim token. Give it to them only, and do not log it. */
@@ -57,7 +99,7 @@ export class StartedSignup {
   }
 
   toJSON(): object {
-    return { ...this, key: REDACTED, claimUrl: REDACTED };
+    return { ...this, key: REDACTED, claimUrl: REDACTED, code: REDACTED };
   }
 
   toString(): string {
@@ -100,9 +142,18 @@ export class SignupKey {
  * server takes no Idempotency-Key here, and a second send could start a
  * second account.
  */
-export const startSignup = async (http: Http, input: SignupInput, options?: RequestOptions): Promise<StartedSignup> => {
+export const startSignup = async (http: Http, input: SignupInput): Promise<StartedSignup> => {
+  // A caller with no type checker can pass anything: refuse it as an SDK error.
+  const given: unknown = input;
+  if (typeof given !== "object" || given === null) {
+    throw new OneCLIError('signup: input must be an object with computer "person" or "agent".');
+  }
   if (input.computer !== "person" && input.computer !== "agent") {
     throw new OneCLIError('signup: computer must be "person" or "agent".');
+  }
+  const services: unknown = input.services;
+  if (typeof services === "string") {
+    throw new OneCLIError("signup: services must be a list of names, not one string.");
   }
   const started = await http.json<unknown>({
     method: "POST",
@@ -110,10 +161,9 @@ export const startSignup = async (http: Http, input: SignupInput, options?: Requ
     body: input,
     anonymous: true,
     ifLost: LOST_SIGNUP,
-    options,
   });
-  if (!holdsSignupKey(started)) throw new OneCLIError(`OneCLI answered without the sign-up's key. ${LOST_SIGNUP}`);
-  return new StartedSignup(started as StartedSignupAnswer);
+  if (!isStartedSignup(started)) throw new OneCLIError(`OneCLI answered without the sign-up's key and link. ${LOST_SIGNUP}`);
+  return new StartedSignup(started);
 };
 
 /**

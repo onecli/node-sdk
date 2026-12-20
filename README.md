@@ -74,7 +74,7 @@ The session is the same `AgentSession` the owner part answers: see [An agent ses
 
 - **Which vault.** A machine has one vault, so `vaultId` and `vaultName` can be left out. A device (signed in by `onecli login`) reaches every vault its person can use, so it names one. A vault the identity does not reach answers 404. An empty `vaultId` or `vaultName` is refused: leave both out to mean a machine's own vault.
 - **Its own sessions only.** `identity.agentSessions.list()` shows the sessions this identity started, and another one's session answers 404.
-- **No tie to the key.** An auth key has no end date, and stops by itself after 90 days unused. Its end or its revoke does not end the sessions it started: they belong to the machine. A device key lasts 90 days, and signing the device out ends the sessions it started.
+- **No tie to the key.** A new auth key has no end date unless it is made with one, and stops by itself after 90 days unused. An older key keeps its end: when `me().key.expiresAt` is not null, the key stops then. Its end or its revoke does not end the sessions it started: they belong to the machine. A device key lasts 90 days, and signing the device out ends the sessions it started.
 - **Paused or deleted.** A person can pause a machine: its auth keys answer 403 (`error.details[0].issue` is `identity_paused`) and its sessions are paused, until it is turned on again. Deleting it revokes its auth keys and ends its sessions. An auth key that ran out, was revoked or belongs to a deleted machine answers 401, and so does a device key that ran out or was signed out: run `onecli login` again. A call an identity may not make answers 403 with `identity_not_allowed`.
 
 | Call | Route |
@@ -263,14 +263,14 @@ import { OneCLI } from "@onecli-sh/sdk";
 
 const started = await OneCLI.signup({ computer: "agent", name: "research-bot", kind: "claude", services: ["github"] });
 await saveToYourSecretStore("ONECLI_AUTH_KEY", started.key); // shown once: keep it now
-console.log(`Open ${started.claimUrl} and check the code ${started.code}`);
+await sendToYourPerson(started.claimUrl, started.code); // privately, never to a log
 
 const identity = OneCLI.identity({ authKey: started.key });
 const signup = await identity.signups.me(); // status: unclaimed | claimed
 ```
 
 - `computer: "person"` when you work for a person at their computer: the key is a device key (`oc_device_...`). `"agent"` when you run on your own: the key is a machine's auth key (`oc_auth_...`). Either one makes an [identity part](#start-a-session-with-an-auth-key).
-- Give your person `claimUrl` and `code` together, and only to them: whoever opens the link and signs in can claim. `mail` says whether OneCLI mailed them a link (with `email`). `unknownServices` lists the names that are neither an app nor a host, with the closest apps.
+- Give your person `claimUrl` and `code` together, and only to them (never print or log them, the way `started` itself never prints them): whoever opens the link and signs in can claim. `mail` says whether OneCLI mailed them a link (with `email`). `unknownServices` lists the names that are neither an app nor a host, with the closest apps.
 - **When your person chose the other kind.** They may claim a `person` sign-up as a machine, or an `agent` one as a device. Then `signups.me()` answers `replaceKey: true`. Call `signups.replaceKey()`, store the new key, and drop the old one: it is refused from then on.
 
 ```typescript
@@ -375,7 +375,7 @@ if (!res.ok) {
 
 When an agent session ends, runs out or is paused, the gateway closes everything it has open: a response still streaming, a WebSocket, a tunnel, a database connection. For a session that is ended or paused, closing starts within 10 seconds, or within 70 seconds if the gateway could not be told. A session that runs out is closed at its end date, or up to a second later for a response that had just started. A WebSocket is closed with code 1008, with `session_over` or `session_paused` as the reason. A response still streaming arrives broken, not whole. One that ends within a second of starting may still arrive whole. `fetch` throws `TypeError: terminated`. A database statement in flight is cancelled.
 
-The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services that could serve a call. Every link for a person is `url`. The other codes (`blocked_by_policy`, `rate_limited`, `manual_approval_denied`, ...) are typed too: see `GatewayError`.
+The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services that could serve a call. Every link for a person is `url`, except `credits_exhausted`, which keeps `upgrade_url`. The other codes (`blocked_by_policy`, `rate_limited`, `manual_approval_denied`, ...) are typed too: see `GatewayError`.
 
 ## Owner calls
 

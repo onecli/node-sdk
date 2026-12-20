@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OneCLI, TOKEN_PREFIXES, type OneCLIAgentSession, type OneCLIIdentity } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
+import { startedSignup } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
@@ -34,7 +35,7 @@ const BODY = {
 };
 
 /** A started sign-up, with its key. */
-const STARTED = { ...BODY, claimUrl: "https://app.test/claim/s1", code: "KTRM-DQWX", key: AUTH_KEY };
+const STARTED = startedSignup({ key: AUTH_KEY });
 
 /** The answer each call gets. */
 const answerFor = (call: RecordedCall): Response => {

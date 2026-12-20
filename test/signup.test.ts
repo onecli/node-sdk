@@ -68,8 +68,15 @@ describe("OneCLI.signup", () => {
     for (const shown of [JSON.stringify(started), inspect(started), String(started), JSON.stringify({ ...started })]) {
       expect(shown).not.toContain(KEY);
       expect(shown).not.toContain("ct_1");
+      expect(shown).not.toContain("KTRM-DQWX");
     }
-    expect(JSON.parse(JSON.stringify(started))).toMatchObject({ id: "sgn_1", key: "[redacted]", claimUrl: "[redacted]" });
+    expect(JSON.parse(JSON.stringify(started))).toMatchObject({
+      id: "sgn_1",
+      key: "[redacted]",
+      claimUrl: "[redacted]",
+      code: "[redacted]",
+    });
+    expect(started.code).toBe("KTRM-DQWX");
   });
 
   it("refuses a computer that is neither person nor agent, before any call", async () => {
@@ -77,6 +84,32 @@ describe("OneCLI.signup", () => {
     // @ts-expect-error a caller with no type checker
     await expect(OneCLI.signup({ name: "x" }, { url: URL_ })).rejects.toThrow('computer must be "person" or "agent"');
     expect(calls).toEqual([]);
+  });
+
+  it.each([undefined, null, "agent"])("refuses %s as input with an SDK error, before any call", async (input) => {
+    const calls = recordFetch();
+    // @ts-expect-error a caller with no type checker
+    const error = await caught(OneCLI.signup(input, { url: URL_ }));
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(String(error)).toContain("input must be an object");
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses services given as one string, before any call", async () => {
+    const calls = recordFetch();
+    // @ts-expect-error a caller with no type checker
+    await expect(OneCLI.signup({ computer: "agent", services: "github" }, { url: URL_ })).rejects.toThrow(
+      "services must be a list of names",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["claimUrl", "code", "mail"] as const)("refuses an answer with a key but no %s, and says the call ran", async (field) => {
+    const { [field]: _dropped, ...partial } = startedSignup();
+    recordFetch(() => jsonAnswer(201, partial));
+    const error = await caught(OneCLI.signup({ computer: "agent" }, { url: URL_ }));
+    expect(error).toBeInstanceOf(OneCLIError);
+    expect(String(error)).toContain("may have run");
   });
 
   it("is sent once on a 503: a second send could start a second account", async () => {
