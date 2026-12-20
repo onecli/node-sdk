@@ -5,6 +5,7 @@ import type {
   IdentitySelf,
   Machine,
   StartedAgentSession,
+  StartedSignupAnswer,
 } from "../../src/index.js";
 
 /** A machine's auth key for tests, made from parts so no key-shaped text is in a file. */
@@ -57,7 +58,7 @@ export const machine = (change: Partial<Machine> = {}): Machine => ({
   lastUsedAt: null,
   authKeyCount: 1,
   liveSessionCount: 0,
-  createdBy: { person: "Dana", keyName: null },
+  createdBy: { person: "Dana", keyName: null, left: false },
   canChange: true,
   ...change,
 });
@@ -67,7 +68,7 @@ export const authKey = (change: Partial<AuthKey> = {}): AuthKey => ({
   id: "ak_1",
   name: "runner",
   createdAt: "2026-12-07T12:00:00.000Z",
-  expiresAt: "2027-03-07T12:00:00.000Z",
+  expiresAt: null,
   lastUsedAt: null,
   ...change,
 });
@@ -77,6 +78,31 @@ export const identitySelf = (change: Partial<IdentitySelf> = {}): IdentitySelf =
   identity: { id: "idn_1", kind: "machine", name: "nightly-ci", vaultId: "vlt_1" },
   organization: { id: "org_1", name: "Acme", slug: "acme" },
   key: { id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z" },
+  ...change,
+});
+
+/** What `POST /v2/signups` answers for `computer: "agent"`, with its key. */
+export const startedSignup = (change: Partial<StartedSignupAnswer> = {}): StartedSignupAnswer => ({
+  id: "sgn_1",
+  status: "unclaimed",
+  computer: "agent",
+  claimedAs: null,
+  replaceKey: false,
+  identity: { id: "idn_1", kind: "machine", name: "research-bot" },
+  expiresAt: "2026-12-27T12:00:00.000Z",
+  openedAt: null,
+  claimedAt: null,
+  claimedBy: null,
+  email: null,
+  manages: false,
+  organizationId: "org_1",
+  vaultId: "vlt_1",
+  services: [{ name: "github", kind: "app", state: "asked" }],
+  key: authKeyOf("signup0123456789"),
+  claimUrl: "https://app.test/claim/sgn_1#ct_1",
+  code: "KTRM-DQWX",
+  unknownServices: [],
+  mail: "none",
   ...change,
 });
 

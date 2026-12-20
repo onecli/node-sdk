@@ -350,7 +350,7 @@ run("live: the owner part and a session's own part", () => {
       expect(made).toMatchObject({ vaultId: vault.id, paused: false, authKeyCount: 0 });
       expect((await oc.machines.list(vault.id)).data.map((i) => i.id)).toEqual([made.id]);
 
-      const authKey = await oc.authKeys.create(made.id, { name: `${tag}-key`, expiresInDays: 1 });
+      const authKey = await oc.authKeys.create(made.id, { name: `${tag}-key` });
       expect(authKey).toBeInstanceOf(CreatedAuthKey);
       expect(JSON.stringify(authKey)).not.toContain(authKey.key);
       // The list never shows the key itself.
@@ -428,7 +428,7 @@ runIdentity("live: the identity part, with a machine's auth key", () => {
     expect(me.identity).toMatchObject({ kind: "machine" });
     expect(typeof me.identity.vaultId).toBe("string");
     expect(typeof me.organization.id).toBe("string");
-    expect(Date.parse(me.key.expiresAt)).toBeGreaterThan(Date.now());
+    if (me.key.expiresAt !== null) expect(Date.parse(me.key.expiresAt)).toBeGreaterThan(Date.now());
     expect(JSON.stringify(me)).not.toContain(liveAuthKey);
   });
 

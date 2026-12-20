@@ -52,11 +52,11 @@ describe("parseGatewayError", () => {
       message: "The vault has a Gmail service, but this agent session does not include it.",
       provider: "gmail",
       service_id: "svc_1",
-      manage_url: `${DASH}/v/v1?session=s1`,
+      url: `${DASH}/v/v1?session=s1`,
     });
     if (parsed?.error === "not_in_session") {
       expect(parsed.service_id).toBe("svc_1");
-      expect(parsed.manage_url).toContain("?session=s1");
+      expect(parsed.url).toContain("?session=s1");
     } else {
       expect.unreachable("expected not_in_session");
     }
@@ -68,12 +68,12 @@ describe("parseGatewayError", () => {
       message: "Resend is not in this agent session's vault.",
       provider: "resend",
       hostname: "api.resend.com",
-      connect_url: `${DASH}/v/v1?add=resend`,
+      url: `${DASH}/v/v1?add=resend`,
     });
     if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
     expect(parsed.provider).toBe("resend");
-    expect(parsed.connect_url).toBe(`${DASH}/v/v1?add=resend`);
-    expect(parsed.secret_url).toBeUndefined();
+    expect(parsed.url).toBe(`${DASH}/v/v1?add=resend`);
+    expect(parsed.path).toBeUndefined();
   });
 
   it("narrows no_service for any other host: the host and the new key link", () => {
@@ -82,11 +82,11 @@ describe("parseGatewayError", () => {
       message: "Nothing in this agent session's vault serves api.example.com.",
       hostname: "api.example.com",
       path: "/v1/charges",
-      secret_url: `${DASH}/v/v1?add=api%2Eexample%2Ecom`,
+      url: `${DASH}/v/v1?add=api%2Eexample%2Ecom`,
     });
     if (parsed?.error !== "no_service") expect.unreachable("expected no_service");
     expect(parsed.hostname).toBe("api.example.com");
-    expect(parsed.secret_url).toContain("?add=");
+    expect(parsed.url).toContain("?add=");
     expect(parsed.provider).toBeUndefined();
   });
 
@@ -110,7 +110,7 @@ describe("parseGatewayError", () => {
       rule_name: "No deletes",
       method: "DELETE",
       path: "/gmail/v1/users/me/messages/abc",
-      dashboard_url: `${DASH}/v/v1?session=s1`,
+      url: `${DASH}/v/v1?session=s1`,
     });
     expect(named?.error).toBe("blocked_by_policy");
 
@@ -120,7 +120,7 @@ describe("parseGatewayError", () => {
       method: "POST",
       host: "api.stripe.com",
       path: "/v1/charges",
-      dashboard_url: `${DASH}/v/v1?session=s1`,
+      url: `${DASH}/v/v1?session=s1`,
     });
     expect(unnamed?.error).toBe("blocked_by_default_policy");
   });
@@ -158,7 +158,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       message: `Resend is in this agent session, but this vault is set to never give it to agents, so the call went out without it. Only your person can change that: ${DASH}/v/v1?service=svc_1`,
       provider: "resend",
       service_id: "svc_1",
-      manage_url: `${DASH}/v/v1?service=svc_1`,
+      url: `${DASH}/v/v1?service=svc_1`,
     });
     if (parsed?.error !== "permission_never") {
       expect.unreachable("expected permission_never");
@@ -173,7 +173,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
         message: `Resend is in this agent session, but what agents may do with it is not set. Ask your person to set it: ${DASH}/v/v1?service=svc_1`,
         provider: "resend",
         service_id: "svc_1",
-        manage_url: `${DASH}/v/v1?service=svc_1`,
+        url: `${DASH}/v/v1?service=svc_1`,
       }),
     );
     const parsed = parseGatewayError(body);
@@ -181,7 +181,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       expect.unreachable("expected permission_not_set");
     }
     expect(parsed.service_id).toBe("svc_1");
-    expect(parsed.manage_url).toBe(`${DASH}/v/v1?service=svc_1`);
+    expect(parsed.url).toBe(`${DASH}/v/v1?service=svc_1`);
   });
 
   it("narrows credential_unavailable (an unreadable key on a host with no app)", () => {
@@ -193,14 +193,14 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
           `so the request was sent without it. Ask the user to enter the key again: ${DASH}/v/v1?service=svc_1`,
         provider: "api.example.com",
         service_id: "svc_1",
-        manage_url: `${DASH}/v/v1?service=svc_1`,
+        url: `${DASH}/v/v1?service=svc_1`,
       }),
     );
     const parsed = parseGatewayError(body);
     if (parsed?.error !== "credential_unavailable") {
       expect.unreachable("expected credential_unavailable");
     }
-    expect(parsed.manage_url).toBe(`${DASH}/v/v1?service=svc_1`);
+    expect(parsed.url).toBe(`${DASH}/v/v1?service=svc_1`);
     expect(parsed.service_id).toBe("svc_1");
     expect(parsed.provider).toBe("api.example.com");
   });
@@ -219,7 +219,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       message: "The Gmail service (Work) has expired and must be reconnected.",
       provider: "gmail",
       service_id: "svc_1",
-      connect_url: `${DASH}/v/v1?reconnect=svc_1`,
+      url: `${DASH}/v/v1?reconnect=svc_1`,
     },
     {
       error: "github_org_access_required",
@@ -227,7 +227,7 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       provider: "github",
       org: "acme",
       reason: "approval_required",
-      connect_url: `${DASH}/v/v1?add=github&org_access=acme`,
+      url: `${DASH}/v/v1?add=github&org_access=acme`,
     },
     {
       error: "cleartext_refused",

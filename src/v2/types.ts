@@ -213,17 +213,24 @@ export interface ListAgentSessionsOptions extends PageOptions {
   /** Only the sessions this identity started, by its id. One you cannot reach answers 404. */
   identity?: string;
 }
+
+// Sign-ups
 /**
- * What an agent session request says about the agent. These are words only:
- * the person who approves it picks the vault, the services and the end.
+ * What `OneCLI.signup` takes. `computer` is required: `person` when you work
+ * for a person at their computer (the key is a device key), `agent` when you
+ * run on your own (the key is a machine's auth key).
  */
-export type RequestSessionInput = Pick<AgentSessionLabels, "name" | "runtime" | "kind"> & {
-  /**
-   * The folder in the sandbox where the setup command puts the certificate
-   * files. Default `/tmp/onecli`. An absolute path.
-   */
-  home?: string;
-};
+export type SignupInput = S["StartSignup"];
+/** The server's answer to a sign-up, key included. `OneCLI.signup` answers it as a `StartedSignup`. */
+export type StartedSignupAnswer = S["StartedSignup"];
+/** A sign-up as its own key reads it. */
+export type Signup = S["Signup"];
+/** One service a sign-up asked for, asked or connected. */
+export type SignupService = S["SignupService"];
+/** A service name a sign-up gave that is neither an app of the catalogue nor a host. */
+export type SignupUnknownService = S["SignupUnknownService"];
+/** What a sign-up's key belongs to now: a `device` or a `machine`. */
+export type SignupIdentity = Signup["identity"];
 
 // Approvals
 export type Approval = S["Approval"];
@@ -294,3 +301,15 @@ export type OwnService = S["AgentSessionOwnService"];
 export type SessionCheck = S["AgentSessionCheck"];
 export type SessionCheckUnknown = S["AgentSessionCheckUnknown"];
 export type SessionCheckDecision = SessionCheck["decision"] | SessionCheckUnknown["decision"];
+/** The app a check is for, when known. */
+export type SessionCheckApp = NonNullable<SessionCheck["app"]>;
+/** What `requestService` answers: ready, or the one line to send your person. */
+export interface ServiceRequest {
+  /** true: the session may use it now (a call may still wait on a person's approval). */
+  ready: boolean;
+  /** The link your person opens to add it. null: nothing for a person to do, or the server could not tell. */
+  url: string | null;
+  app: SessionCheckApp | null;
+  /** `Tap to add <app>: <url>` when not ready and there is a link. Send it to your person as it is. null otherwise. */
+  line: string | null;
+}

@@ -13,8 +13,6 @@ export const TOKEN_PREFIXES = {
   device: "oc_device_",
   /** An agent session's token. */
   session: "oc_agent_",
-  /** The token an agent session request is read with. */
-  poll: "oc_poll_",
   /** A directory sync token. */
   directorySync: "oc_scim_",
 } as const;

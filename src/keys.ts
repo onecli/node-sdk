@@ -30,7 +30,7 @@ export const assertOwnerKey = (key: string): void => {
       "This is a machine's auth key. Use OneCLI.identity() for the identity part. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );
   }
-  if (kind === "poll" || kind === "directorySync") {
+  if (kind === "directorySync") {
     throw new OneCLIError(
       "This token is not a key. new OneCLI({ key }) needs a managing key (oc_key_...).",
     );

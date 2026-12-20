@@ -1,4 +1,3 @@
-import { startSessionRequest, type AgentSessionRequest } from "./agent-session-request.js";
 import { checkHome, DEFAULT_HOME } from "./session-env.js";
 import { OneCLIApiError, OneCLIError } from "./errors.js";
 import {
@@ -27,6 +26,7 @@ import {
 } from "./owner.js";
 import { DEFAULT_MAX_RETRIES } from "./retry.js";
 import { endOwnSession, SandboxSession } from "./sandbox-session.js";
+import { Signups, startSignup, type StartedSignup } from "./signup.js";
 import type {
   SessionCheck,
   SessionCheckUnknown,
@@ -37,7 +37,8 @@ import type {
   IdentityStartAgentSessionInput,
   Page,
   PageOptions,
-  RequestSessionInput,
+  ServiceRequest,
+  SignupInput,
 } from "./v2/types.js";
 
 /** Options every part takes for how its calls are sent. */
@@ -100,6 +101,17 @@ export interface SandboxOptions extends RequestOptions {
   home?: string;
 }
 
+/** Options of `OneCLI.signup`: no key, and the API's address. */
+export interface SignupOptions extends TransportOptions {
+  /** API base URL. Falls back to `ONECLI_URL`, `ONECLI_API_HOST`, then `https://api.onecli.sh`. */
+  url?: string;
+}
+
+/** What `OneCLIAgentSession#check({ service })` asks about: an app id of the catalogue (`gmail`) or a host (`api.stripe.com`). */
+export interface CheckServiceTarget {
+  service: string;
+}
+
 /** Options of `OneCLIAgentSession#check`. */
 export interface CheckOptions extends RequestOptions {
   /**
@@ -110,6 +122,26 @@ export interface CheckOptions extends RequestOptions {
    */
   serviceId?: string;
 }
+
+const checkCallBody = (method: string, url: unknown, options: CheckOptions | undefined): object => {
+  if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
+  if (typeof url !== "string" || !/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
+    throw new OneCLIError("check: the url must be a full http or https address.");
+  }
+  const serviceId = options?.serviceId;
+  if (serviceId !== undefined && (typeof serviceId !== "string" || serviceId.length === 0 || serviceId.length > 64)) {
+    throw new OneCLIError("check: serviceId must be a service's id, from 1 to 64 characters.");
+  }
+  return { method: method.toUpperCase(), url, ...(serviceId === undefined ? {} : { serviceId }) };
+};
+
+const checkServiceBody = (target: CheckServiceTarget): object => {
+  const service: unknown = target?.service;
+  if (typeof service !== "string" || service.length === 0 || service.length > 253) {
+    throw new OneCLIError("check: service must be an app id or a host, from 1 to 253 characters.");
+  }
+  return { service };
+};
 
 const settingsOf = (options: TransportOptions): HttpSettings => ({
   timeout: options.timeout ?? DEFAULT_TIMEOUT,
@@ -175,7 +207,7 @@ export class OneCLIAgentSession {
   /**
    * One page of the services this session was given (`onecli services`).
    * Never a value. A service of the vault that the session was not given is
-   * not listed: ask for it with `request`.
+   * not listed: ask for it with `requestService`.
    */
   services = (page: PageOptions = {}, options?: RequestOptions): Promise<Page<OwnService>> =>
     this.#http.json({ method: "GET", path: "/v2/agent-sessions/me/services", query: { ...page }, options });
@@ -188,34 +220,50 @@ export class OneCLIAgentSession {
    * Ask what would happen to one call, without sending it (`onecli check`).
    * When the server cannot tell (503), the answer is `decision: "unknown"`.
    * A `no_service` answer whose `code` is `not_in_session` names a service
-   * of the vault in `service`: `request({ service: answer.service.id })`
-   * asks for it. With `code: "permission_not_set"` or `"permission_never"`
-   * the session has the service, and only a person can change what agents
-   * may do with it. `serviceId` asks about one service, as the call's
-   * `x-onecli-service-id` header would pick it.
+   * of the vault in `service`. With `code: "permission_not_set"` or
+   * `"permission_never"` the session has the service, and only a person can
+   * change what agents may do with it. `url` is the link that person opens
+   * to fix it, and `app` the app the call is for. `serviceId` asks about one
+   * service, as the call's `x-onecli-service-id` header would pick it.
+   *
+   * `check({ service })` asks about an app id of the catalogue (`gmail`) or
+   * a host (`api.stripe.com`) instead of one call.
    */
-  check = async (method: string, url: string, options?: CheckOptions): Promise<SessionCheck | SessionCheckUnknown> => {
-    if (!/^[A-Za-z]{1,16}$/.test(method)) throw new OneCLIError("check: the method must be letters only, like GET.");
-    if (!/^https?:\/\/[^\s/?#]+/i.test(url) || url.length > 8192) {
-      throw new OneCLIError("check: the url must be a full http or https address.");
-    }
-    const serviceId = options?.serviceId;
-    if (serviceId !== undefined && (typeof serviceId !== "string" || serviceId.length === 0 || serviceId.length > 64)) {
-      throw new OneCLIError("check: serviceId must be a service's id, from 1 to 64 characters.");
-    }
+  check: {
+    (method: string, url: string, options?: CheckOptions): Promise<SessionCheck | SessionCheckUnknown>;
+    (target: CheckServiceTarget, options?: RequestOptions): Promise<SessionCheck | SessionCheckUnknown>;
+  } = async (
+    first: string | CheckServiceTarget,
+    second?: string | RequestOptions,
+    third?: CheckOptions,
+  ): Promise<SessionCheck | SessionCheckUnknown> => {
+    const body = typeof first === "string" ? checkCallBody(first, second, third) : checkServiceBody(first);
+    const options = typeof first === "string" ? third : (second as RequestOptions | undefined);
     try {
-      return await this.#http.json<SessionCheck>({
-        method: "POST",
-        path: "/v2/agent-sessions/me/check",
-        body: { method: method.toUpperCase(), url, ...(serviceId === undefined ? {} : { serviceId }) },
-        options,
-      });
+      return await this.#http.json<SessionCheck>({ method: "POST", path: "/v2/agent-sessions/me/check", body, options });
     } catch (error) {
       if (error instanceof OneCLIApiError && error.statusCode === 503) {
         return { decision: "unknown", reason: error.reason };
       }
       throw error;
     }
+  };
+
+  /**
+   * Ask for a service by its app id (`gmail`) or host (`api.stripe.com`)
+   * (`onecli request`). Answers `ready: true` when the session may use it.
+   * Otherwise `line` is the one line to send your person, such as
+   * `Tap to add Gmail: <url>`: they open it, add the app, and the same
+   * calls work. Nothing waits here: ask again after they did.
+   */
+  requestService = async (name: string, options?: RequestOptions): Promise<ServiceRequest> => {
+    const answer = await this.check({ service: name }, options);
+    if (answer.decision === "unknown") return { ready: false, url: null, app: null, line: null };
+    const ready = answer.decision === "allowed" || answer.decision === "needs_approval";
+    const url = answer.url ?? null;
+    const app = answer.app ?? null;
+    const line = !ready && url !== null ? `Tap to add ${app?.name ?? name}: ${url}` : null;
+    return { ready, url, app, line };
   };
 
   /**
@@ -257,6 +305,8 @@ export class OneCLIIdentity {
   readonly vaults: VaultReads;
   readonly services: ServiceReads;
   readonly agentSessions: AgentSessions<IdentityStartAgentSessionInput>;
+  /** The sign-up this key came from, when it came from `OneCLI.signup`. */
+  readonly signups: Signups;
 
   constructor(options: OneCLIIdentityOptions = {}) {
     const authKey = options.authKey ?? env("ONECLI_AUTH_KEY") ?? "";
@@ -266,6 +316,7 @@ export class OneCLIIdentity {
     this.vaults = new VaultReads(this.#http);
     this.services = new ServiceReads(this.#http);
     this.agentSessions = new AgentSessions(this.#http, { vaultOptional: true });
+    this.signups = new Signups(this.#http);
   }
 
   /**
@@ -323,25 +374,22 @@ export class OneCLI {
     new OneCLIAgentSession(options);
 
   /**
-   * Ask a person for an agent session, with no key and no token: the way
-   * `onecli connect` does. Show your person `verificationUrl` and
-   * `userCode`. They sign in, check that the page shows the code (or type
-   * it, if they opened the page without the link), pick a vault, its
-   * services and an end, and approve, and `wait()` answers the session with
-   * its token, once. Nothing here decides what the session may use: the
-   * person does.
+   * Sign up as an agent, with no key and no person at hand (`onecli
+   * signup`). Makes an unclaimed account your key works in now. Give your
+   * person `claimUrl` and `code`: when they claim, the same key works in
+   * their organization. Store `key` at once: it is shown once.
+   *
+   * `computer: "person"` gives a device key (`oc_device_...`), `"agent"` a
+   * machine's auth key (`oc_auth_...`). Your person may choose the other
+   * kind: then `signups.me()` says `replaceKey: true`, and
+   * `signups.replaceKey()` gives the new key.
    *
    * Sent once, or again only when the server was too busy to start it (429):
-   * a second try could start a second request.
+   * a second try could start a second account.
    */
-  static requestSession = async (
-    input: RequestSessionInput = {},
-    options: Omit<OneCLIAgentSessionOptions, "token"> = {},
-  ): Promise<AgentSessionRequest> => {
-    const sandboxHome = checkHome(input.home ?? DEFAULT_HOME);
+  static signup = (input: SignupInput, options: SignupOptions = {}): Promise<StartedSignup> => {
     const url = options.url ?? env("ONECLI_URL") ?? env("ONECLI_API_HOST") ?? DEFAULT_URL;
-    const labels = { name: input.name, runtime: input.runtime, kind: input.kind };
-    return startSessionRequest(new Http(url, "", settingsOf(options)), labels, sandboxHome);
+    return startSignup(new Http(url, "", settingsOf(options)), input);
   };
 
   /**

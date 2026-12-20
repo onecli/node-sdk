@@ -145,19 +145,13 @@ describe("authKeys", () => {
     ]);
   });
 
-  it("create answers the key once, with its end date as the server set it", async () => {
+  it("create answers the key once, with no end date", async () => {
     const calls = recordFetch(() => jsonAnswer(201, created));
-    const made = await owner().authKeys.create("idn_1", { name: "runner", expiresInDays: 30 });
+    const made = await owner().authKeys.create("idn_1", { name: "runner" });
     expect(made).toBeInstanceOf(CreatedAuthKey);
     expect(made.key).toBe(AUTH_KEY);
-    expect(made).toMatchObject({ id: "ak_1", name: "runner", expiresAt: "2027-03-07T12:00:00.000Z", lastUsedAt: null });
+    expect(made).toMatchObject({ id: "ak_1", name: "runner", expiresAt: null, lastUsedAt: null });
     expect(calls.map(line)).toEqual(["POST /v2/machines/idn_1/auth-keys"]);
-    expect(calls[0]?.body).toEqual({ name: "runner", expiresInDays: 30 });
-  });
-
-  it("create sends the body as given: with no expiresInDays the server gives 90 days", async () => {
-    const calls = recordFetch(() => jsonAnswer(201, created));
-    await owner().authKeys.create("idn_1", { name: "runner" });
     expect(calls[0]?.body).toEqual({ name: "runner" });
   });
 
@@ -287,7 +281,7 @@ describe("the identity part", () => {
 
   it("has the reads and the sessions, and nothing that manages", () => {
     const id = identityPart();
-    expect(Object.keys(id).sort()).toEqual(["agentSessions", "me", "services", "toJSON", "vaults"]);
+    expect(Object.keys(id).sort()).toEqual(["agentSessions", "me", "services", "signups", "toJSON", "vaults"]);
     expect(Object.keys(id.vaults).sort()).toEqual(["get", "getByName", "iterate", "iterateSources", "list", "sources"]);
     expect(Object.keys(id.services).sort()).toEqual(["iterate", "list"]);
   });

@@ -13,8 +13,8 @@ export class CreatedAuthKey {
   readonly id: string;
   readonly name: string;
   readonly createdAt: string;
-  /** When the key stops working. An auth key always ends. */
-  readonly expiresAt: string;
+  /** When the key stops working. null: no end, but it stops by itself after 90 days unused. */
+  readonly expiresAt: string | null;
   readonly lastUsedAt: string | null;
 
   readonly #key: string;

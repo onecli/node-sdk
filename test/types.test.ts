@@ -6,7 +6,6 @@ import type {
   OwnService,
   AgentSession,
   AgentSessionDetails,
-  AgentSessionRequest,
   AgentSessionService,
   AgentSessionStatus,
   AgentSessionSummary,
@@ -29,7 +28,13 @@ import type {
   Services,
   VaultReads,
   Vaults,
-  RequestSessionInput,
+  ServiceRequest,
+  SessionCheck,
+  SessionCheckUnknown,
+  Signup,
+  SignupInput,
+  SignupKey,
+  StartedSignup,
   SandboxSession,
   Service,
   ServiceKind,
@@ -165,26 +170,36 @@ export const shapes = async (onecli: OneCLI, signal: AbortSignal): Promise<void>
 };
 
 export const sessionShapes = async (
-  requestSession: typeof OneCLI.requestSession,
+  signup: typeof OneCLI.signup,
   me: OneCLIAgentSession,
-  request: AgentSessionRequest,
+  identity: OneCLIIdentity,
   signal: AbortSignal,
 ): Promise<void> => {
-  // A request says what the agent is. The person picks the vault and the services.
-  const words: RequestSessionInput = { name: "bot", runtime: "linux", kind: "claude", home: "/tmp/x" };
-  const none: RequestSessionInput = {};
-  // @ts-expect-error the person who approves picks the vault, not the request
-  const withVault: RequestSessionInput = { vaultId: "v1" };
-  // @ts-expect-error the person who approves picks the services, not the request
-  const withServices: RequestSessionInput = { services: "all" };
-  void [words, none, withVault, withServices];
+  // A sign-up says what the agent is, and whose computer it runs on.
+  const words: SignupInput = { computer: "agent", name: "bot", kind: "claude", services: ["github"], email: "a@b.c" };
+  // @ts-expect-error computer is required
+  const none: SignupInput = {};
+  // @ts-expect-error a sign-up picks no vault: it gets one
+  const withVault: SignupInput = { computer: "person", vaultId: "v1" };
+  void [words, none, withVault];
 
-  expectTypeOf(requestSession(words, { url: "https://api.test", timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<AgentSessionRequest>();
-  expectTypeOf(requestSession()).resolves.toEqualTypeOf<AgentSessionRequest>();
-  // @ts-expect-error a request takes no token: it is how an agent gets one
-  void requestSession({}, { token: "x" });
-  expectTypeOf(request.wait({ signal })).resolves.toEqualTypeOf<AgentSession>();
-  expectTypeOf(request.wait()).resolves.toEqualTypeOf<AgentSession>();
+  expectTypeOf(signup(words, { url: "https://api.test", timeout: 5000, maxRetries: 0 })).resolves.toEqualTypeOf<StartedSignup>();
+  // @ts-expect-error a sign-up takes no key: it is how an agent gets one
+  void signup(words, { key: "x" });
+  expectTypeOf<StartedSignup["key"]>().toEqualTypeOf<string>();
+  expectTypeOf<StartedSignup["claimUrl"]>().toEqualTypeOf<string>();
+  expectTypeOf(identity.signups.me({ signal })).resolves.toEqualTypeOf<Signup>();
+  expectTypeOf<Signup["replaceKey"]>().toEqualTypeOf<boolean>();
+  expectTypeOf<Signup["claimedAs"]>().toEqualTypeOf<"device" | "machine" | null>();
+  expectTypeOf(identity.signups.replaceKey()).resolves.toEqualTypeOf<SignupKey>();
+  expectTypeOf<SignupKey["key"]>().toEqualTypeOf<string>();
+
+  expectTypeOf(me.requestService("gmail", { signal })).resolves.toEqualTypeOf<ServiceRequest>();
+  expectTypeOf(me.check({ service: "gmail" })).resolves.toEqualTypeOf<SessionCheck | SessionCheckUnknown>();
+  expectTypeOf(me.check("GET", "https://api.example.com", { serviceId: "s1" })).resolves.toEqualTypeOf<SessionCheck | SessionCheckUnknown>();
+  // @ts-expect-error a service check takes no serviceId
+  void me.check({ service: "gmail" }, { serviceId: "s1" });
+  expectTypeOf<SessionCheck["url"]>().toEqualTypeOf<string | null>();
   expectTypeOf(me.sandbox({ home: "/tmp/x", signal, timeout: 5000, maxRetries: 1 })).resolves.toEqualTypeOf<SandboxSession>();
   expectTypeOf(me.sandbox()).resolves.toEqualTypeOf<SandboxSession>();
   expectTypeOf(me.services({ limit: 5 })).resolves.toEqualTypeOf<Page<OwnService>>();
@@ -255,7 +270,7 @@ export const identityShapes = async (identity: OneCLIIdentity, onecli: OneCLI, s
   // @ts-expect-error identities is gone: it is machines
   void onecli.identities;
   expectTypeOf(onecli.authKeys.list("d1")).resolves.toEqualTypeOf<Page<AuthKey>>();
-  expectTypeOf(onecli.authKeys.create("d1", { name: "runner", expiresInDays: 30 })).resolves.toEqualTypeOf<CreatedAuthKey>();
+  expectTypeOf(onecli.authKeys.create("d1", { name: "runner" })).resolves.toEqualTypeOf<CreatedAuthKey>();
   // @ts-expect-error authKeys.create is sent once: it takes no idempotencyKey
   void onecli.authKeys.create("d1", { name: "runner" }, { idempotencyKey: "k" });
   expectTypeOf(onecli.authKeys.revoke("d1", "k1", { endSessions: true, signal })).resolves.toEqualTypeOf<void>();
@@ -280,7 +295,9 @@ describe("the types", () => {
   it("keep an auth key out of plain data, and name what started a session", () => {
     expectTypeOf<AuthKey>().not.toHaveProperty("key");
     expectTypeOf<CreatedAuthKey["key"]>().toEqualTypeOf<string>();
-    expectTypeOf<CreatedAuthKey["expiresAt"]>().toEqualTypeOf<string>();
+    expectTypeOf<CreatedAuthKey["expiresAt"]>().toEqualTypeOf<string | null>();
+    // @ts-expect-error an auth key takes no end date
+    void ({ name: "runner", expiresInDays: 30 } satisfies AuthKeyInput);
     expectTypeOf<IdentitySelf["key"]>().not.toHaveProperty("key");
     expectTypeOf<IdentityKind>().toEqualTypeOf<"machine" | "device">();
     expectTypeOf<Machine["canChange"]>().toEqualTypeOf<boolean>();
@@ -329,9 +346,6 @@ describe("the types", () => {
     expectTypeOf<SandboxSession["expiresAt"]>().toEqualTypeOf<string | null>();
     expectTypeOf<SandboxSession["end"]>().toEqualTypeOf<() => Promise<void>>();
     expectTypeOf<SandboxSession>().not.toExtend<AsyncDisposable>();
-    expectTypeOf<AgentSessionRequest>().not.toHaveProperty("pollToken");
-    expectTypeOf<AgentSessionRequest["userCode"]>().toEqualTypeOf<string>();
-    expectTypeOf<AgentSessionRequest["interval"]>().toEqualTypeOf<number>();
   });
 
   it("keep a vault's kinds of service apart from what a session may hold", () => {

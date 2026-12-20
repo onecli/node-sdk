@@ -1,7 +1,6 @@
 /// <reference lib="esnext.disposable" />
 /**
- * The agent session `agentSessions.create` and `AgentSessionRequest#wait`
- * answer: the server's answer, plus everything a sandbox needs to use it and
+ * The agent session `agentSessions.create` answers: the server's answer, plus everything a sandbox needs to use it and
  * one call to end it.
  */
 import { SandboxSession, type SandboxSessionContext } from "./sandbox-session.js";
