@@ -25,6 +25,7 @@ const checkAnswer = (change: Record<string, unknown> = {}): unknown => ({
   code: null,
   url: "https://app.test/v/v1?add=gmail",
   app: { id: "gmail", name: "Gmail" },
+  approveUrl: null,
   ...change,
 });
 

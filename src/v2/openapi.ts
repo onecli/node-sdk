@@ -491,6 +491,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/agent-sessions/me/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your calls that wait for approval, as an agent session
+         * @description The calls of the calling session that the gateway holds right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path and when it was held and runs out. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Your waiting calls. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentSessionHeldCallList"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The session stopped between the check of its token and this read. It is over: do not ask again. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description A machine started this agent session. The gateway is asked in a person's name, and here there is none. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway did not answer. Try again. Never read this as nothing waiting. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/agent-sessions/me/check": {
         parameters: {
             query?: never;
@@ -9187,6 +9289,11 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Activity: {
+            /**
+             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it) or expired (nobody answered in time). null: the request was not held, it still waits, or how it ended is not known. Never who answered.
+             * @enum {string|null}
+             */
+            approval: "approved" | "denied" | "expired" | null;
             /** @description ISO 8601. */
             createdAt: string;
             host: string;
@@ -9276,6 +9383,8 @@ export interface components {
                 id: string;
                 name: string;
             } | null;
+            /** @description With needs_approval: the page where a person approves or denies the call once you make it, the same address as approveUrl on GET /v2/agent-sessions/me. null for every other decision. */
+            approveUrl: string | null;
             /** @description The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code, or service_not_found when serviceId names none of your services for the call. null: none. */
             code: string | null;
             /**
@@ -9295,7 +9404,7 @@ export interface components {
             service: {
                 id: string;
             } | null;
-            /** @description The link a person opens to fix it: add the app or a key to the vault, add the service to this session, set its permission, or review the rule that blocks. The same link the call's own error carries. Show it to your person as it is. null: nothing is for a person to do. */
+            /** @description The link a person opens to fix it: add the app or a key to the vault, add the service to this session, set its permission, or review the rule that blocks. The same link the call's own error carries. Show it to your person as it is. null: nothing is for a person to fix. With needs_approval, approveUrl is where a person answers. */
             url: string | null;
         };
         AgentSessionCheckCall: {
@@ -9334,6 +9443,24 @@ export interface components {
              */
             scheme: "http" | "https";
         };
+        AgentSessionHeldCall: {
+            /** @description ISO 8601. When the gateway held the call. */
+            createdAt: string | null;
+            /** @description ISO 8601. After this the call is refused unanswered. */
+            expiresAt: string | null;
+            host: string;
+            id: string;
+            method: string;
+            /** @description The path you asked for, as you sent it. */
+            path: string;
+        };
+        AgentSessionHeldCallList: {
+            /** @description The page where a person approves or denies these calls, the same address as approveUrl on GET /v2/agent-sessions/me. Always there, also when nothing waits. */
+            approveUrl: string;
+            data: components["schemas"]["AgentSessionHeldCall"][];
+            /** @description Always null: the waiting calls come in one page. */
+            nextCursor: null;
+        };
         AgentSessionOwnService: {
             /** @description What you may do with the service: read, write, both, or nothing (empty). */
             allows: ("read" | "write")[];
@@ -9356,6 +9483,8 @@ export interface components {
             state: "working" | "needs_reconnecting";
         };
         AgentSessionSelf: {
+            /** @description The page where a person approves or denies a call of yours that the gateway holds. Show it to your person unchanged. It holds no credential and opens only for a signed-in person who can use the vault. */
+            approveUrl: string;
             /** @description ISO 8601. When this session stops by itself. null: it runs until someone ends it. */
             expiresAt: string | null;
             gateway: components["schemas"]["AgentSessionGateway"];
@@ -9502,7 +9631,7 @@ export interface components {
             request: {
                 /** @description One line for what the request does. */
                 action: string | null;
-                /** @description What the request would do, as rows to read before answering. Never a header, and never the body as it was sent. */
+                /** @description What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent. */
                 details: {
                     label: string;
                     text: string;

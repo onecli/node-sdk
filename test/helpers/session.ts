@@ -44,6 +44,7 @@ export const sessionSelf = (change: Partial<AgentSessionSelf> = {}): AgentSessio
   expiresAt: "2026-12-07T13:00:00.000Z",
   vault: { id: "vlt_1", name: "Production" },
   gateway: { address: "gw.test:443", scheme: "https" },
+  approveUrl: "https://app.test/o/org_1/v/vlt_1/approvals",
   ...change,
 });
 
