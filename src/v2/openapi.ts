@@ -127,551 +127,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v2/agent-session-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask a person to start an agent session
-         * @description For an agent with no token. Returns a code to show your person and a poll token to keep. Your person signs in at verificationUrl, checks that the page shows this code (or types it, if they opened the page without the link), picks the vault, the services and the end, and approves. Then poll. At most 60 an hour from one address.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["StartAgentSessionRequest"];
-                };
-            };
-            responses: {
-                /** @description The request, with its code and poll token shown once. */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["StartedAgentSessionRequest"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many requests from this address: 60 in an hour, or on the hosted service 60 calls in a minute with polls counted. The message says how long to wait, and so does Retry-After: up to an hour for the first, 60 seconds for the second. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/agent-session-requests/verify": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Look up an agent session request by its code
-         * @description For a signed-in person. Shows which agent asked, before they decide. A wrong code counts: 5 in 15 minutes lock the person's code field for 15 minutes. A sign-in only: a key is answered 403, whatever it may do.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["VerifyAgentSessionRequest"];
-                };
-            };
-            responses: {
-                /** @description The request the code names. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AgentSessionRequest"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a live code. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many wrong codes. See Retry-After. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/agent-session-requests/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve an agent session request
-         * @description For a signed-in person. Starts a session on one vault they can use, for the services they choose. The agent gets its token on its next poll. Once: a second answer to the same request is 404. A sign-in only: a key is answered 403, whatever it may do.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The request's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ApproveAgentSessionRequest"];
-                };
-            };
-            responses: {
-                /** @description Approved. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AgentSessionRequest"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The plan's limit of agent sessions that are not over (live or paused) is reached. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a live code, no such vault that you can use, or a service that is not in it. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description The vault cannot take agent sessions. */
-                409: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions). */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many wrong codes. See Retry-After. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/agent-session-requests/{id}/deny": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Deny an agent session request
-         * @description For a signed-in person. Nothing is started, and the code stops working. A sign-in only: a key is answered 403, whatever it may do.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The request's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["VerifyAgentSessionRequest"];
-                };
-            };
-            responses: {
-                /** @description Denied. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AgentSessionRequest"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not signed in. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not allowed. */
-                403: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Not a live code. */
-                404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many wrong codes. See Retry-After. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v2/agent-session-requests/{id}/token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Poll an agent session request
-         * @description Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no, or they approved and the session could not be started (then details[0].issue says why: vault_lost, end_passed, service_gone, not_allowed or refused, and you may start a new request). expired_token: the request is over. 200: your session is started, and this answer holds its token, once. A poll after that is expired_token: the token is never given twice. If the 200 does not reach you, the session is live and nobody holds its token: it is not ended for you. Your person finds it in the vault's list of agent sessions with lastUsedAt null, and can end it there. Start a new request.
-         */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    /** @description The request's id. */
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["PollAgentSessionRequest"];
-                };
-            };
-            responses: {
-                /** @description The new session, with its token shown once. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CollectedAgentSessionRequest"];
-                    };
-                };
-                /** @description Bad request. */
-                400: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description No such request, or not its poll token. */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Validation failed. */
-                422: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Too many calls from this address in a minute, starts and polls counted together (the hosted service only). Wait Retry-After seconds, 60 at most, then poll again with the same poll token: the request is not lost. */
-                429: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description Unexpected error. */
-                500: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short. */
-                503: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v2/agent-sessions": {
         parameters: {
             query?: never;
@@ -6536,7 +5991,7 @@ export interface paths {
         put?: never;
         /**
          * Sign up as an agent
-         * @description For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address. GET /v1/instance says whether this server takes agent sign-ups (capabilities.agentSignUps).
+         * @description For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.
          */
         post: {
             parameters: {
@@ -7017,6 +6472,84 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/v2/signups/me/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the key of the kind your person chose
+         * @description Only while replaceKey is true. Answers the new key once. After it, the old key is refused everywhere and the new one reads /v2/signups/me.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The new key, shown once. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignupKey"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description replaceKey is false: there is no key to change to. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Too many tries. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v2/signups/verify": {
@@ -9711,6 +9244,11 @@ export interface components {
             vaultId: string;
         };
         AgentSessionCheck: {
+            /** @description The app the call is for, when known. */
+            app: {
+                id: string;
+                name: string;
+            } | null;
             /** @description The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code, or service_not_found when serviceId names none of your services for the call. null: none. */
             code: string | null;
             /**
@@ -9730,6 +9268,8 @@ export interface components {
             service: {
                 id: string;
             } | null;
+            /** @description The link a person opens to fix it: add the app, add it to the session, set the permission, reconnect. null: nothing is for a person to do. */
+            url: string | null;
         };
         AgentSessionCheckRequest: {
             /** @description The HTTP method of the call you plan. */
@@ -9738,6 +9278,9 @@ export interface components {
             serviceId?: string;
             /** @description The full address of the call you plan. */
             url: string;
+        } | {
+            /** @description An app id of the catalogue (gmail) or a host (api.stripe.com). */
+            service: string;
         };
         AgentSessionCheckUnknown: {
             /** @enum {string} */
@@ -9778,17 +9321,6 @@ export interface components {
              * @enum {string}
              */
             state: "working" | "needs_reconnecting";
-        };
-        AgentSessionRequest: {
-            /** @description ISO 8601. */
-            expiresAt: string;
-            id: string;
-            /** @description Which agent it says it is, in its own words. null: it did not say. */
-            kind: string | null;
-            /** @description The name the agent asked for, in its own words: nothing checked it. null: it asked for none. */
-            name: string | null;
-            /** @description What the agent says it runs on, in its own words. null: it did not say. */
-            runtime: string | null;
         };
         AgentSessionSelf: {
             /** @description ISO 8601. When this session stops by itself. null: it runs until someone ends it. */
@@ -9972,40 +9504,6 @@ export interface components {
             /** @description The vault the request waits on: its vaultId in the list. */
             vault: string;
         };
-        /** @description Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour. */
-        ApproveAgentSessionRequest: {
-            /**
-             * Format: date-time
-             * @description ISO 8601. When the session stops. 5 minutes to 90 days ahead.
-             */
-            expiresAt?: string;
-            /**
-             * @description How long the session runs, in seconds from now. 5 minutes to 90 days.
-             * @example 3600
-             */
-            expiresIn?: number;
-            /** @description 1 to 64 characters. Another session may have the same name. Unset: the name the agent asked for, else the server picks one. */
-            name?: string;
-            /**
-             * @description true: the session runs until someone ends it.
-             * @enum {boolean}
-             */
-            noExpiry?: true;
-            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. A service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
-            services: "all" | string[];
-            /**
-             * @deprecated
-             * @description Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.
-             */
-            sourceIds?: string[];
-            /**
-             * @description The code the agent showed, with or without its dash.
-             * @example KTRM-DQWX
-             */
-            userCode: string;
-            /** @description The vault to start the session on. One you can use. */
-            vaultId: string;
-        };
         AuditEntry: {
             action: string;
             /** @description The person who acted. null unless actorKind is user. */
@@ -10036,8 +9534,8 @@ export interface components {
         AuthKey: {
             /** @description ISO 8601. */
             createdAt: string;
-            /** @description ISO 8601. An auth key always ends. */
-            expiresAt: string;
+            /** @description ISO 8601. null: no end. The key stops by itself after 90 days unused. */
+            expiresAt: string | null;
             id: string;
             /** @description ISO 8601, to the minute. null: never used. */
             lastUsedAt: string | null;
@@ -10074,20 +9572,32 @@ export interface components {
             services?: string[];
         };
         ChangedSignup: {
+            /**
+             * @description What the person claimed it as. null: not claimed yet.
+             * @enum {string|null}
+             */
+            claimedAs: "device" | "machine" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
             claimedBy: string | null;
-            /** @description The device your key belongs to now. It changes at the claim. */
-            device: {
-                id: string;
-                name: string;
-            };
+            /**
+             * @description What you said at the sign-up.
+             * @enum {string}
+             */
+            computer: "person" | "agent";
             /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
             email: string | null;
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
+            /** @description What your key belongs to now. It changes at the claim. */
+            identity: {
+                id: string;
+                /** @enum {string} */
+                kind: "device" | "machine";
+                name: string;
+            };
             /**
              * @description sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.
              * @enum {string}
@@ -10099,6 +9609,8 @@ export interface components {
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
+            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
@@ -10130,78 +9642,27 @@ export interface components {
             vaultId: string;
         };
         ClaimedSignup: {
-            /** @description The device made for the agent's machine, listed as yours. */
-            device: {
+            /**
+             * @description What the person claimed it as. null: not claimed yet.
+             * @enum {string|null}
+             */
+            claimedAs: "device" | "machine" | null;
+            id: string;
+            /** @description What your key belongs to now. It changes at the claim. */
+            identity: {
                 id: string;
+                /** @enum {string} */
+                kind: "device" | "machine";
                 name: string;
             };
-            id: string;
             manages: boolean;
             organizationId: string;
+            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            replaceKey: boolean;
             /** @description What the agent asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /** @enum {string} */
             status: "claimed";
-            vaultId: string;
-        };
-        CollectedAgentSessionRequest: {
-            /** @description ISO 8601. */
-            createdAt: string;
-            /** @description ISO 8601. When it was ended. null: it was not. */
-            endedAt: string | null;
-            /** @description ISO 8601. When the session stops by itself. null: it runs until someone ends it. */
-            expiresAt: string | null;
-            gateway: components["schemas"]["AgentSessionGateway"];
-            id: string;
-            /**
-             * @description Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.
-             * @example claude
-             */
-            kind: string | null;
-            /** @description ISO 8601. When the gateway last checked its token, to the minute. null: never used. */
-            lastUsedAt: string | null;
-            /** @description A label for a person to read. Another session may have the same name: a session is found by its id. */
-            name: string;
-            /**
-             * @description Where the agent runs: a short lowercase label. It never decides access. null: not known.
-             * @example boat
-             */
-            provider: string | null;
-            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
-            requestCount: number;
-            /**
-             * @description What the agent runs on, for example docker or macos. A label. null: not known.
-             * @example docker
-             */
-            runtime: string | null;
-            /** @description How many services the session may use: the length of services. */
-            serviceCount: number;
-            /** @description What the session may use, by name. Never a value. */
-            services: components["schemas"]["AgentSessionService"][];
-            startedBy: components["schemas"]["AgentSessionStartedBy"];
-            /**
-             * @description live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: "Paused: <name> can no longer use this vault. It works again when they can." expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.
-             * @enum {string}
-             */
-            status: "live" | "paused" | "expired" | "ended";
-            /**
-             * @description The session's token (oc_agent_...). Shown here once. Store it now: it cannot be read again.
-             * @example oc_agent_exampleexampl_example
-             */
-            token: string;
-            /** @description The session's vault: its vaultId, with the name the vault list shows. */
-            vault: {
-                /**
-                 * @description The colour of the vault's default tile, as the vault's own answer gives it.
-                 * @example navy
-                 * @enum {string}
-                 */
-                color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
-                id: string;
-                /** @description The URL of the vault's image, as the vault's own answer gives it. null: it has none. */
-                logoUrl: string | null;
-                name: string;
-            };
             vaultId: string;
         };
         ConnectSourceBody: {
@@ -10228,8 +9689,6 @@ export interface components {
             vaults: number;
         };
         CreateAuthKey: {
-            /** @description 1 to 365. Unset: 90 days. There is no never. */
-            expiresInDays?: number;
             name: string;
         };
         CreateKey: {
@@ -10363,6 +9822,8 @@ export interface components {
             createdBy: {
                 /** @description The name of the API key that made it. null: a person made it in the dashboard. */
                 keyName: string | null;
+                /** @description true: the person who connected it is no longer an active member. */
+                left: boolean;
                 /** @description The name of who made it, or their email. null: the account is gone. */
                 person: string | null;
             };
@@ -10684,8 +10145,8 @@ export interface components {
             };
             /** @description The key this call was made with: a machine's auth key, or a device key. */
             key: {
-                /** @description ISO 8601. */
-                expiresAt: string;
+                /** @description ISO 8601. null: no end. */
+                expiresAt: string | null;
                 id: string;
                 name: string;
             };
@@ -10707,9 +10168,6 @@ export interface components {
              * @enum {string|null}
              */
             service: "allow" | "ask" | "never" | null;
-        };
-        PollAgentSessionRequest: {
-            pollToken: string;
         };
         RenameDevice: {
             name: string;
@@ -10931,26 +10389,40 @@ export interface components {
             version: number;
         };
         Signup: {
+            /**
+             * @description What the person claimed it as. null: not claimed yet.
+             * @enum {string|null}
+             */
+            claimedAs: "device" | "machine" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
             claimedBy: string | null;
-            /** @description The device your key belongs to now. It changes at the claim. */
-            device: {
-                id: string;
-                name: string;
-            };
+            /**
+             * @description What you said at the sign-up.
+             * @enum {string}
+             */
+            computer: "person" | "agent";
             /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
             email: string | null;
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
+            /** @description What your key belongs to now. It changes at the claim. */
+            identity: {
+                id: string;
+                /** @enum {string} */
+                kind: "device" | "machine";
+                name: string;
+            };
             /** @description true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. */
             manages: boolean;
             /** @description ISO 8601. When the claim page was first opened. null: never. */
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
+            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
@@ -10980,6 +10452,11 @@ export interface components {
              * @example KTRM-DQWX
              */
             code: string;
+            /**
+             * @description What you said at the sign-up.
+             * @enum {string}
+             */
+            computer: "person" | "agent";
             /** @description ISO 8601. */
             createdAt: string;
             /** @description The address the claim is bound to, masked. null: any signed-in person may claim. */
@@ -10997,6 +10474,10 @@ export interface components {
             status: "unclaimed" | "claimed";
             /** @description true: the agent asked for a key that only uses. */
             useOnly: boolean;
+        };
+        SignupKey: {
+            /** @description The new key, of the kind the person chose. Shown here once. Store it and drop the old one: it no longer works. */
+            key: string;
         };
         SignupService: {
             /**
@@ -11117,21 +10598,12 @@ export interface components {
             /** @description The vault by its name, any case, among the vaults you can use. Send this or vaultId. Two vaults of that name: 409. A name that none of the vaults you can use has: 404, whether or not another vault has it. */
             vaultName?: string;
         };
-        StartAgentSessionRequest: {
-            /**
-             * @description Which agent you are: a short lowercase label such as claude, codex or cursor. It never decides access.
-             * @example claude
-             */
-            kind?: string;
-            /** @description The name you ask for, 1 to 64 characters, with no control or invisible characters and no line break. Your person sees it as your own words and may change it. Another session may have the same name. Unset: the server picks one. */
-            name?: string;
-            /**
-             * @description What you run on, for example docker or macos. A label your person sees.
-             * @example docker
-             */
-            runtime?: string;
-        };
         StartSignup: {
+            /**
+             * @description person: you work for a person at their computer, and your key is a device key (oc_device_...). agent: you run on your own, and your key is a machine's auth key (oc_auth_...). The person who claims may choose the other.
+             * @enum {string}
+             */
+            computer: "person" | "agent";
             /**
              * Format: email
              * @description Your person's address, only if they gave it to you. Then only a sign-in with this address can claim, and OneCLI sends it one mail. Never guess it.
@@ -11150,7 +10622,7 @@ export interface components {
             name?: string;
             /** @description What you need your person to connect: app ids of the catalogue, or hosts. At most 20. A name that is neither comes back under unknownServices and never fails the call. */
             services?: string[];
-            /** @description true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. */
+            /** @description true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page. With computer agent it is 422: a machine never manages. */
             useOnly?: boolean;
         };
         StartedAgentSession: {
@@ -11213,25 +10685,14 @@ export interface components {
             };
             vaultId: string;
         };
-        StartedAgentSessionRequest: {
-            /** @description ISO 8601. The request ends then, approved or not. */
-            expiresAt: string;
-            id: string;
-            /** @description Seconds to leave between two polls. */
-            interval: number;
-            /** @description Yours alone: send it when you poll. Shown here once. Never show it to anyone. */
-            pollToken: string;
-            /**
-             * @description Always show this to your person, next to verificationUrl. The page at the link shows a code: your person goes on only when it is this one. 8 letters in two groups of four.
-             * @example KTRM-DQWX
-             */
-            userCode: string;
-            /** @description Where your person signs in. The link carries the code, so the page shows it for your person to compare with userCode as you printed it. Show both: a person who was sent a link by somebody else then sees a code that is not on their own screen. */
-            verificationUrl: string;
-        };
         StartedSignup: {
             /** @description The link for your person. Shown here once. Whoever opens it and signs in can approve this machine into their own organization, so give it to your person only, and never put it in a log. */
             claimUrl: string;
+            /**
+             * @description What the person claimed it as. null: not claimed yet.
+             * @enum {string|null}
+             */
+            claimedAs: "device" | "machine" | null;
             /** @description ISO 8601. */
             claimedAt: string | null;
             /** @description Who claimed, masked (g***@example.com). Tell your person if it is not them. */
@@ -11241,21 +10702,28 @@ export interface components {
              * @example KTRM-DQWX
              */
             code: string;
-            /** @description The device your key belongs to now. It changes at the claim. */
-            device: {
-                id: string;
-                name: string;
-            };
             /**
-             * @description Your key (oc_device_...). Shown here once. Store it now (onecli signup does) and never print it: it cannot be read again.
-             * @example oc_device_exampleexampl_example
+             * @description What you said at the sign-up.
+             * @enum {string}
              */
-            deviceKey: string;
+            computer: "person" | "agent";
             /** @description The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim. */
             email: string | null;
             /** @description ISO 8601. While unclaimed: when the account is deleted. null once claimed. */
             expiresAt: string | null;
             id: string;
+            /** @description What your key belongs to now. It changes at the claim. */
+            identity: {
+                id: string;
+                /** @enum {string} */
+                kind: "device" | "machine";
+                name: string;
+            };
+            /**
+             * @description Your key: oc_device_... for computer person, oc_auth_... for agent. Shown here once. Store it now and never print it: it cannot be read again.
+             * @example oc_device_exampleexampl_example
+             */
+            key: string;
             /**
              * @description sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.
              * @enum {string}
@@ -11267,6 +10735,8 @@ export interface components {
             openedAt: string | null;
             /** @description The organization your key works in now. */
             organizationId: string;
+            /** @description true: the person chose the other kind. Call POST /v2/signups/me/key, store the new key and drop this one. */
+            replaceKey: boolean;
             /** @description What you asked for, each asked or connected. */
             services: components["schemas"]["SignupService"][];
             /**
@@ -11357,6 +10827,8 @@ export interface components {
             color: "navy" | "steel" | "plum" | "wine" | "clay" | "ink";
             /** @description ISO 8601. */
             createdAt: string;
+            /** @description true: you made this vault. */
+            createdByYou: boolean;
             id: string;
             /** @description ISO 8601. The newest use of any service in the vault that is not deleted. null: never used. */
             lastUsedAt: string | null;
@@ -11400,13 +10872,6 @@ export interface components {
                 /** @description ISO 8601. When the agent's sign-up was claimed. */
                 requestedAt: string;
             }[];
-        };
-        VerifyAgentSessionRequest: {
-            /**
-             * @description The code the agent showed, with or without its dash.
-             * @example KTRM-DQWX
-             */
-            userCode: string;
         };
         VerifySignup: {
             /**
