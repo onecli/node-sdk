@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OneCLI, TOKEN_PREFIXES, type OneCLIAgentSession, type OneCLIIdentity } from "../src/index.js";
 import { jsonAnswer, recordFetch, type RecordedCall } from "./helpers/record.js";
+import { startedSignup } from "./helpers/session.js";
 
 const URL_ = "https://api.test";
 // Made from parts, so no key-shaped text is in this file.
@@ -33,33 +34,13 @@ const BODY = {
   key: AUTH_KEY,
 };
 
-/** A started agent session request. Its poll collects BODY, a session with its token. */
-const STARTED = {
-  id: "s1",
-  userCode: "BCDF-GHJK",
-  verificationUrl: "https://app.test/connect",
-  pollToken: ["oc", "poll", "speccoverage0123456789"].join("_"),
-  expiresAt: "2099-01-01T00:00:00.000Z",
-  interval: 5,
-};
-
-/** Ask for a session, poll once with the poll's wait skipped, and end the session that came. */
-const requestSessionAndWait = async (): Promise<void> => {
-  const request = await OneCLI.requestSession({ name: "box", runtime: "linux", kind: "claude" }, { url: URL_ });
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    const session = request.wait();
-    await vi.advanceTimersByTimeAsync(request.interval * 1000);
-    await (await session).end();
-  } finally {
-    vi.useRealTimers();
-  }
-};
+/** A started sign-up, with its key. */
+const STARTED = startedSignup({ key: AUTH_KEY });
 
 /** The answer each call gets. */
 const answerFor = (call: RecordedCall): Response => {
   if (call.path === "/v2/vaults" && call.query.q === "Prod") return jsonAnswer(200, FOUND);
-  if (call.path === "/v2/agent-session-requests") return jsonAnswer(201, STARTED);
+  if (call.path === "/v2/signups") return jsonAnswer(201, STARTED);
   return jsonAnswer(200, BODY);
 };
 
@@ -134,7 +115,7 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
 
   "authKeys.list": (oc) => oc.authKeys.list("d1", { limit: 5, cursor: "c1" }),
   "authKeys.iterate": (oc) => drain(oc.authKeys.iterate("d1")),
-  "authKeys.create": (oc) => oc.authKeys.create("d1", { name: "runner", expiresInDays: 30 }),
+  "authKeys.create": (oc) => oc.authKeys.create("d1", { name: "runner" }),
   "authKeys.revoke": (oc) => oc.authKeys.revoke("d1", "k1", { endSessions: true }),
 
   "orgRules.list": (oc) => oc.orgRules.list(),
@@ -165,6 +146,7 @@ const SESSION_CALLS: Record<string, (me: OneCLIAgentSession) => Promise<unknown>
   services: (me) => me.services({ limit: 5, cursor: "c1" }),
   iterateServices: (me) => drain(me.iterateServices()),
   check: (me) => me.check("GET", "https://api.example.com/x"),
+  requestService: (me) => me.requestService("gmail"),
   end: (me) => me.end(),
 };
 
@@ -175,6 +157,8 @@ const SESSION_CALLS: Record<string, (me: OneCLIAgentSession) => Promise<unknown>
  */
 const IDENTITY_CALLS: Record<string, (id: OneCLIIdentity) => Promise<unknown>> = {
   me: (id) => id.me(),
+  "signups.me": (id) => id.signups.me(),
+  "signups.replaceKey": (id) => id.signups.replaceKey(),
 
   "vaults.list": (id) => id.vaults.list({ q: "pr", limit: 5, cursor: "c1" }),
   "vaults.iterate": (id) => drain(id.vaults.iterate()),
@@ -206,9 +190,6 @@ const NOT_WALKED = new Set(["toJSON"]);
  * reason. The reasons come from what the spec says about the operation.
  */
 const NOT_COVERED: Record<string, string> = {
-  "POST /v2/agent-session-requests/verify": "agent session request: a signed-in person looks the code up in the dashboard.",
-  "POST /v2/agent-session-requests/{id}/approve": "agent session request: a signed-in person approves it in the dashboard.",
-  "POST /v2/agent-session-requests/{id}/deny": "agent session request: a signed-in person denies it in the dashboard.",
   "GET /v2/apps": "no SDK call yet: the list of apps that can be connected.",
   "GET /v2/audit": "signed-in session only: the audit log.",
   "GET /v2/counts": "no SDK call yet: totals for the dashboard's overview.",
@@ -218,6 +199,7 @@ const NOT_COVERED: Record<string, string> = {
   "DELETE /v2/me/devices/{id}": "the CLI's own: signs a device out (`onecli devices sign-out`).",
   "DELETE /v2/me/devices": "the CLI's own: signs every device of the person out.",
   "DELETE /v2/me/device": "the CLI's own: `onecli logout` signs the calling device out, with its device key.",
+  "GET /v2/agent-sessions/me/approvals": "the CLI's own: `onecli exec` watches held calls.",
   "GET /v2/me": "no SDK call yet: who the caller is and their organizations.",
   "PATCH /v2/me": "signed-in session only: a person changes their own name.",
   "PATCH /v2/org": "the owner, signed in: renames the organization.",
@@ -233,8 +215,6 @@ const NOT_COVERED: Record<string, string> = {
   "DELETE /v2/vaults/{id}/logo": "dashboard only: removes the vault's image, signed in.",
   "GET /v2/vault-logos/{vaultId}/{key}": "an image for an <img> tag, not a JSON call.",
   "POST /v2/organizations": "signed-in session only: makes an organization.",
-  "POST /v2/signups": "the CLI's own: an agent with no account signs up (`onecli signup`).",
-  "GET /v2/signups/me": "the CLI's own: the agent reads its sign-up with the device key it gave.",
   "PATCH /v2/signups/me": "the CLI's own: the agent changes its sign-up.",
   "DELETE /v2/signups/me": "the CLI's own: the agent deletes its unclaimed sign-up.",
   "POST /v2/signups/lookup": "dashboard only: the claim page looks the link up.",
@@ -383,7 +363,12 @@ const session = (): OneCLIAgentSession => OneCLI.agentSession({ token: TOKEN, ur
 const identity = (): OneCLIIdentity => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 
 /** The security scheme of the spec that each part's credential answers to. */
-const SCHEME_OF = { [KEY]: "userBearer", [TOKEN]: "agentSessionBearer", [AUTH_KEY]: "identityBearer" };
+const SCHEME_OF: Record<string, readonly string[]> = {
+  [KEY]: ["userBearer"],
+  [TOKEN]: ["agentSessionBearer"],
+  // The sign-up routes (/v2/signups/me*) take the key a sign-up gave under signupKeyBearer.
+  [AUTH_KEY]: ["identityBearer", "signupKeyBearer"],
+};
 
 const operations = readOperations();
 const specKeys = operations.map((o) => o.key);
@@ -399,8 +384,8 @@ describe("the SDK and openapi/v2.json", () => {
     calls = recordFetch(answerFor);
     const oc = owner();
     for (const call of Object.values(OWNER_CALLS)) await call(oc);
-    // The static call: an agent with no token asks for a session and is approved.
-    await requestSessionAndWait();
+    // The static call: an agent with no key signs up.
+    await OneCLI.signup({ computer: "agent", name: "box", kind: "claude", services: ["github"], email: "a@b.c", useOnly: false }, { url: URL_ });
     const me = session();
     for (const call of Object.values(SESSION_CALLS)) await call(me);
     const before = calls.length;
@@ -420,7 +405,7 @@ describe("the SDK and openapi/v2.json", () => {
     expect(Object.keys(IDENTITY_CALLS).sort()).toEqual(methodNames(identity()));
     // One call or more for each method.
     expect(calls.length).toBeGreaterThanOrEqual(
-      Object.keys(OWNER_CALLS).length + Object.keys(SESSION_CALLS).length + Object.keys(IDENTITY_CALLS).length + 3,
+      Object.keys(OWNER_CALLS).length + Object.keys(SESSION_CALLS).length + Object.keys(IDENTITY_CALLS).length + 1,
     );
   });
 
@@ -430,10 +415,10 @@ describe("the SDK and openapi/v2.json", () => {
     const wrong: string[] = [];
     for (const call of calls) {
       const bearer = call.headers.authorization?.replace("Bearer ", "");
-      const scheme = bearer === undefined ? undefined : SCHEME_OF[bearer];
+      const schemes = bearer === undefined ? undefined : SCHEME_OF[bearer];
       const operation = operationOf(operations, call);
-      if (!operation || scheme === undefined) continue;
-      if (!operation.security.includes(scheme)) wrong.push(`${operation.key} does not take ${scheme}`);
+      if (!operation || schemes === undefined) continue;
+      if (!schemes.some((s) => operation.security.includes(s))) wrong.push(`${operation.key} takes none of ${schemes.join(", ")}`);
     }
     expect(wrong).toEqual([]);
     expect(identityCalls.length).toBeGreaterThanOrEqual(Object.keys(IDENTITY_CALLS).length);

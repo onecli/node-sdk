@@ -16,6 +16,19 @@
     "schemas": {
       "Activity": {
         "properties": {
+          "approval": {
+            "description": "How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it) or expired (nobody answered in time). null: the request was not held, it still waits, or how it ended is not known. Never who answered.",
+            "enum": [
+              "approved",
+              "denied",
+              "expired",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "createdAt": {
             "description": "ISO 8601.",
             "type": "string"
@@ -111,6 +124,7 @@
           "status",
           "latencyMs",
           "result",
+          "approval",
           "serviceIds",
           "services"
         ],
@@ -269,6 +283,32 @@
       },
       "AgentSessionCheck": {
         "properties": {
+          "app": {
+            "description": "The app the call is for. null: no app is known for it.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "approveUrl": {
+            "description": "With needs_approval: the page where a person approves or denies the call once you make it, the same address as approveUrl on GET /v2/agent-sessions/me. null for every other decision.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "code": {
             "description": "The error code the call itself would be answered with, when there is one. Three come with no_service, and service names the one they are about. not_in_session: the vault has the service and this session was not given it. Only a person can add it to the session, and then the same call works. permission_not_set: this session has the service, but what agents may do with it is not set on the vault. permission_never: this session has the service, and the vault is set to never give it to agents. For those two, only a person can change the permission, and then the same call works. A blocked call may carry a usage limit's code, or service_not_found when serviceId names none of your services for the call. null: none.",
             "type": [
@@ -328,6 +368,13 @@
               "object",
               "null"
             ]
+          },
+          "url": {
+            "description": "The link a person opens to fix it: add the app or a key to the vault, add the service to this session, set its permission, or review the rule that blocks. The same link the call's own error carries. Show it to your person as it is. null: nothing is for a person to fix. With needs_approval, approveUrl is where a person answers.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -335,11 +382,14 @@
           "service",
           "rule",
           "reason",
-          "code"
+          "code",
+          "url",
+          "app",
+          "approveUrl"
         ],
         "type": "object"
       },
-      "AgentSessionCheckRequest": {
+      "AgentSessionCheckCall": {
         "properties": {
           "method": {
             "description": "The HTTP method of the call you plan.",
@@ -362,6 +412,33 @@
         "required": [
           "method",
           "url"
+        ],
+        "type": "object"
+      },
+      "AgentSessionCheckRequest": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/AgentSessionCheckCall"
+          },
+          {
+            "$ref": "#/components/schemas/AgentSessionCheckService"
+          }
+        ],
+        "description": "A call you plan ({ method, url, serviceId? }), or a service you need ({ service })."
+      },
+      "AgentSessionCheckService": {
+        "additionalProperties": false,
+        "properties": {
+          "service": {
+            "description": "An app id of the catalogue (gmail) or a host (api.stripe.com), instead of a call. The check asks about a call of that app's own, or about https://<host>/. Never a display name.",
+            "example": "gmail",
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "service"
         ],
         "type": "object"
       },
@@ -404,6 +481,70 @@
         "required": [
           "address",
           "scheme"
+        ],
+        "type": "object"
+      },
+      "AgentSessionHeldCall": {
+        "properties": {
+          "createdAt": {
+            "description": "ISO 8601. When the gateway held the call.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "description": "ISO 8601. After this the call is refused unanswered.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "host": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "path": {
+            "description": "The path you asked for, as you sent it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "host",
+          "path",
+          "createdAt",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "AgentSessionHeldCallList": {
+        "properties": {
+          "approveUrl": {
+            "description": "The page where a person approves or denies these calls, the same address as approveUrl on GET /v2/agent-sessions/me. Always there, also when nothing waits.",
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/AgentSessionHeldCall"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Always null: the waiting calls come in one page.",
+            "type": "null"
+          }
+        },
+        "required": [
+          "data",
+          "nextCursor",
+          "approveUrl"
         ],
         "type": "object"
       },
@@ -481,48 +622,12 @@
         ],
         "type": "object"
       },
-      "AgentSessionRequest": {
-        "properties": {
-          "expiresAt": {
-            "description": "ISO 8601.",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "description": "Which agent it says it is, in its own words. null: it did not say.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "description": "The name the agent asked for, in its own words: nothing checked it. null: it asked for none.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runtime": {
-            "description": "What the agent says it runs on, in its own words. null: it did not say.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "runtime",
-          "kind",
-          "expiresAt"
-        ],
-        "type": "object"
-      },
       "AgentSessionSelf": {
         "properties": {
+          "approveUrl": {
+            "description": "The page where a person approves or denies a call of yours that the gateway holds. Show it to your person unchanged. It holds no credential and opens only for a signed-in person who can use the vault.",
+            "type": "string"
+          },
           "expiresAt": {
             "description": "ISO 8601. When this session stops by itself. null: it runs until someone ends it.",
             "type": [
@@ -561,7 +666,8 @@
           "name",
           "vault",
           "expiresAt",
-          "gateway"
+          "gateway",
+          "approveUrl"
         ],
         "type": "object"
       },
@@ -952,7 +1058,7 @@
                 ]
               },
               "details": {
-                "description": "What the request would do, as rows to read before answering. Never a header, and never the body as it was sent.",
+                "description": "What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent.",
                 "items": {
                   "properties": {
                     "label": {
@@ -1088,90 +1194,6 @@
         ],
         "type": "object"
       },
-      "ApproveAgentSessionRequest": {
-        "additionalProperties": false,
-        "description": "Send at most one of expiresIn, expiresAt and noExpiry. None: the session runs for 1 hour.",
-        "properties": {
-          "expiresAt": {
-            "description": "ISO 8601. When the session stops. 5 minutes to 90 days ahead.",
-            "format": "date-time",
-            "type": "string"
-          },
-          "expiresIn": {
-            "description": "How long the session runs, in seconds from now. 5 minutes to 90 days.",
-            "example": 3600,
-            "maximum": 7776000,
-            "minimum": 300,
-            "type": "integer"
-          },
-          "name": {
-            "description": "1 to 64 characters. Another session may have the same name. Unset: the name the agent asked for, else the server picks one.",
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF\\uFFF9-\\uFFFB]+$",
-            "type": "string"
-          },
-          "noExpiry": {
-            "description": "true: the session runs until someone ends it.",
-            "enum": [
-              true
-            ],
-            "type": "boolean"
-          },
-          "services": {
-            "anyOf": [
-              {
-                "enum": [
-                  "all"
-                ],
-                "type": "string"
-              },
-              {
-                "items": {
-                  "description": "A service's id.",
-                  "maxLength": 64,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 500,
-                "type": "array"
-              }
-            ],
-            "description": "The services the session may use: their ids, or \"all\" for every service the vault has now, its own and the ones shared with it. A service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started."
-          },
-          "sourceIds": {
-            "deprecated": true,
-            "description": "Deprecated: secret managers are no longer added to sessions. Point a key at an item instead. Unset or an empty list only: any id answers 422 with details[0].issue source_not_listable.",
-            "items": {
-              "description": "A source's id.",
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 50,
-            "type": "array"
-          },
-          "userCode": {
-            "description": "The code the agent showed, with or without its dash.",
-            "example": "KTRM-DQWX",
-            "maxLength": 32,
-            "minLength": 1,
-            "type": "string"
-          },
-          "vaultId": {
-            "description": "The vault to start the session on. One you can use.",
-            "maxLength": 64,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "userCode",
-          "vaultId",
-          "services"
-        ],
-        "type": "object"
-      },
       "AuditEntry": {
         "properties": {
           "action": {
@@ -1277,8 +1299,11 @@
             "type": "string"
           },
           "expiresAt": {
-            "description": "ISO 8601. An auth key always ends.",
-            "type": "string"
+            "description": "ISO 8601. null: no end. Such a key stops by itself after 90 days unused (lastUsedAt, else createdAt). Keys made before keys could go without an end keep theirs.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "id": {
             "type": "string"
@@ -1366,6 +1391,18 @@
       },
       "ChangedSignup": {
         "properties": {
+          "claimedAs": {
+            "description": "What the claim made of you: device or machine. null before the claim.",
+            "enum": [
+              "machine",
+              "device",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "claimedAt": {
             "description": "ISO 8601.",
             "type": [
@@ -1380,21 +1417,13 @@
               "null"
             ]
           },
-          "device": {
-            "description": "The device your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
+          "computer": {
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
+            "enum": [
+              "person",
+              "agent"
             ],
-            "type": "object"
+            "type": "string"
           },
           "email": {
             "description": "The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim.",
@@ -1413,6 +1442,9 @@
           "id": {
             "type": "string"
           },
+          "identity": {
+            "$ref": "#/components/schemas/SignupIdentity"
+          },
           "mail": {
             "description": "sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.",
             "enum": [
@@ -1423,7 +1455,7 @@
             "type": "string"
           },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -1437,6 +1469,10 @@
             "description": "The organization your key works in now.",
             "type": "string"
           },
+          "replaceKey": {
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
+            "type": "boolean"
+          },
           "services": {
             "description": "What you asked for, each asked or connected.",
             "items": {
@@ -1445,7 +1481,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -1467,6 +1503,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -1474,7 +1513,7 @@
           "manages",
           "organizationId",
           "vaultId",
-          "device",
+          "identity",
           "email",
           "services",
           "unknownServices",
@@ -1501,6 +1540,14 @@
         "additionalProperties": false,
         "description": "Send exactly one of claimToken (you opened the agent's link) and code (you came by the mailed link).",
         "properties": {
+          "as": {
+            "description": "What the agent becomes. device: your device, as onecli login makes, reaching what you can use. machine: a machine on the vault, reaching that vault only, which works on if you leave. The agent said which it is (computer): the other one makes it swap its key once.",
+            "enum": [
+              "machine",
+              "device"
+            ],
+            "type": "string"
+          },
           "claimToken": {
             "description": "The token in the fragment of the link the agent handed over.",
             "maxLength": 200,
@@ -1515,48 +1562,90 @@
             "type": "string"
           },
           "manage": {
-            "description": "true: the agent's key may manage OneCLI as you, as a key from onecli login may. false, or a sign-up that asked for use only: it only starts agent sessions.",
+            "description": "A device only. true: the agent's key may manage OneCLI as you, as a key from onecli login may. Unset, false, or a sign-up that asked for use only: it only starts agent sessions.",
             "type": "boolean"
           },
-          "vaultId": {
-            "description": "The vault the agent starts on. One you can use.",
+          "name": {
+            "description": "A machine's name. Unset: the agent's. A name the vault has gets the next free number.",
             "maxLength": 64,
             "minLength": 1,
             "type": "string"
+          },
+          "vault": {
+            "$ref": "#/components/schemas/ClaimVault"
           }
         },
         "required": [
-          "vaultId",
-          "manage"
+          "as",
+          "vault"
         ],
         "type": "object"
       },
-      "ClaimedSignup": {
-        "properties": {
-          "device": {
-            "description": "The device made for the agent's machine, listed as yours.",
+      "ClaimVault": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
             "properties": {
               "id": {
-                "type": "string"
-              },
-              "name": {
+                "maxLength": 64,
+                "minLength": 1,
                 "type": "string"
               }
             },
             "required": [
-              "id",
-              "name"
+              "id"
             ],
             "type": "object"
           },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "new": {
+                "enum": [
+                  true
+                ],
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "new"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "{ id }: a vault you can use, and for a machine one you manage. { new: true }: a new vault named after the agent, which you manage."
+      },
+      "ClaimedSignup": {
+        "properties": {
+          "claimedAs": {
+            "enum": [
+              "machine",
+              "device"
+            ],
+            "type": "string"
+          },
           "id": {
             "type": "string"
+          },
+          "identity": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SignupIdentity"
+              },
+              {
+                "description": "The device or machine made for the agent: your device, or a machine on the vault."
+              }
+            ]
           },
           "manages": {
             "type": "boolean"
           },
           "organizationId": {
             "type": "string"
+          },
+          "replaceKey": {
+            "description": "true: you picked the other kind than the agent said. It swaps its key by itself the next time it looks.",
+            "type": "boolean"
           },
           "services": {
             "description": "What the agent asked for, each asked or connected.",
@@ -1580,170 +1669,11 @@
           "status",
           "organizationId",
           "vaultId",
-          "device",
+          "claimedAs",
+          "identity",
           "manages",
+          "replaceKey",
           "services"
-        ],
-        "type": "object"
-      },
-      "CollectedAgentSessionRequest": {
-        "properties": {
-          "createdAt": {
-            "description": "ISO 8601.",
-            "type": "string"
-          },
-          "endedAt": {
-            "description": "ISO 8601. When it was ended. null: it was not.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "expiresAt": {
-            "description": "ISO 8601. When the session stops by itself. null: it runs until someone ends it.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "gateway": {
-            "$ref": "#/components/schemas/AgentSessionGateway"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "description": "Which agent this is, as it said itself: a short lowercase label such as claude, codex or cursor. It never decides access. null: not known.",
-            "example": "claude",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lastUsedAt": {
-            "description": "ISO 8601. When the gateway last checked its token, to the minute. null: never used.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "name": {
-            "description": "A label for a person to read. Another session may have the same name: a session is found by its id.",
-            "type": "string"
-          },
-          "provider": {
-            "description": "Where the agent runs: a short lowercase label. It never decides access. null: not known.",
-            "example": "boat",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "requestCount": {
-            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
-            "type": "integer"
-          },
-          "runtime": {
-            "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
-            "example": "docker",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "serviceCount": {
-            "description": "How many services the session may use: the length of services.",
-            "type": "integer"
-          },
-          "services": {
-            "description": "What the session may use, by name. Never a value.",
-            "items": {
-              "$ref": "#/components/schemas/AgentSessionService"
-            },
-            "type": "array"
-          },
-          "startedBy": {
-            "$ref": "#/components/schemas/AgentSessionStartedBy"
-          },
-          "status": {
-            "description": "live: its token works. paused: it is not over, but its token does not work now, because what started it cannot use this vault now: the person can no longer use it, or the identity is paused (startedBy.identity.paused). It works again by itself when that changes, and until then it can still be renamed, changed and ended. In words for a person: \"Paused: <name> can no longer use this vault. It works again when they can.\" expired: its end date has passed. ended: someone ended it, its key was revoked, or its identity was deleted. An expired or ended session stays listed for 30 days.",
-            "enum": [
-              "live",
-              "paused",
-              "expired",
-              "ended"
-            ],
-            "type": "string"
-          },
-          "token": {
-            "description": "The session's token (oc_agent_...). Shown here once. Store it now: it cannot be read again.",
-            "example": "oc_agent_exampleexampl_example",
-            "type": "string"
-          },
-          "vault": {
-            "description": "The session's vault: its vaultId, with the name the vault list shows.",
-            "properties": {
-              "color": {
-                "description": "The colour of the vault's default tile, as the vault's own answer gives it.",
-                "enum": [
-                  "navy",
-                  "steel",
-                  "plum",
-                  "wine",
-                  "clay",
-                  "ink"
-                ],
-                "example": "navy",
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "logoUrl": {
-                "description": "The URL of the vault's image, as the vault's own answer gives it. null: it has none.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "logoUrl",
-              "color"
-            ],
-            "type": "object"
-          },
-          "vaultId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "vaultId",
-          "vault",
-          "kind",
-          "provider",
-          "runtime",
-          "status",
-          "startedBy",
-          "services",
-          "serviceCount",
-          "requestCount",
-          "createdAt",
-          "expiresAt",
-          "endedAt",
-          "lastUsedAt",
-          "token",
-          "gateway"
         ],
         "type": "object"
       },
@@ -1829,12 +1759,6 @@
       "CreateAuthKey": {
         "additionalProperties": false,
         "properties": {
-          "expiresInDays": {
-            "description": "1 to 365. Unset: 90 days. There is no never.",
-            "maximum": 365,
-            "minimum": 1,
-            "type": "integer"
-          },
           "name": {
             "maxLength": 64,
             "minLength": 1,
@@ -2072,10 +1996,6 @@
                   "idempotency_conflict",
                   "precondition_required",
                   "rate_limited",
-                  "authorization_pending",
-                  "slow_down",
-                  "access_denied",
-                  "expired_token",
                   "internal",
                   "unavailable"
                 ],
@@ -2274,7 +2194,7 @@
       "Machine": {
         "properties": {
           "authKeyCount": {
-            "description": "Its auth keys that are neither revoked nor run out.",
+            "description": "Its auth keys that still work: not revoked, and not stopped by their end or by 90 days unused.",
             "type": "integer"
           },
           "canChange": {
@@ -2295,6 +2215,10 @@
                   "null"
                 ]
               },
+              "left": {
+                "description": "true: the person who made it is no longer an active member. The machine works on: it belongs to its vault, not to them.",
+                "type": "boolean"
+              },
               "person": {
                 "description": "The name of who made it, or their email. null: the account is gone.",
                 "type": [
@@ -2305,7 +2229,8 @@
             },
             "required": [
               "person",
-              "keyName"
+              "keyName",
+              "left"
             ],
             "type": "object"
           },
@@ -3573,8 +3498,11 @@
             "description": "The key this call was made with: a machine's auth key, or a device key.",
             "properties": {
               "expiresAt": {
-                "description": "ISO 8601.",
-                "type": "string"
+                "description": "ISO 8601. null: a machine's key with no end, which stops after 90 days unused.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "id": {
                 "type": "string"
@@ -3653,20 +3581,6 @@
           "allow",
           "ask",
           "never"
-        ],
-        "type": "object"
-      },
-      "PollAgentSessionRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "pollToken": {
-            "maxLength": 200,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "pollToken"
         ],
         "type": "object"
       },
@@ -4336,6 +4250,18 @@
       },
       "Signup": {
         "properties": {
+          "claimedAs": {
+            "description": "What the claim made of you: device or machine. null before the claim.",
+            "enum": [
+              "machine",
+              "device",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "claimedAt": {
             "description": "ISO 8601.",
             "type": [
@@ -4350,21 +4276,13 @@
               "null"
             ]
           },
-          "device": {
-            "description": "The device your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
+          "computer": {
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
+            "enum": [
+              "person",
+              "agent"
             ],
-            "type": "object"
+            "type": "string"
           },
           "email": {
             "description": "The address the claim is bound to, masked. null: any signed-in person may claim, and after the claim.",
@@ -4383,8 +4301,11 @@
           "id": {
             "type": "string"
           },
+          "identity": {
+            "$ref": "#/components/schemas/SignupIdentity"
+          },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -4398,6 +4319,10 @@
             "description": "The organization your key works in now.",
             "type": "string"
           },
+          "replaceKey": {
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
+            "type": "boolean"
+          },
           "services": {
             "description": "What you asked for, each asked or connected.",
             "items": {
@@ -4406,7 +4331,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -4421,6 +4346,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -4428,7 +4356,7 @@
           "manages",
           "organizationId",
           "vaultId",
-          "device",
+          "identity",
           "email",
           "services"
         ],
@@ -4476,6 +4404,14 @@
             "example": "KTRM-DQWX",
             "type": "string"
           },
+          "computer": {
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "type": "string"
+          },
           "createdAt": {
             "description": "ISO 8601.",
             "type": "string"
@@ -4505,7 +4441,7 @@
             ]
           },
           "name": {
-            "description": "What the agent calls its machine, in its own words: nothing checked it. null: it gave none.",
+            "description": "What the agent calls itself, in its own words: nothing checked it. null: it gave none.",
             "type": [
               "string",
               "null"
@@ -4533,6 +4469,7 @@
         "required": [
           "id",
           "status",
+          "computer",
           "name",
           "kind",
           "useOnly",
@@ -4546,6 +4483,44 @@
         ],
         "type": "object"
       },
+      "SignupIdentity": {
+        "description": "What your key belongs to now. It changes at the claim: never keep it in a script.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "device: a person's device. machine: a vault's machine.",
+            "enum": [
+              "machine",
+              "device"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SignupKey": {
+        "properties": {
+          "key": {
+            "description": "Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.",
+            "example": "oc_auth_exampleexampl_example",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "SignupService": {
         "properties": {
           "kind": {
@@ -4554,6 +4529,10 @@
               "app",
               "host"
             ],
+            "type": "string"
+          },
+          "label": {
+            "description": "What a person calls it: the app's name (Gmail), or the host. Use it in a message to your person.",
             "type": "string"
           },
           "name": {
@@ -4572,6 +4551,7 @@
         "required": [
           "name",
           "kind",
+          "label",
           "state"
         ],
         "type": "object"
@@ -4865,34 +4845,17 @@
         ],
         "type": "object"
       },
-      "StartAgentSessionRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "kind": {
-            "description": "Which agent you are: a short lowercase label such as claude, codex or cursor. It never decides access.",
-            "example": "claude",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
-            "type": "string"
-          },
-          "name": {
-            "description": "The name you ask for, 1 to 64 characters, with no control or invisible characters and no line break. Your person sees it as your own words and may change it. Another session may have the same name. Unset: the server picks one.",
-            "maxLength": 64,
-            "minLength": 1,
-            "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF\\uFFF9-\\uFFFB]+$",
-            "type": "string"
-          },
-          "runtime": {
-            "description": "What you run on, for example docker or macos. A label your person sees.",
-            "example": "docker",
-            "pattern": "^[a-z0-9][a-z0-9._-]{0,31}$",
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
       "StartSignup": {
         "additionalProperties": false,
         "properties": {
+          "computer": {
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "type": "string"
+          },
           "email": {
             "description": "Your person's address, only if they gave it to you. Then only a sign-in with this address can claim, and OneCLI sends it one mail. Never guess it.",
             "example": "person@example.com",
@@ -4907,8 +4870,8 @@
             "type": "string"
           },
           "name": {
-            "description": "What this machine is called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.",
-            "example": "build-box",
+            "description": "What you are called, 1 to 64 characters, with no control or invisible characters. Your person sees it as your own words. Unset: the server picks one.",
+            "example": "release-bot",
             "maxLength": 64,
             "minLength": 1,
             "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F\\u00AD\\u061C\\u180E\\u200B-\\u200F\\u2028-\\u202E\\u2060-\\u2069\\uFEFF\\uFFF9-\\uFFFB]+$",
@@ -4927,10 +4890,13 @@
             "type": "array"
           },
           "useOnly": {
-            "description": "true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page.",
+            "description": "Only with computer person. true: after the claim your key still only starts agent sessions. Unset or false: your person may let it manage OneCLI as them, which is their choice on the claim page.",
             "type": "boolean"
           }
         },
+        "required": [
+          "computer"
+        ],
         "type": "object"
       },
       "StartedAgentSession": {
@@ -5094,48 +5060,23 @@
         ],
         "type": "object"
       },
-      "StartedAgentSessionRequest": {
-        "properties": {
-          "expiresAt": {
-            "description": "ISO 8601. The request ends then, approved or not.",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "interval": {
-            "description": "Seconds to leave between two polls.",
-            "type": "integer"
-          },
-          "pollToken": {
-            "description": "Yours alone: send it when you poll. Shown here once. Never show it to anyone.",
-            "type": "string"
-          },
-          "userCode": {
-            "description": "Always show this to your person, next to verificationUrl. The page at the link shows a code: your person goes on only when it is this one. 8 letters in two groups of four.",
-            "example": "KTRM-DQWX",
-            "type": "string"
-          },
-          "verificationUrl": {
-            "description": "Where your person signs in. The link carries the code, so the page shows it for your person to compare with userCode as you printed it. Show both: a person who was sent a link by somebody else then sees a code that is not on their own screen.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "userCode",
-          "verificationUrl",
-          "pollToken",
-          "expiresAt",
-          "interval"
-        ],
-        "type": "object"
-      },
       "StartedSignup": {
         "properties": {
           "claimUrl": {
-            "description": "The link for your person. Shown here once. Whoever opens it and signs in can approve this machine into their own organization, so give it to your person only, and never put it in a log.",
+            "description": "The link for your person. Shown here once. Whoever opens it and signs in can approve you into their own organization, so give it to your person only, and never put it in a log.",
             "type": "string"
+          },
+          "claimedAs": {
+            "description": "What the claim made of you: device or machine. null before the claim.",
+            "enum": [
+              "machine",
+              "device",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "claimedAt": {
             "description": "ISO 8601.",
@@ -5156,25 +5097,12 @@
             "example": "KTRM-DQWX",
             "type": "string"
           },
-          "device": {
-            "description": "The device your key belongs to now. It changes at the claim.",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "name"
+          "computer": {
+            "description": "Whose computer you run on. person: your person's (their laptop): you become their device, with a device key. agent: your own (a chat app's machine, a server, CI): you become a machine on one vault, with an auth key that has no end while it is used and stops after 90 days unused.",
+            "enum": [
+              "person",
+              "agent"
             ],
-            "type": "object"
-          },
-          "deviceKey": {
-            "description": "Your key (oc_device_...). Shown here once. Store it now (onecli signup does) and never print it: it cannot be read again.",
-            "example": "oc_device_exampleexampl_example",
             "type": "string"
           },
           "email": {
@@ -5194,6 +5122,14 @@
           "id": {
             "type": "string"
           },
+          "identity": {
+            "$ref": "#/components/schemas/SignupIdentity"
+          },
+          "key": {
+            "description": "Your key: oc_device_... on your person's computer, oc_auth_... on your own. Shown here once. Store it now (onecli does) and never print it: it cannot be read again.",
+            "example": "oc_auth_exampleexampl_example",
+            "type": "string"
+          },
           "mail": {
             "description": "sent: OneCLI mailed your person a link, and the page behind it asks for the code, so always show the code. not_sent: no mail went out (this server sends none, a limit was reached, or the address takes none): hand the link over yourself. none: you gave no address.",
             "enum": [
@@ -5204,7 +5140,7 @@
             "type": "string"
           },
           "manages": {
-            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions.",
+            "description": "true: your key may manage OneCLI as the person who claimed. false: it only starts agent sessions. Always false for a machine.",
             "type": "boolean"
           },
           "openedAt": {
@@ -5218,6 +5154,10 @@
             "description": "The organization your key works in now.",
             "type": "string"
           },
+          "replaceKey": {
+            "description": "true: your person picked the other kind on the claim page. Call POST /v2/signups/me/key, store the key it answers and drop this one (onecli does it by itself). Until then this key reads your sign-up and fetches that key, and nothing else.",
+            "type": "boolean"
+          },
           "services": {
             "description": "What you asked for, each asked or connected.",
             "items": {
@@ -5226,7 +5166,7 @@
             "type": "array"
           },
           "status": {
-            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved this machine into their organization, and your key works there.",
+            "description": "unclaimed: no person has claimed it. Your key starts agent sessions that reach the Test key's host only. claimed: a person approved you into their organization, and your key works there.",
             "enum": [
               "unclaimed",
               "claimed"
@@ -5248,6 +5188,9 @@
         "required": [
           "id",
           "status",
+          "computer",
+          "claimedAs",
+          "replaceKey",
           "expiresAt",
           "openedAt",
           "claimedAt",
@@ -5255,10 +5198,10 @@
           "manages",
           "organizationId",
           "vaultId",
-          "device",
+          "identity",
           "email",
           "services",
-          "deviceKey",
+          "key",
           "claimUrl",
           "code",
           "unknownServices",
@@ -5522,6 +5465,10 @@
             "description": "ISO 8601.",
             "type": "string"
           },
+          "createdByYou": {
+            "description": "Whether you made this vault. false for an identity.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -5579,7 +5526,8 @@
           "createdAt",
           "members",
           "memberCount",
-          "canManage"
+          "canManage",
+          "createdByYou"
         ],
         "type": "object"
       },
@@ -5675,22 +5623,6 @@
         ],
         "type": "object"
       },
-      "VerifyAgentSessionRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "userCode": {
-            "description": "The code the agent showed, with or without its dash.",
-            "example": "KTRM-DQWX",
-            "maxLength": 32,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "userCode"
-        ],
-        "type": "object"
-      },
       "VerifySignup": {
         "additionalProperties": false,
         "properties": {
@@ -5726,6 +5658,11 @@
       },
       "personSession": {
         "description": "A signed-in session, for a call that belongs to the person and to no organization. No key is accepted.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "signupKeyBearer": {
+        "description": "The key an agent's sign-up gave it (oc_device_... or oc_auth_..., from POST /v2/signups or POST /v2/signups/me/key). It reads, changes and deletes its own sign-up, and fetches a replacement key when the sign-up says replaceKey.",
         "scheme": "bearer",
         "type": "http"
       },
@@ -5962,628 +5899,6 @@
           ],
           "keyPermission": "manage",
           "role": "member"
-        }
-      }
-    },
-    "/v2/agent-session-requests": {
-      "post": {
-        "description": "For an agent with no token. Returns a code to show your person and a poll token to keep. Your person signs in at verificationUrl, checks that the page shows this code (or types it, if they opened the page without the link), picks the vault, the services and the end, and approves. Then poll. At most 60 an hour from one address.",
-        "parameters": [
-          {
-            "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartAgentSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StartedAgentSessionRequest"
-                }
-              }
-            },
-            "description": "The request, with its code and poll token shown once."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad request."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Too many requests from this address: 60 in an hour, or on the hosted service 60 calls in a minute with polls counted. The message says how long to wait, and so does Retry-After: up to an hour for the first, 60 seconds for the second."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unexpected error."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short."
-          }
-        },
-        "security": [],
-        "summary": "Ask a person to start an agent session",
-        "x-onecli-access": {
-          "credentials": []
-        }
-      }
-    },
-    "/v2/agent-session-requests/verify": {
-      "post": {
-        "description": "For a signed-in person. Shows which agent asked, before they decide. A wrong code counts: 5 in 15 minutes lock the person's code field for 15 minutes. A sign-in only: a key is answered 403, whatever it may do.",
-        "parameters": [
-          {
-            "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyAgentSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentSessionRequest"
-                }
-              }
-            },
-            "description": "The request the code names."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad request."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not signed in."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not allowed."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not a live code."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Too many wrong codes. See Retry-After."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unexpected error."
-          }
-        },
-        "security": [
-          {
-            "userBearer": []
-          }
-        ],
-        "summary": "Look up an agent session request by its code",
-        "x-onecli-access": {
-          "credentials": [
-            "personSession"
-          ],
-          "role": "member"
-        }
-      }
-    },
-    "/v2/agent-session-requests/{id}/approve": {
-      "post": {
-        "description": "For a signed-in person. Starts a session on one vault they can use, for the services they choose. The agent gets its token on its next poll. Once: a second answer to the same request is 404. A sign-in only: a key is answered 403, whatever it may do.",
-        "parameters": [
-          {
-            "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The request's id.",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "The request's id.",
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApproveAgentSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentSessionRequest"
-                }
-              }
-            },
-            "description": "Approved."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad request."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not signed in."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "The plan's limit of agent sessions that are not over (live or paused) is reached."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not a live code, no such vault that you can use, or a service that is not in it."
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "The vault cannot take agent sessions."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not valid, or details[0].issue is source_not_listable: sourceIds is not empty (deprecated, secret managers are no longer added to sessions)."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Too many wrong codes. See Retry-After."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unexpected error."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short."
-          }
-        },
-        "security": [
-          {
-            "userBearer": []
-          }
-        ],
-        "summary": "Approve an agent session request",
-        "x-onecli-access": {
-          "credentials": [
-            "personSession"
-          ],
-          "role": "member"
-        }
-      }
-    },
-    "/v2/agent-session-requests/{id}/deny": {
-      "post": {
-        "description": "For a signed-in person. Nothing is started, and the code stops working. A sign-in only: a key is answered 403, whatever it may do.",
-        "parameters": [
-          {
-            "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The request's id.",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "The request's id.",
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyAgentSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentSessionRequest"
-                }
-              }
-            },
-            "description": "Denied."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad request."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not signed in."
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not allowed."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not a live code."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Too many wrong codes. See Retry-After."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unexpected error."
-          }
-        },
-        "security": [
-          {
-            "userBearer": []
-          }
-        ],
-        "summary": "Deny an agent session request",
-        "x-onecli-access": {
-          "credentials": [
-            "personSession"
-          ],
-          "role": "member"
-        }
-      }
-    },
-    "/v2/agent-session-requests/{id}/token": {
-      "post": {
-        "description": "Send the poll token every `interval` seconds. 400 with code authorization_pending: not decided yet. slow_down: you polled too soon, and the interval is now 5 seconds longer (see Retry-After). access_denied: your person said no, or they approved and the session could not be started (then details[0].issue says why: vault_lost, end_passed, service_gone, not_allowed or refused, and you may start a new request). expired_token: the request is over. 200: your session is started, and this answer holds its token, once. A poll after that is expired_token: the token is never given twice. If the 200 does not reach you, the session is live and nobody holds its token: it is not ended for you. Your person finds it in the vault's list of agent sessions with lastUsedAt null, and can end it there. Start a new request.",
-        "parameters": [
-          {
-            "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": false,
-            "schema": {
-              "maxLength": 255,
-              "minLength": 1,
-              "type": "string"
-            }
-          },
-          {
-            "description": "The request's id.",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "The request's id.",
-              "maxLength": 64,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PollAgentSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CollectedAgentSessionRequest"
-                }
-              }
-            },
-            "description": "The new session, with its token shown once."
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad request."
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "No such request, or not its poll token."
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Validation failed."
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Too many calls from this address in a minute, starts and polls counted together (the hosted service only). Wait Retry-After seconds, 60 at most, then poll again with the same poll token: the request is not lost."
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unexpected error."
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "This server cannot make a token: its CREDENTIAL_PEPPER_SECRET setting is missing or too short."
-          }
-        },
-        "security": [],
-        "summary": "Poll an agent session request",
-        "x-onecli-access": {
-          "credentials": []
         }
       }
     },
@@ -7068,6 +6383,104 @@
           }
         ],
         "summary": "Read who you are, as an agent session",
+        "x-onecli-access": {
+          "credentials": [
+            "agentSession"
+          ]
+        }
+      }
+    },
+    "/v2/agent-sessions/me/approvals": {
+      "get": {
+        "description": "The calls of the calling session that the gateway holds right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path and when it was held and runs out. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSessionHeldCallList"
+                }
+              }
+            },
+            "description": "Your waiting calls."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one)."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The session stopped between the check of its token and this read. It is over: do not ask again."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "A machine started this agent session. The gateway is asked in a person's name, and here there is none."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The gateway did not answer. Try again. Never read this as nothing waiting."
+          }
+        },
+        "security": [
+          {
+            "agentSessionBearer": []
+          }
+        ],
+        "summary": "List your calls that wait for approval, as an agent session",
         "x-onecli-access": {
           "credentials": [
             "agentSession"
@@ -9829,7 +9242,7 @@
         }
       },
       "post": {
-        "description": "Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys.",
+        "description": "Makes an auth key and returns it once. For whoever manages the machine's vault. A machine may hold several live auth keys. A key has no end: it works while the machine uses it, and stops by itself after 90 days unused.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -13708,7 +13121,7 @@
     },
     "/v2/signups": {
       "post": {
-        "description": "For an agent with no account and no person at hand. Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key (deviceKey) starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address. GET /v1/instance says whether this server takes agent sign-ups (capabilities.agentSignUps).",
+        "description": "For an agent with no account and no person at hand. Say whose computer you run on (computer). Makes an unclaimed account: an organization nobody can sign in to, with one vault and the Test key. Your key starts agent sessions there and manages nothing, and those sessions reach the Test key's host only: every other call answers 403 claim_required. Give your person claimUrl and code. When they claim, the same key works in their organization. Unclaimed, the account is deleted after 7 days. At most 20 an hour from one address.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
@@ -13752,16 +13165,6 @@
               }
             },
             "description": "Bad request."
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
           },
           "422": {
             "content": {
@@ -13961,7 +13364,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "409": {
             "content": {
@@ -14006,18 +13409,19 @@
         },
         "security": [
           {
-            "deviceBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Delete your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
       },
       "get": {
-        "description": "With the device key the sign-up gave you. Says whether a person has opened the link or claimed, where your key works now, and each service you asked for as asked or connected. Works before and after the claim.",
+        "description": "With the key the sign-up gave you. Says whether a person has opened the link or claimed, what you became and where your key works now, whether your key must be swapped (replaceKey), and each service you asked for as asked or connected. Works before and after the claim.",
         "responses": {
           "200": {
             "content": {
@@ -14067,7 +13471,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "422": {
             "content": {
@@ -14102,12 +13506,13 @@
         },
         "security": [
           {
-            "deviceBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Read your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
@@ -14173,7 +13578,7 @@
                 }
               }
             },
-            "description": "This OneCLI takes no agent sign-ups: sign in with a person (onecli login). Or, with a key, the key made no sign-up."
+            "description": "This key made no sign-up."
           },
           "409": {
             "content": {
@@ -14218,12 +13623,135 @@
         },
         "security": [
           {
-            "deviceBearer": []
+            "signupKeyBearer": []
           }
         ],
         "summary": "Change your sign-up",
         "x-onecli-access": {
           "credentials": [
+            "authKey",
+            "deviceKey"
+          ]
+        }
+      }
+    },
+    "/v2/signups/me/key": {
+      "post": {
+        "description": "Only when GET /v2/signups/me says replaceKey: your person made you the other kind than you said. Answers your new key once, of that kind, and your old key stops. Store the new key and drop the old one at once (onecli does both). A second call is 409: the first one's key is the one to keep.",
+        "parameters": [
+          {
+            "description": "Not accepted on this call: its answer shows a secret once and is never stored. Sending it is 400 bad_request.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupKey"
+                }
+              }
+            },
+            "description": "Your new key, shown once."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed. A key that is right but whose identity is paused is told so: the first detail's issue is identity_paused."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "This key made no sign-up, or the key made for you is gone (your person signed it out or deleted it)."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Nothing to replace: keep the key you have."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "signupKeyBearer": []
+          }
+        ],
+        "summary": "Fetch your replacement key",
+        "x-onecli-access": {
+          "credentials": [
+            "authKey",
             "deviceKey"
           ]
         }
@@ -14362,7 +13890,7 @@
     },
     "/v2/signups/{id}/claim": {
       "post": {
-        "description": "For a signed-in person. Approves the agent's machine into the organization of this call: makes a device of yours there, as approving onecli login does, and moves the agent's key onto it. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.",
+        "description": "For a signed-in person. Approves the agent into the organization of this call, as your device (as approving onecli login does) or as a machine on a vault you manage. The kind the agent said keeps its key. The other kind makes the agent swap its key once. The unclaimed account is deleted. Once: a second claim is 404. A sign-in only: a key is answered 403, whatever it may do.",
         "parameters": [
           {
             "description": "Not accepted on this call: its answer is never stored. Sending it is 400 bad_request.",
@@ -14437,7 +13965,7 @@
                 }
               }
             },
-            "description": "The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours. The message names it, masked."
+            "description": "The sign-up is bound to an address that is not the one you signed in with, or that your sign-in did not prove is yours: the message names it, masked, and details say field email, issue bound_elsewhere. Or, for a machine, you can use the vault and do not manage it."
           },
           "404": {
             "content": {
@@ -14506,7 +14034,7 @@
     },
     "/v2/skill": {
       "get": {
-        "description": "A short markdown page that tells an agent what OneCLI is, how to connect, how to call an API through the gateway, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own, and it names the agent sign-up only where that deployment takes them.",
+        "description": "A short markdown page that tells an agent what OneCLI is, how to set it up, how to call an API through the gateway, how to ask its person for an app, and what to do when a call is held. Needs no credential. The same text for every caller of one deployment: the addresses in it are that deployment's own.",
         "responses": {
           "200": {
             "content": {

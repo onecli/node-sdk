@@ -63,78 +63,77 @@ export interface ServiceHostMismatchError {
   header: string;
 }
 
-/** 401: the provider rejected the service's saved login. `connect_url`
+/** 401: the provider rejected the service's saved login. `url`
  * reconnects it. */
 export interface ServiceNeedsReconnectError {
   error: "service_needs_reconnect";
   message: string;
   provider: string;
   service_id: string;
-  connect_url: string;
+  url: string;
 }
 
 /**
  * 401/403 (the upstream status is kept): the vault has a service for this
  * host, and the session was not given it. A person can add it on the
- * session's page, `manage_url`.
+ * session's page, `url`.
  */
 export interface NotInSessionError {
   error: "not_in_session";
   message: string;
   provider: string;
   service_id: string;
-  manage_url: string;
+  url: string;
 }
 
 /** 401/403 (the upstream status is kept): the session lists a service for
  * this host, but the vault has set no permission for it, so the request went
  * out without its credential. Asking for the service again changes nothing:
- * a person sets what agents may do with it at `manage_url`. */
+ * a person sets what agents may do with it at `url`. */
 export interface PermissionNotSetError {
   error: "permission_not_set";
   message: string;
   provider: string;
   service_id: string;
-  manage_url: string;
+  url: string;
 }
 
 /** 401/403 (the upstream status is kept): the session lists a service for
  * this host, but the vault is set to never give it to agents, so the request
  * went out without its credential. Only a person can change that, at
- * `manage_url`. */
+ * `url`. */
 export interface PermissionNeverError {
   error: "permission_never";
   message: string;
   provider: string;
   service_id: string;
-  manage_url: string;
+  url: string;
 }
 
 /** 401/403 (the upstream status is kept): the session has a key for this
  * host, but its stored value could not be read, so the request went out
- * without it. `manage_url` is where the value is entered again. */
+ * without it. `url` is where the value is entered again. */
 export interface CredentialUnavailableError {
   error: "credential_unavailable";
   message: string;
   provider: string;
   service_id: string;
-  manage_url: string;
+  url: string;
 }
 
 /**
  * 401/403 (the upstream status is kept): the vault has nothing for this
  * host. A person can add it: for a known app, `provider` names it and
- * `connect_url` adds it. For any other host, `path` is set and `secret_url`
- * opens the new key form.
+ * `url` adds it. For any other host, `path` is set and `url` opens the new
+ * key form.
  */
 export interface NoServiceError {
   error: "no_service";
   message: string;
   hostname: string;
   provider?: string;
-  connect_url?: string;
   path?: string;
-  secret_url?: string;
+  url?: string;
 }
 
 /** 403: a GitHub organization refused the service's token. */
@@ -144,7 +143,7 @@ export interface GithubOrgAccessRequiredError {
   provider: string;
   org: string;
   reason: "approval_required" | "sso_required";
-  connect_url: string;
+  url: string;
 }
 
 /** 403: the gateway does not send a credential over plain HTTP. */
@@ -162,7 +161,7 @@ export interface BlockedByPolicyError {
   rule_name: string;
   method: string;
   path: string;
-  dashboard_url: string;
+  url: string;
 }
 
 /** 403: nothing allowed the request under a deny-by-default posture. */
@@ -172,7 +171,7 @@ export interface BlockedByDefaultPolicyError {
   method: string;
   host: string;
   path: string;
-  dashboard_url: string;
+  url: string;
 }
 
 /** 403: the request asks the service to run it as another method

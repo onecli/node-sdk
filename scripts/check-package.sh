@@ -128,8 +128,8 @@ echo "exports: the type files and the code export the same values"
 # 5. Type-check a consumer file, with the library's own types checked too.
 consumer() {
   cat << 'EOF'
-import { AgentSession, CreatedAuthKey, OneCLI, OneCLIAgentSession, OneCLIApiError, OneCLIIdentity } from "@onecli-sh/sdk";
-import type { AgentSessionDetails, IdentitySelf, Machine, Page, RequestOptions, Vault } from "@onecli-sh/sdk";
+import { AgentSession, CreatedAuthKey, OneCLI, OneCLIAgentSession, OneCLIApiError, OneCLIIdentity, StartedSignup } from "@onecli-sh/sdk";
+import type { AgentSessionDetails, IdentitySelf, Machine, Page, RequestOptions, Signup, Vault } from "@onecli-sh/sdk";
 
 declare const key: string;
 declare const token: string;
@@ -157,9 +157,11 @@ export const machines = async (authKey: string): Promise<string[]> => {
   const session: AgentSession = await identity.agentSessions.create({ services: "all" });
   const onecli = new OneCLI({ key });
   const listed: Page<Machine> = await onecli.machines.list("v1", { limit: 5 });
-  const made: CreatedAuthKey = await onecli.authKeys.create(me.identity.id, { name: "runner", expiresInDays: 30 });
+  const made: CreatedAuthKey = await onecli.authKeys.create(me.identity.id, { name: "runner" });
   await onecli.authKeys.revoke(me.identity.id, made.id, { endSessions: true });
-  return [session.id, made.key, made.expiresAt, ...listed.data.map((machine) => machine.name)];
+  const started: StartedSignup = await OneCLI.signup({ computer: "agent", name: "runner" });
+  const signup: Signup = await OneCLI.identity({ authKey: started.key }).signups.me();
+  return [session.id, made.key, made.expiresAt ?? "no end", signup.id, ...listed.data.map((machine) => machine.name)];
 };
 
 // The sandbox flow, in a project whose own lib is plain ES2022.

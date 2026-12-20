@@ -587,7 +587,6 @@ describe("what the package exports", () => {
     // A new export is a promise to every caller: add it here, to the README and to a test.
     expect(Object.keys(await import("../src/index.js")).sort()).toEqual([
       "AgentSession",
-      "AgentSessionRequest",
       "CLIENT_HEADER",
       "CreatedAuthKey",
       "OneCLI",
@@ -600,6 +599,8 @@ describe("what the package exports", () => {
       "SERVICES_HEADER",
       "SERVICE_ID_HEADER",
       "SandboxSession",
+      "SignupKey",
+      "StartedSignup",
       "TOKEN_PREFIXES",
       "parseGatewayError",
     ]);

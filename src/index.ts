@@ -5,9 +5,12 @@ export type {
   OneCLIIdentityOptions,
   SandboxOptions,
   CheckOptions,
+  CheckServiceTarget,
+  SignupOptions,
   TransportOptions,
 } from "./client.js";
 import type * as owner from "./owner.js";
+import type * as signup from "./signup.js";
 import type { IdentityStartAgentSessionInput, StartAgentSessionInput } from "./v2/types.js";
 
 // The groups of the owner part and of the identity part are made by
@@ -24,6 +27,7 @@ export type Keys = owner.Keys;
 export type OrgRules = owner.OrgRules;
 export type ServiceReads = owner.ServiceReads;
 export type Services = owner.Services;
+export type Signups = signup.Signups;
 export type Sources = owner.Sources;
 export type VaultReads = owner.VaultReads;
 export type Vaults = owner.Vaults;
@@ -37,8 +41,7 @@ export type {
 export { AgentSession } from "./agent-session.js";
 export { CreatedAuthKey } from "./auth-key.js";
 export { SandboxSession } from "./sandbox-session.js";
-export { AgentSessionRequest } from "./agent-session-request.js";
-export type { AgentSessionRequestWaitOptions } from "./agent-session-request.js";
+export { SignupKey, StartedSignup } from "./signup.js";
 export type { RequestOptions, ResponseInfo } from "./http.js";
 export { OneCLIError, OneCLIRequestError, OneCLIApiError } from "./errors.js";
 export { CLIENT_HEADER, SDK_VERSION } from "./http.js";

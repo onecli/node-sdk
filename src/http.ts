@@ -178,15 +178,6 @@ export class Http {
     this.#clock = clock;
   }
 
-  /** The same transport with another bearer, for a call made as a session with its own token. */
-  withBearer = (bearer: string): Http =>
-    new Http(
-      this.baseUrl,
-      bearer,
-      { timeout: this.timeout, maxRetries: this.maxRetries, onResponse: this.#onResponse },
-      this.#clock,
-    );
-
   #url = (path: string, query?: HttpRequest["query"]): string => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(query ?? {})) {

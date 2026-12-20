@@ -3,7 +3,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { OneCLI, OneCLIApiError, OneCLIError, TOKEN_PREFIXES } from "../src/index.js";
 import { redact } from "../src/errors.js";
 import { jsonAnswer, recordFetch } from "./helpers/record.js";
-import { authKey, authKeyOf, errorBody, sessionSelf, startedSession, tokenOf } from "./helpers/session.js";
+import { authKey, authKeyOf, errorBody, sessionSelf, startedSession, startedSignup, tokenOf } from "./helpers/session.js";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -19,7 +19,6 @@ describe("redact", () => {
     "oc_key_abcdefghijkl_0123456789",
     "oc_agent_abcdefghijkl_0123456789",
     "oc_auth_abcdefghijkl_0123456789",
-    "oc_poll_0123456789abcdef",
     "oc_scim_0123456789abcdef",
     // Keys made before the prefixes: `oc_` or `oc_org_` and 64 hex characters.
     `oc_${"0123456789abcdef".repeat(4)}`,
@@ -102,7 +101,7 @@ describe("redact", () => {
   it("keeps every hint the SDK itself writes, word for word", () => {
     const messages = [
       () => new OneCLI({ key: tokenOf("abcdefgh") }),
-      () => new OneCLI({ key: "oc_poll_abcdefgh" }),
+      () => new OneCLI({ key: "oc_scim_abcdefgh" }),
       () => OneCLI.agentSession({ token: "not-a-token" }),
       () => new OneCLI({ key: authKeyOf("abcdefgh") }),
       () => OneCLI.identity({ authKey: "not-a-key" }),
@@ -131,29 +130,21 @@ describe("redact", () => {
     },
   );
 
-  it.each(["oc_poll_abc", "oc_scim_abc", "oc_auth_abc"])("the owner part refuses %s", (key) => {
+  it.each(["oc_scim_abc", "oc_auth_abc"])("the owner part refuses %s", (key) => {
     expect(() => new OneCLI({ key })).toThrow(/managing key/);
   });
 });
 
-// Every object of the package that holds a key, a session's token or a poll token,
+// Every object of the package that holds a key, a session's token or a sign-up's key,
 // made through the public client, and every way a program might print one.
 describe("an object that holds a token never shows it", () => {
   const URL_ = "https://api.test";
   const KEY = ["oc", "key", "redacttest0123456789"].join("_");
   const TOKEN = tokenOf("redacttest0123456789");
-  const POLL = ["oc", "poll", "redacttest0123456789"].join("_");
   const AUTH_KEY = authKeyOf("redacttest0123456789");
-  const SECRETS = [TOKEN, POLL, KEY, AUTH_KEY, "redacttest0123456789"];
+  const SECRETS = [TOKEN, KEY, AUTH_KEY, "redacttest0123456789"];
 
-  const requestStarted = {
-    id: "asr_1",
-    userCode: "BCDF-GHJK",
-    verificationUrl: "https://app.test/connect",
-    pollToken: POLL,
-    expiresAt: "2099-01-01T00:00:00.000Z",
-    interval: 5,
-  };
+  const signupStarted = { ...startedSignup(), key: AUTH_KEY };
 
   const holders: Record<string, () => Promise<object>> = {
     "the owner part": async () => new OneCLI({ key: KEY, url: URL_ }),
@@ -175,17 +166,13 @@ describe("an object that holds a token never shows it", () => {
       recordFetch(() => jsonAnswer(200, sessionSelf()));
       return OneCLI.agentSession({ token: TOKEN, url: URL_ }).sandbox();
     },
-    AgentSessionRequest: async () => {
-      recordFetch(() => jsonAnswer(201, requestStarted));
-      return OneCLI.requestSession({}, { url: URL_ });
+    "StartedSignup from OneCLI.signup": async () => {
+      recordFetch(() => jsonAnswer(201, signupStarted));
+      return OneCLI.signup({ computer: "agent" }, { url: URL_ });
     },
-    "AgentSession from a request's wait()": async () => {
-      recordFetch((call) => (call.path.endsWith("/token") ? jsonAnswer(200, startedSession(TOKEN)) : jsonAnswer(201, requestStarted)));
-      const request = await OneCLI.requestSession({}, { url: URL_ });
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      const waiting = request.wait();
-      await vi.advanceTimersByTimeAsync(5000);
-      return waiting;
+    "SignupKey from signups.replaceKey": async () => {
+      recordFetch(() => jsonAnswer(201, { key: AUTH_KEY }));
+      return OneCLI.identity({ authKey: authKeyOf("another0123456789"), url: URL_ }).signups.replaceKey();
     },
   };
 
@@ -216,12 +203,13 @@ describe("an object that holds a token never shows it", () => {
     ["the session's own status", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).status()],
     ["check", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).check("GET", "https://api.example.com/x")],
     ["end", () => OneCLI.agentSession({ token: TOKEN, url: URL_, maxRetries: 0 }).end()],
-    ["requestSession", () => OneCLI.requestSession({}, { url: URL_, maxRetries: 0 })],
+    ["signup", () => OneCLI.signup({ computer: "agent" }, { url: URL_, maxRetries: 0 })],
+    ["signups.replaceKey", () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_, maxRetries: 0 }).signups.replaceKey()],
     ["authKeys.create", () => new OneCLI({ key: KEY, url: URL_, maxRetries: 0 }).authKeys.create("idn_1", { name: "runner" })],
     ["the identity part's me", () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_, maxRetries: 0 }).me()],
     ["the identity part's start", () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_, maxRetries: 0 }).agentSessions.create({ services: "all" })],
   ])("an error of %s that quotes a token back keeps it out of every view", async (_, call) => {
-    const quoted = `bad ${TOKEN} and ${POLL} with ${KEY} and ${AUTH_KEY} via https://x:${TOKEN}@gw.test:443`;
+    const quoted = `bad ${TOKEN} with ${KEY} and ${AUTH_KEY} via https://x:${TOKEN}@gw.test:443`;
     recordFetch(() => jsonAnswer(400, { error: { ...(errorBody("bad_request", quoted) as { error: object }).error, details: [{ field: "f", issue: "i", message: quoted }] } }));
     const error: unknown = await call().then(
       () => new Error("no error"),

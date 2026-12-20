@@ -681,8 +681,8 @@ export class AuthKeys {
     paginate((cursor) => this.list(machineId, { cursor }, options));
 
   /**
-   * Make an auth key for a machine. It ends after `expiresInDays`
-   * (1 to 365, 90 when left out): there is no key that never ends.
+   * Make an auth key for a machine. It has no end date, and stops by
+   * itself after 90 days unused.
    *
    * This call shows the key once. It sends no Idempotency-Key and is never
    * sent again after it may have run: a second send could make a second key.

@@ -47,7 +47,7 @@ describe("the token", () => {
 
   it.each([
     ["a managing key", ["oc", "key", "abcdefgh"].join("_")],
-    ["a poll token", ["oc", "poll", "abcdefgh"].join("_")],
+    ["a directory sync token", ["oc", "scim", "abcdefgh"].join("_")],
     ["a token with a space", `${TOKEN} x`],
   ])("refuses %s before any call, and keeps it out of the error", (_, token) => {
     const error: unknown = (() => {

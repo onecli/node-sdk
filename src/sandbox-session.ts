@@ -3,8 +3,8 @@
  * call APIs through the gateway as that session.
  *
  * `OneCLIAgentSession#sandbox` answers one. `AgentSession`, which
- * `agentSessions.create` and `AgentSessionRequest#wait` answer, is one with
- * every field of the session, and it ends when its `await using` scope does.
+ * `agentSessions.create` answers, is one with every field of the session,
+ * and it ends when its `await using` scope does.
  */
 import { allowHostsFor, buildSessionEnv, gatewayBaseUrl, SETUP_COMMAND } from "./session-env.js";
 import { OneCLIApiError } from "./errors.js";
