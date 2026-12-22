@@ -202,6 +202,57 @@ export interface ManualApprovalDeniedError {
   approval_id: string;
 }
 
+/**
+ * 403: the request needs a person's approval, and the gateway kept it.
+ * Nothing was sent yet. Give your person `url`, then collect the answer: run
+ * `onecli approvals wait <approval_id>`, or send the very same request again
+ * (that connection waits). Do one or the other. A person can approve until
+ * `expires_at`.
+ */
+export interface ApprovalPendingError {
+  error: "approval_pending";
+  message: string;
+  approval_id: string;
+  /** The page where a person approves the session's waiting requests. */
+  url: string;
+  /** RFC 3339. */
+  expires_at: string;
+}
+
+/** 429: the session already has as many kept requests waiting for approval
+ * as it may have. This one was not kept and nothing was sent. A person
+ * answers the waiting ones at `url`. */
+export interface TooManyPendingApprovalsError {
+  error: "too_many_pending_approvals";
+  message: string;
+  url: string;
+}
+
+/** 502: a kept request was approved and sent, and no answer came back. It
+ * may have run: check before sending it again. */
+export interface ApprovalResultUnknownError {
+  error: "approval_result_unknown";
+  message: string;
+  approval_id: string;
+}
+
+/** 502: a kept request was approved and sent, and the service's answer was
+ * too large to keep. It ran: `status` is the service's own status. */
+export interface ApprovalAnswerTooLargeError {
+  error: "approval_answer_too_large";
+  message: string;
+  approval_id: string;
+  status: number;
+}
+
+/** 403: the agent cancelled the kept request before a person answered.
+ * Nothing was sent. */
+export interface ApprovalCancelledError {
+  error: "approval_cancelled";
+  message: string;
+  approval_id: string;
+}
+
 /** 403: the request was approved, but while it waited the session lost the
  * service it uses, or the vault's permissions changed to refuse it. Nothing
  * was sent. Do not send it again on your own: run `onecli check` to see what
@@ -373,6 +424,11 @@ export type GatewayError =
   | MethodOverrideRefusedError
   | RateLimitedError
   | ManualApprovalDeniedError
+  | ApprovalPendingError
+  | TooManyPendingApprovalsError
+  | ApprovalResultUnknownError
+  | ApprovalAnswerTooLargeError
+  | ApprovalCancelledError
   | ApprovalNoLongerValidError
   | GatewayRestartingError
   | ApprovalStoreUnavailableError
@@ -413,6 +469,11 @@ export const GATEWAY_ERROR_CODES = {
   method_override_refused: true,
   rate_limited: true,
   manual_approval_denied: true,
+  approval_pending: true,
+  too_many_pending_approvals: true,
+  approval_result_unknown: true,
+  approval_answer_too_large: true,
+  approval_cancelled: true,
   approval_no_longer_valid: true,
   gateway_restarting: true,
   approval_store_unavailable: true,

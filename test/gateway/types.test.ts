@@ -244,6 +244,13 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     },
     { error: "rate_limited", message: "This request was rate-limited by an OneCLI policy rule.", limit: 10, window: "minute" },
     { error: "manual_approval_denied", message: "The reviewer declined this approval request.", reason: "declined", approval_id: "apr_1" },
+    {
+      error: "too_many_pending_approvals",
+      message: "This agent session has 50 requests waiting for approval. This one was not kept.",
+      url: `${DASH}/v/v1?session=s1`,
+    },
+    { error: "approval_result_unknown", message: "This request was approved and sent, and no answer came back. It may have run.", approval_id: "apr_1" },
+    { error: "approval_cancelled", message: "This request was cancelled before a person answered. Nothing was sent.", approval_id: "apr_1" },
     { error: "approval_no_longer_valid", message: "This request was approved, but while it waited the agent session lost the service it uses.", approval_id: "apr_1" },
     { error: "gateway_restarting", message: "OneCLI gateway is restarting.", approval_id: "apr_1" },
     { error: "approval_store_unavailable", message: "OneCLI manual approval service is temporarily unavailable." },
@@ -309,6 +316,36 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     }
     expect(parsed.reason).toBe("expired");
     expect(parsed.approval_id).toBe("apr_2");
+  });
+
+  it("narrows approval_pending to the id, the link for a person and the end of the wait", () => {
+    const parsed = parseGatewayError({
+      error: "approval_pending",
+      message: "This request waits for your person's approval. Nothing was sent yet.",
+      approval_id: "apr_3",
+      url: `${DASH}/v/v1?session=s1`,
+      expires_at: "2026-12-22T10:15:00Z",
+    });
+    if (parsed?.error !== "approval_pending") {
+      expect.unreachable("expected approval_pending");
+    }
+    expect(parsed.approval_id).toBe("apr_3");
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
+    expect(parsed.expires_at).toBe("2026-12-22T10:15:00Z");
+  });
+
+  it("narrows approval_answer_too_large to the service's own status", () => {
+    const parsed = parseGatewayError({
+      error: "approval_answer_too_large",
+      message: "This request was approved and sent, and the answer was too large to keep.",
+      approval_id: "apr_4",
+      status: 200,
+    });
+    if (parsed?.error !== "approval_answer_too_large") {
+      expect.unreachable("expected approval_answer_too_large");
+    }
+    expect(parsed.approval_id).toBe("apr_4");
+    expect(parsed.status).toBe(200);
   });
 
   it("narrows credits_exhausted to the day the credits refill", () => {
