@@ -221,6 +221,13 @@ const NOT_COVERED: Record<string, string> = {
   "POST /v2/signups/verify": "signed-in session only: a person finds a sign-up by its code.",
   "POST /v2/signups/{id}/claim": "signed-in session only: a person claims a sign-up.",
   "GET /v2/skill/{file}": "a markdown file of the skill for an agent to read, not a JSON call.",
+  "GET /v2/org/connections/{id}/connect-fields": "signed-in session only: what an organization connection's connect form starts from.",
+  "GET /v2/services/{id}/connect-fields": "no SDK call yet: what a service's connect form starts from.",
+  "GET /v2/vaults/{id}/llm-key-order": "no SDK call yet: the order of a vault's LLM keys.",
+  "PUT /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: sets the order of a vault's LLM keys.",
+  "DELETE /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: goes back to the default order.",
+  "GET /v2/vaults/{id}/llm-key-rests": "no SDK call yet: which of a vault's LLM keys rest.",
+  "DELETE /v2/vaults/{id}/llm-key-rests/{serviceId}": "no SDK call yet: wakes a resting LLM key.",
   "GET /v2/vaults/{id}/requested-services": "dashboard only: what agents asked for when their sign-up was claimed.",
   "DELETE /v2/vaults/{id}/requested-services": "dashboard only: clears what agents asked for.",
 };

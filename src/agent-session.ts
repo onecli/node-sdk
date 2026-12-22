@@ -40,8 +40,10 @@ export class AgentSession extends SandboxSession {
   /** What the session may use, by name. Never a value. */
   readonly services: readonly AgentSessionService[];
   readonly serviceCount: number;
-  /** How many requests the session has sent through the gateway, whatever was decided. */
+  /** How many requests the session has sent through the gateway, whatever was decided. Counted up to 1000. */
   readonly requestCount: number;
+  /** true: the session sent more than `requestCount` says. */
+  readonly requestCountCapped: boolean;
   readonly createdAt: string;
   readonly endedAt: string | null;
   readonly lastUsedAt: string | null;
@@ -57,6 +59,7 @@ export class AgentSession extends SandboxSession {
     this.services = Object.freeze((Array.isArray(started.services) ? started.services : []).map(frozenCopy));
     this.serviceCount = started.serviceCount;
     this.requestCount = started.requestCount;
+    this.requestCountCapped = started.requestCountCapped;
     this.createdAt = started.createdAt;
     this.endedAt = started.endedAt;
     this.lastUsedAt = started.lastUsedAt;
@@ -89,6 +92,7 @@ export class AgentSession extends SandboxSession {
       services: this.services,
       serviceCount: this.serviceCount,
       requestCount: this.requestCount,
+      requestCountCapped: this.requestCountCapped,
       createdAt: this.createdAt,
       endedAt: this.endedAt,
       lastUsedAt: this.lastUsedAt,

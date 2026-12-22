@@ -28,6 +28,7 @@ export const startedSession = (token: string, change: Partial<StartedAgentSessio
   services: [{ id: "svc_1", kind: "api_key", name: "Stripe", app: null, shared: false }],
   serviceCount: 1,
   requestCount: 0,
+  requestCountCapped: false,
   createdAt: "2026-12-07T12:00:00.000Z",
   expiresAt: "2026-12-07T13:00:00.000Z",
   endedAt: null,

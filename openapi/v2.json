@@ -183,8 +183,12 @@
             ]
           },
           "requestCount": {
-            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped.",
             "type": "integer"
+          },
+          "requestCountCapped": {
+            "description": "true: the session sent more than requestCount (1000), and a person reads it as 1,000+.",
+            "type": "boolean"
           },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
@@ -274,6 +278,7 @@
           "services",
           "serviceCount",
           "requestCount",
+          "requestCountCapped",
           "createdAt",
           "expiresAt",
           "endedAt",
@@ -862,8 +867,12 @@
             ]
           },
           "requestCount": {
-            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped.",
             "type": "integer"
+          },
+          "requestCountCapped": {
+            "description": "true: the session sent more than requestCount (1000), and a person reads it as 1,000+.",
+            "type": "boolean"
           },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
@@ -953,6 +962,7 @@
           "services",
           "serviceCount",
           "requestCount",
+          "requestCountCapped",
           "createdAt",
           "expiresAt",
           "endedAt",
@@ -1677,6 +1687,21 @@
         ],
         "type": "object"
       },
+      "ConnectFields": {
+        "properties": {
+          "fields": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The form's field names with what the connection holds for them, for example accessKeyId and region. Only fields the app fills in again, and never a secret one. Empty for a key, and for an app with no such field.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "fields"
+        ],
+        "type": "object"
+      },
       "ConnectSourceBody": {
         "oneOf": [
           {
@@ -2175,6 +2200,127 @@
           "object",
           "null"
         ]
+      },
+      "LlmKeyOrder": {
+        "properties": {
+          "custom": {
+            "description": "true: the vault has a saved order. false: the default order (subscriptions first, then API keys, the vault's own before shared ones).",
+            "type": "boolean"
+          },
+          "provider": {
+            "description": "The provider. anthropic only for now.",
+            "enum": [
+              "anthropic"
+            ],
+            "type": "string"
+          },
+          "services": {
+            "description": "The provider's keys in this vault, first tried first.",
+            "items": {
+              "$ref": "#/components/schemas/LlmKeyOrderService"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "custom",
+          "services"
+        ],
+        "type": "object"
+      },
+      "LlmKeyOrderService": {
+        "properties": {
+          "enabled": {
+            "description": "false: turned off. It keeps its place, and is skipped.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The service's id.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "plan": {
+            "description": "subscription: a Claude plan signed in with OAuth. api_key: a paid API key.",
+            "enum": [
+              "subscription",
+              "api_key"
+            ],
+            "type": "string"
+          },
+          "shared": {
+            "description": "true: an organization key shared with this vault.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "plan",
+          "shared",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "LlmKeyOrderWrite": {
+        "properties": {
+          "serviceIds": {
+            "description": "Every key of the provider in this vault, each once, first tried first.",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "serviceIds"
+        ],
+        "type": "object"
+      },
+      "LlmKeyRest": {
+        "properties": {
+          "provider": {
+            "description": "The provider. anthropic only for now.",
+            "enum": [
+              "anthropic"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it rests. plan_limit_reached: a subscription's usage limit was reached, until the time the provider gave. rate_limited: an API key hit its rate limit. key_refused: the provider refused the key or its sign-in (expired or revoked). no_credit: an API key is out of credit. null: not known.",
+            "enum": [
+              "plan_limit_reached",
+              "rate_limited",
+              "key_refused",
+              "no_credit",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serviceId": {
+            "description": "The service's id.",
+            "type": "string"
+          },
+          "until": {
+            "description": "ISO 8601. When it wakes by itself and requests get it again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "serviceId",
+          "provider",
+          "until",
+          "reason"
+        ],
+        "type": "object"
       },
       "LookUpSignup": {
         "additionalProperties": false,
@@ -3925,7 +4071,7 @@
                 "type": "string"
               },
               "name": {
-                "description": "Left out, the API names the key by its kind: \"Anthropic API key\" for an API key, \"Claude account\" or \"ChatGPT account\" for a subscription's credential, or \"Anthropic API key 2\" and so on when that name is taken. A name you send must be free.",
+                "description": "Left out, the API names the key by its kind and what its provider says of it: \"Claude account (ada@example.com)\" for a Claude subscription, \"ChatGPT account (ada@example.com)\" for a ChatGPT one, \"Anthropic API key (Acme)\" for an Anthropic API key (its organization), and \"OpenAI API key\" for an OpenAI one. When the provider says nothing, the kind alone (\"Claude account\"). When that name is taken, \"Claude account (ada@example.com) 2\" and so on. A name you send must be free.",
                 "maxLength": 255,
                 "minLength": 1,
                 "type": "string"
@@ -4029,6 +4175,39 @@
                   "null"
                 ]
               },
+              "connectedWith": {
+                "description": "The form an app was connected in: a pasted key (api_key) or account details (credentials_import). null: a key, an app that signed in, or one connected before this was recorded.",
+                "enum": [
+                  "api_key",
+                  "credentials_import",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keyAccount": {
+                "description": "The provider account an app's key belongs to, for AWS the account id. null: a key, or an app that records none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keyId": {
+                "description": "Which key an app holds, masked, for example AKIA...MPLE. Never the key. null: a key, or an app that records none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "keyUser": {
+                "description": "The provider user an app's key belongs to, for AWS the IAM user's name. null: a key, or an app that records none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "sentAs": {
                 "description": "How the gateway sends a key, the value as dots: a header, a query parameter or a path. Built from the stored config, never from the value. null: an app, or not known.",
                 "type": [
@@ -4039,7 +4218,11 @@
             },
             "required": [
               "sentAs",
-              "addedBy"
+              "addedBy",
+              "keyId",
+              "keyAccount",
+              "keyUser",
+              "connectedWith"
             ],
             "type": "object"
           }
@@ -4955,8 +5138,12 @@
             ]
           },
           "requestCount": {
-            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited.",
+            "description": "How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped.",
             "type": "integer"
+          },
+          "requestCountCapped": {
+            "description": "true: the session sent more than requestCount (1000), and a person reads it as 1,000+.",
+            "type": "boolean"
           },
           "runtime": {
             "description": "What the agent runs on, for example docker or macos. A label. null: not known.",
@@ -5051,6 +5238,7 @@
           "services",
           "serviceCount",
           "requestCount",
+          "requestCountCapped",
           "createdAt",
           "expiresAt",
           "endedAt",
@@ -5500,6 +5688,17 @@
           "name": {
             "type": "string"
           },
+          "needsAttention": {
+            "description": "true when one of the vault's apps must be signed in to again: agent sessions cannot use that service until a person reconnects it.",
+            "type": "boolean"
+          },
+          "needsAttentionSince": {
+            "description": "ISO 8601. When the newest of those apps stopped accepting its sign-in. null while needsAttention is false.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "serviceCount": {
             "type": "integer"
           },
@@ -5522,6 +5721,8 @@
           "color",
           "sessionCount",
           "serviceCount",
+          "needsAttention",
+          "needsAttentionSince",
           "lastUsedAt",
           "createdAt",
           "members",
@@ -10917,6 +11118,119 @@
         }
       }
     },
+    "/v2/org/connections/{id}/connect-fields": {
+      "get": {
+        "description": "The values the form of an app connected for the whole organization is filled with when it is connected again. For an admin or the owner, signed in and not using a key. Never a secret.",
+        "parameters": [
+          {
+            "description": "The connection's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The connection's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectFields"
+                }
+              }
+            },
+            "description": "The form's starting values."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not allowed."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such connection in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Read what an organization connection's connect form starts from",
+        "x-onecli-access": {
+          "credentials": [
+            "personSession"
+          ],
+          "role": "admin"
+        }
+      }
+    },
     "/v2/org/logo": {
       "delete": {
         "description": "Removes the logo of the organization this call is scoped to, so its initials are drawn again. Its owner only, signed in. Answers 204 whether or not it had one.",
@@ -12293,6 +12607,122 @@
           }
         ],
         "summary": "Rename, move, turn off, or set plain http for a service",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/services/{id}/connect-fields": {
+      "get": {
+        "description": "The values a connected app's form is filled with when it is connected again, in a vault you can use. Never a secret.",
+        "parameters": [
+          {
+            "description": "The service's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The service's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectFields"
+                }
+              }
+            },
+            "description": "The form's starting values."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this service's vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such service in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Read what a service's connect form starts from",
         "x-onecli-access": {
           "credentials": [
             "key",
@@ -15641,6 +16071,670 @@
           }
         ],
         "summary": "Rename a vault",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/vaults/{id}/llm-key-order": {
+      "get": {
+        "description": "The order the gateway tries a vault's LLM keys in, per provider, for a request that names no key. Every provider is listed, with no keys or more.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LlmKeyOrder"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The order, one entry per provider."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Read the order of a vault's LLM keys",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/vaults/{id}/llm-key-order/{provider}": {
+      "delete": {
+        "description": "Drops the vault's saved order for one provider: subscriptions first, then API keys, the vault's own before shared ones. Audited as an update of the vault.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The provider. anthropic only for now.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "description": "The provider. anthropic only for now.",
+              "enum": [
+                "anthropic"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Back to the default order."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such provider."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Go back to the default order",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      },
+      "put": {
+        "description": "Saves the order of one provider's keys in the vault. The list must hold every key of that provider in the vault, each once. Audited as an update of the vault.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The provider. anthropic only for now.",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "description": "The provider. anthropic only for now.",
+              "enum": [
+                "anthropic"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LlmKeyOrderWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LlmKeyOrder"
+                }
+              }
+            },
+            "description": "The provider's order after the write."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The list is not the vault's keys of this provider: a key was added or removed. Read the order again."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An empty list, a service listed twice, or no such provider."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Set the order of a vault's LLM keys",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/vaults/{id}/llm-key-rests": {
+      "get": {
+        "description": "The vault's LLM keys that rest now, its own and shared ones, in the order they are tried. A key rests only where it has somewhere to move: two or more keys of its provider are turned on. A shared key's rest is the same in every vault it is shared with.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/LlmKeyRest"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The resting keys. Empty: none rests."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault in this organization."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The gateway could not be asked. Try again in a moment."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Read which of a vault's LLM keys rest",
+        "x-onecli-access": {
+          "credentials": [
+            "key",
+            "deviceKey",
+            "personSession"
+          ],
+          "keyPermission": "manage",
+          "role": "member"
+        }
+      }
+    },
+    "/v2/vaults/{id}/llm-key-rests/{serviceId}": {
+      "delete": {
+        "description": "Ends the key's rest: the next request that reaches its place in the order gets it again. If the provider still refuses it, it rests again. Fine when it is not resting. A shared key wakes in every vault. Audited as an update of the key.",
+        "parameters": [
+          {
+            "description": "The vault's id.",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "The vault's id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The LLM key's service id.",
+            "in": "path",
+            "name": "serviceId",
+            "required": true,
+            "schema": {
+              "description": "The LLM key's service id.",
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Awake."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad request."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not signed in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "You cannot use this vault."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "No such vault, or no such LLM key in its order."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Validation failed."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this."
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unexpected error."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "The gateway could not be asked, or did not confirm the wake. The key may still rest. Read the rests again."
+          }
+        },
+        "security": [
+          {
+            "userBearer": []
+          }
+        ],
+        "summary": "Wake a resting LLM key",
         "x-onecli-access": {
           "credentials": [
             "key",
