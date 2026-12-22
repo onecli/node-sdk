@@ -3,6 +3,7 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  Approval,
   OwnService,
   AgentSession,
   AgentSessionDetails,
@@ -310,6 +311,12 @@ describe("the types", () => {
     // A key manages, approves, or both. Nothing else.
     expectTypeOf<Key["permissions"][number]>().toEqualTypeOf<"manage" | "approve">();
     expectTypeOf<Key["authKeyCount"]>().toEqualTypeOf<number>();
+  });
+
+  it("say of a waiting request whether OneCLI kept it, where it stands and whether a send failed", () => {
+    expectTypeOf<Approval["kept"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Approval["state"]>().toEqualTypeOf<"waiting" | "sending">();
+    expectTypeOf<Approval["sendFailure"]>().toEqualTypeOf<"unreachable" | null>();
   });
 
   it("give a started session every field of the server's answer but the token as data", () => {

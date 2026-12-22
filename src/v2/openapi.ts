@@ -500,7 +500,7 @@ export interface paths {
         };
         /**
          * List your calls that wait for approval, as an agent session
-         * @description The calls of the calling session that the gateway holds right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path and when it was held and runs out. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.
+         * @description The calls of the calling session that wait right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path, when it was made and runs out, and how it stands. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.
          */
         get: {
             parameters: {
@@ -538,17 +538,8 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The session stopped between the check of its token and this read. It is over: do not ask again. */
+                /** @description The session stopped between the check of its token and this call. It is over: do not ask again. */
                 404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description A machine started this agent session. The gateway is asked in a person's name, and here there is none. */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -588,6 +579,192 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/agent-sessions/me/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of your calls and its outcome, as an agent session
+         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading an answered or unknown call collects it: the same call sent again is then a new call. Reading it again before expiresAt answers the same thing. Nothing is ever sent by this read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Seconds to hold this request open while the state is waiting or sending. */
+                    wait?: number | null;
+                };
+                header?: never;
+                path: {
+                    /** @description The call's approval id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The call and its outcome. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentSessionCallOutcome"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such call of this session: it never was, it is another session's, or its record ran out. Also when the session stopped since its token was checked. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway did not answer. Try again. Never read this as nothing waiting. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Cancel one of your waiting calls, as an agent session
+         * @description Cancels a call of the calling session that OneCLI kept and that still waits for a person. Nothing is sent. Cancelling a call that is already cancelled succeeds again.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The call's approval id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled, or it already was. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such call of this session: it never was, it is another session's, or its record ran out. Also when the session stopped since its token was checked. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The call is being sent, or it settled another way: answered, denied, expired or unknown. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway did not answer. Try again. Never read this as nothing waiting. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1492,7 +1669,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The request was answered, or ran out, while this call was on its way. */
+                /** @description The request was answered, or ran out, while this call was on its way. Also a request that is being sent (state sending). */
                 410: {
                     headers: {
                         [name: string]: unknown;
@@ -10135,6 +10312,40 @@ export interface components {
             };
             vaultId: string;
         };
+        /** @description Set only when state is answered: the service's answer to your call, or OneCLI's own refusal when the call was refused as it was sent. null otherwise. */
+        AgentSessionCallAnswer: {
+            /** @description The answer's body, as bodyEncoding says. Empty when bodyKept is false. */
+            body: string;
+            /** @enum {string} */
+            bodyEncoding: "utf8" | "base64";
+            /** @description false: the answer was larger than 1 MiB, so only its status and headers were kept. */
+            bodyKept: boolean;
+            /** @description The answer's headers, their names in lower case. Several values of one header are joined with a comma and a space. */
+            headers: {
+                [key: string]: string;
+            };
+            /** @description The HTTP status. */
+            status: number;
+        } | null;
+        AgentSessionCallOutcome: {
+            answer: components["schemas"]["AgentSessionCallAnswer"];
+            /** @description The page where a person approves or denies the call, the same address as approveUrl on GET /v2/agent-sessions/me. */
+            approveUrl: string;
+            /** @description ISO 8601. When the call was made. */
+            createdAt: string;
+            /** @description ISO 8601. While waiting or sending: when it can no longer be approved. Otherwise: when this record is dropped. */
+            expiresAt: string;
+            host: string;
+            id: string;
+            method: string;
+            /** @description The path you asked for, as you sent it. */
+            path: string;
+            /**
+             * @description waiting: a person has not answered yet. sending: approved and on its way. answered: answer holds what came back. denied: a person refused it. expired: nobody answered in time. cancelled: you cancelled it. unknown: it was approved and sent and no answer came back, so it may have run. Check before you send it again.
+             * @enum {string}
+             */
+            state: "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "unknown";
+        };
         AgentSessionCheck: {
             /** @description The app the call is for. null: no app is known for it. */
             app: {
@@ -10202,15 +10413,22 @@ export interface components {
             scheme: "http" | "https";
         };
         AgentSessionHeldCall: {
-            /** @description ISO 8601. When the gateway held the call. */
+            /** @description ISO 8601. When the call was made. */
             createdAt: string | null;
             /** @description ISO 8601. After this the call is refused unanswered. */
             expiresAt: string | null;
             host: string;
             id: string;
+            /** @description true: OneCLI kept the call and sends it itself when a person approves. Collect its answer with GET /v2/agent-sessions/me/approvals/{id}. false: your open connection waits for the answer, and the call ends with that connection. */
+            kept: boolean;
             method: string;
             /** @description The path you asked for, as you sent it. */
             path: string;
+            /**
+             * @description waiting: a person has not answered yet. sending: it was approved and is on its way to the service.
+             * @enum {string}
+             */
+            state: "waiting" | "sending";
         };
         AgentSessionHeldCallList: {
             /** @description The page where a person approves or denies these calls, the same address as approveUrl on GET /v2/agent-sessions/me. Always there, also when nothing waits. */
@@ -10388,6 +10606,8 @@ export interface components {
             /** @description ISO 8601. After this the request is refused unanswered. */
             expiresAt: string | null;
             id: string;
+            /** @description true: OneCLI kept the call and sends it itself when it is approved. false: the agent's open connection waits for the answer, and the request ends with that connection. */
+            kept: boolean;
             request: {
                 /** @description One line for what the request does. */
                 action: string | null;
@@ -10401,10 +10621,20 @@ export interface components {
                 /** @description The path the agent asked for, as it sent it. */
                 path: string;
             };
+            /**
+             * @description unreachable: the last approval could not reach the service. Nothing was sent, and approving again tries again. null: no approval of it failed.
+             * @enum {string|null}
+             */
+            sendFailure: "unreachable" | null;
             /** @description The service an Always allow would change. Set only when the held call uses a tool of an app. null: the call is held by a key service's own level or by a rule, and always_allow is then refused. */
             serviceId: string | null;
             sessionId: string | null;
             sessionName: string | null;
+            /**
+             * @description waiting: it can be approved or denied. sending: it was approved and is on its way to the service, so it can no longer be answered.
+             * @enum {string}
+             */
+            state: "waiting" | "sending";
             /** @enum {string} */
             status: "pending";
             /** @description The tool an Always allow would set to allow: the tool of that app the held call uses. Set with serviceId, and null with it. */
