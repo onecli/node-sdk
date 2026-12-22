@@ -228,7 +228,7 @@ export interface TooManyPendingApprovalsError {
   url: string;
 }
 
-/** 502: a kept request was approved and sent, and no answer came back. It
+/** 403: a kept request was approved and sent, and no answer came back. It
  * may have run: check before sending it again. */
 export interface ApprovalResultUnknownError {
   error: "approval_result_unknown";
@@ -236,7 +236,7 @@ export interface ApprovalResultUnknownError {
   approval_id: string;
 }
 
-/** 502: a kept request was approved and sent, and the service's answer was
+/** 403: a kept request was approved and sent, and the service's answer was
  * too large to keep. It ran: `status` is the service's own status. */
 export interface ApprovalAnswerTooLargeError {
   error: "approval_answer_too_large";
