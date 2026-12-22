@@ -184,6 +184,16 @@ export interface MethodOverrideRefusedError {
   override: string;
 }
 
+/** 403: the path hides a `.` or `..` (next to an encoded slash, encoded
+ * twice, or before a `;`), so services read it as different addresses.
+ * Nothing was sent. Send it again with the full path written out. */
+export interface UnclearPathRefusedError {
+  error: "unclear_path_refused";
+  message: string;
+  method: string;
+  path: string;
+}
+
 /** 429: a policy rule's rate limit was reached. Retry-After says when to
  * retry. The limit is counted for the vault, across its sessions, not for one
  * session. */
@@ -371,6 +381,7 @@ export type GatewayError =
   | BlockedByPolicyError
   | BlockedByDefaultPolicyError
   | MethodOverrideRefusedError
+  | UnclearPathRefusedError
   | RateLimitedError
   | ManualApprovalDeniedError
   | ApprovalNoLongerValidError
@@ -411,6 +422,7 @@ export const GATEWAY_ERROR_CODES = {
   blocked_by_policy: true,
   blocked_by_default_policy: true,
   method_override_refused: true,
+  unclear_path_refused: true,
   rate_limited: true,
   manual_approval_denied: true,
   approval_no_longer_valid: true,

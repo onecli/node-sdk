@@ -242,6 +242,12 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
       path: "/v1/things",
       override: "DELETE",
     },
+    {
+      error: "unclear_path_refused",
+      message: "OneCLI refused GET /v1/x%2F..%2Fthings.",
+      method: "GET",
+      path: "/v1/x%2F..%2Fthings",
+    },
     { error: "rate_limited", message: "This request was rate-limited by an OneCLI policy rule.", limit: 10, window: "minute" },
     { error: "manual_approval_denied", message: "The reviewer declined this approval request.", reason: "declined", approval_id: "apr_1" },
     { error: "approval_no_longer_valid", message: "This request was approved, but while it waited the agent session lost the service it uses.", approval_id: "apr_1" },
