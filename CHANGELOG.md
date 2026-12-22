@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.11.0](https://github.com/onecli/node-sdk/compare/v4.10.0...v4.11.0) (2026-12-22)
+
+
+### Features
+
+* name the gateway's unclear_path_refused error ([#89](https://github.com/onecli/node-sdk/issues/89)) ([6bbfded](https://github.com/onecli/node-sdk/commit/6bbfded75c19d5573fef9f317c1ed8819f9af880))
+
 ## [4.10.0](https://github.com/onecli/node-sdk/compare/v4.9.0...v4.10.0) (2026-12-20)
 
 
