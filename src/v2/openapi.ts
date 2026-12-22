@@ -10318,7 +10318,7 @@ export interface components {
             body: string;
             /** @enum {string} */
             bodyEncoding: "utf8" | "base64";
-            /** @description false: the answer was larger than 1 MiB, so only its status and headers were kept. */
+            /** @description false: the answer's body was not kept. Either it was larger than 1 MiB, and its status and headers were kept. Or the organization's kept calls already held as much as they may, and only its status was kept. */
             bodyKept: boolean;
             /** @description The answer's headers, their names in lower case. Several values of one header are joined with a comma and a space. */
             headers: {
