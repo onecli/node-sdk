@@ -6923,7 +6923,7 @@
         }
       },
       "get": {
-        "description": "One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading an answered or unknown call collects it: the same call sent again is then a new call. Reading it again before expiresAt answers the same thing. Nothing is ever sent by this read.",
+        "description": "One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended collects it, unless you cancelled it: the same call sent again is then a new call. Reading it again before expiresAt answers the same thing. Nothing is ever sent by this read.",
         "parameters": [
           {
             "description": "The call's approval id.",

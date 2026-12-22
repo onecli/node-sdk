@@ -205,9 +205,11 @@ export interface ManualApprovalDeniedError {
 /**
  * 403: the request needs a person's approval, and the gateway kept it.
  * Nothing was sent yet. Give your person `url`, then collect the answer: run
- * `onecli approvals wait <approval_id>`, or send the very same request again
- * (that connection waits). Do one or the other. A person can approve until
- * `expires_at`.
+ * `onecli approvals wait <approval_id>`, which waits for your person, or send
+ * the very same request again once they have approved. Do one or the other.
+ * Sent before a person answers, the same request answers `approval_pending`
+ * again at once, with the same `approval_id`: do not send it in a loop to
+ * wait. A person can approve until `expires_at`.
  */
 export interface ApprovalPendingError {
   error: "approval_pending";
@@ -237,7 +239,10 @@ export interface ApprovalResultUnknownError {
 }
 
 /** 403: a kept request was approved and sent, and the service's answer was
- * too large to keep. It ran: `status` is the service's own status. */
+ * too large to keep. It ran: `status` is the service's own status. To read an
+ * answer this large, send the read with the request header
+ * `X-OneCLI-Keep: false`: it is not kept, it waits on its connection, and its
+ * answer comes back whole. */
 export interface ApprovalAnswerTooLargeError {
   error: "approval_answer_too_large";
   message: string;
@@ -245,8 +250,9 @@ export interface ApprovalAnswerTooLargeError {
   status: number;
 }
 
-/** 403: the agent cancelled the kept request before a person answered.
- * Nothing was sent. */
+/** 403: the agent cancelled the kept request just as this connection was
+ * being answered. Nothing was sent. Rare: at any other time a cancelled
+ * request sent again is a new request, with a new `approval_id`. */
 export interface ApprovalCancelledError {
   error: "approval_cancelled";
   message: string;
