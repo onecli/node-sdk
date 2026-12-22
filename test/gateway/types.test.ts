@@ -250,13 +250,6 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     },
     { error: "rate_limited", message: "This request was rate-limited by an OneCLI policy rule.", limit: 10, window: "minute" },
     { error: "manual_approval_denied", message: "The reviewer declined this approval request.", reason: "declined", approval_id: "apr_1" },
-    {
-      error: "too_many_pending_approvals",
-      message: "This agent session has 50 requests waiting for approval. This one was not kept.",
-      url: `${DASH}/v/v1?session=s1`,
-    },
-    { error: "approval_result_unknown", message: "This request was approved and sent, and no answer came back. It may have run.", approval_id: "apr_1" },
-    { error: "approval_cancelled", message: "This request was cancelled before a person answered. Nothing was sent.", approval_id: "apr_1" },
     { error: "approval_no_longer_valid", message: "This request was approved, but while it waited the agent session lost the service it uses.", approval_id: "apr_1" },
     { error: "gateway_restarting", message: "OneCLI gateway is restarting.", approval_id: "apr_1" },
     { error: "approval_store_unavailable", message: "OneCLI manual approval service is temporarily unavailable." },
@@ -352,6 +345,42 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     }
     expect(parsed.approval_id).toBe("apr_4");
     expect(parsed.status).toBe(200);
+  });
+
+  it("narrows too_many_pending_approvals to the link where a person answers what waits", () => {
+    const parsed = parseGatewayError({
+      error: "too_many_pending_approvals",
+      message: "This agent session has 50 requests waiting for approval. This one was not kept.",
+      url: `${DASH}/v/v1?session=s1`,
+    });
+    if (parsed?.error !== "too_many_pending_approvals") {
+      expect.unreachable("expected too_many_pending_approvals");
+    }
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
+  });
+
+  it("narrows approval_result_unknown to the id of the call that may have run", () => {
+    const parsed = parseGatewayError({
+      error: "approval_result_unknown",
+      message: "This request was approved and sent, and no answer came back. It may have run.",
+      approval_id: "apr_5",
+    });
+    if (parsed?.error !== "approval_result_unknown") {
+      expect.unreachable("expected approval_result_unknown");
+    }
+    expect(parsed.approval_id).toBe("apr_5");
+  });
+
+  it("narrows approval_cancelled to the id of the call that was taken back", () => {
+    const parsed = parseGatewayError({
+      error: "approval_cancelled",
+      message: "This request was cancelled before a person answered. Nothing was sent.",
+      approval_id: "apr_6",
+    });
+    if (parsed?.error !== "approval_cancelled") {
+      expect.unreachable("expected approval_cancelled");
+    }
+    expect(parsed.approval_id).toBe("apr_6");
   });
 
   it("narrows credits_exhausted to the day the credits refill", () => {
