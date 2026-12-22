@@ -84,6 +84,7 @@ export type {
   ServiceNotFoundError,
   ThrottledError,
   UnauthenticatedError,
+  UnclearPathRefusedError,
   SessionOverError,
   SessionPausedError,
   UpstreamTimeoutError,
