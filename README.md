@@ -369,7 +369,7 @@ if (!res.ok) {
 | `session_over` | 401 on a connection that was open when the session ended or ran out. Nothing was sent, and the gateway closes the connection. Start a new session. |
 | `session_paused` | 401 for a call that waited for approval, or on a connection that was open when the session was paused. Nothing was sent. Do not start a new session: the same token works again when what started it, a person or an identity, can use the vault again. |
 | `approval_pending` | 403: the call needs a person's approval, and OneCLI kept it. Nothing was sent yet, and nothing is broken. Give your person `url`, then collect the answer: run `onecli approvals wait <approval_id>`, or send the very same call again, which waits up to 180 seconds for the answer. Do one or the other. A person can approve until `expires_at`. |
-| `too_many_pending_approvals` | 429: the session has 50 kept calls waiting for approval. This one was not kept and nothing was sent. A person answers the waiting ones at `url`. |
+| `too_many_pending_approvals` | 429: the session has 50 kept calls waiting for approval, or its vault has 200 across its sessions. This one was not kept and nothing was sent. A person answers the waiting ones at `url`. |
 | `approval_result_unknown` | 502: a kept call was approved and sent, and no answer came back. It may have run: check before you send it again. Carries `approval_id`. |
 | `approval_answer_too_large` | 502: a kept call was approved and sent, and the answer was larger than 1 MiB, so it was not kept. `status` is the service's own status. Carries `approval_id`. |
 | `approval_cancelled` | 403: the agent cancelled the kept call before a person answered. Nothing was sent. Carries `approval_id`. |

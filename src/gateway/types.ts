@@ -219,9 +219,9 @@ export interface ApprovalPendingError {
   expires_at: string;
 }
 
-/** 429: the session already has as many kept requests waiting for approval
- * as it may have. This one was not kept and nothing was sent. A person
- * answers the waiting ones at `url`. */
+/** 429: the session, or its vault across its sessions, already has as many
+ * kept requests waiting for approval as it may have. This one was not kept
+ * and nothing was sent. A person answers the waiting ones at `url`. */
 export interface TooManyPendingApprovalsError {
   error: "too_many_pending_approvals";
   message: string;
