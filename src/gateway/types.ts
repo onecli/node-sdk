@@ -248,11 +248,12 @@ export interface ApprovalResultUnknownError {
   approval_id: string;
 }
 
-/** 403: a kept request was approved and sent, and the service's answer was
- * too large to keep. It ran: `status` is the service's own status. To read an
- * answer this large, send the read with the request header
- * `X-OneCLI-Keep: false`: it is not kept, it waits on its connection, and its
- * answer comes back whole. */
+/** 403: a kept request was approved and sent, and the body of the service's
+ * answer was not kept: it was larger than 1 MiB, or the organization's kept
+ * requests were at their size limit. It ran: `status` is the service's own
+ * status. To read an answer that was not kept, send the read with the request
+ * header `X-OneCLI-Keep: false`: it is not kept, it waits on its connection,
+ * and its answer comes back whole. */
 export interface ApprovalAnswerTooLargeError {
   error: "approval_answer_too_large";
   message: string;
