@@ -358,6 +358,7 @@ describe("the types", () => {
 
   it("say how a held request ended in the activity list, cancelled too", () => {
     expectTypeOf<Activity["approval"]>().toEqualTypeOf<"approved" | "denied" | "expired" | "cancelled" | null>();
+    expectTypeOf<Pick<Activity, "answeredBy">>().toEqualTypeOf<{ answeredBy: { person: string | null; left: boolean } | null }>();
   });
 
   it("give the session its sandbox members and its end", () => {
