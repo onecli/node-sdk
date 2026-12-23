@@ -332,6 +332,13 @@ describe("the types", () => {
     >();
   });
 
+  it("say of a waiting request whether only its command can be approved", () => {
+    // true: OneCLI could not keep the call, so approve is refused.
+    expectTypeOf<Approval["commandOnly"]>().toEqualTypeOf<boolean>();
+    // The session's own list says the same of each of its calls.
+    expectTypeOf<components["schemas"]["AgentSessionHeldCall"]["commandOnly"]>().toEqualTypeOf<boolean>();
+  });
+
   it("give a started session every field of the server's answer but the token as data", () => {
     expectTypeOf<AgentSession>().toExtend<Omit<StartedAgentSession, "token" | "services">>();
     expectTypeOf<AgentSession["services"]>().toEqualTypeOf<readonly AgentSessionService[]>();

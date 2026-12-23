@@ -1597,7 +1597,7 @@ export interface paths {
         head?: never;
         /**
          * Answer a waiting request
-         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command answers every waiting request of the same agent session, service and command: a call OneCLI kept is not sent and ends as command_approved, so the agent runs the command again, and a call that waits on its open connection goes through.
+         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command answers every waiting request of the same agent session, service and command that the approval covers (reads only, when the answered request is a read): a call OneCLI kept is not sent and ends as command_approved, so the agent runs the command again, and a call that waits on its open connection goes through.
          */
         patch: {
             parameters: {
@@ -1660,7 +1660,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The request has no command (its command is null), so approve_command decided nothing: approve it by itself. Or the agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
+                /** @description The request has no command (its command is null), so approve_command decided nothing: approve it by itself. Or OneCLI could not keep the request (its commandOnly is true), so approve decided nothing: approve its command, or deny it. Or the agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10415,6 +10415,8 @@ export interface components {
             scheme: "http" | "https";
         };
         AgentSessionHeldCall: {
+            /** @description true: OneCLI could not keep this call, and nothing waits for it, so OneCLI will not send it. Your person approves the whole command, or denies it. Once they approved, run the same command again. */
+            commandOnly: boolean;
             /** @description ISO 8601. When the call was made. */
             createdAt: string | null;
             /** @description ISO 8601. After this the call is refused unanswered. */
@@ -10605,6 +10607,8 @@ export interface components {
             app: string | null;
             /** @description The command line the request came from, when the agent ran it with onecli exec: text the agent wrote, to read before answering. Set: approve_command can answer this request. null: the request carries no command. */
             command: string | null;
+            /** @description true: OneCLI could not keep this call, and nothing waits for it. approve is refused (409) and always_allow is not offered (422): approve its command, or deny it. Always false when command is null. */
+            commandOnly: boolean;
             /** @description ISO 8601. */
             createdAt: string | null;
             /** @description ISO 8601. After this the request is refused unanswered. */
@@ -10653,7 +10657,7 @@ export interface components {
         };
         ApprovalDecision: {
             /**
-             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a read (GET or HEAD), it covers reads only: the first change asks again. Another run, or another command, asks again.
+             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). Not offered for a request with commandOnly true: 422, and nothing is changed. approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a read (GET or HEAD), it covers reads only: the first change asks again. Another run, or another command, asks again.
              * @enum {string}
              */
             decision: "approve" | "deny" | "always_allow" | "approve_command";

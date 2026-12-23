@@ -236,6 +236,13 @@ export interface ManualApprovalDeniedError {
  * whole command. Nothing was sent: the agent runs the command again, and
  * that one run's requests to the service go through.
  *
+ * A request the gateway could not keep (a body over 1 MiB, git, a model
+ * provider, an answer that carries a secret) answers this too when a command
+ * run with `onecli exec` made it, and `message` says so. Nothing of it is
+ * stored, so the gateway never sends it and it has no answer to collect: a
+ * person approves the whole command or denies, and the agent runs the
+ * command again.
+ *
  * Once the request has its outcome, a read (GET or HEAD) its service answered
  * with a status under 400 gets that same answer each time it is sent again,
  * until the outcome is dropped: its outcome has `readAgain: true`. Every
@@ -252,7 +259,7 @@ export interface ApprovalPendingError {
 }
 
 /** 429: the session, or its vault across its sessions, already has as many
- * kept requests waiting for approval as it may have. This one was not kept
+ * requests waiting for approval as it may have. This one was not kept
  * and nothing was sent. A person answers the waiting ones at `url`. */
 export interface TooManyPendingApprovalsError {
   error: "too_many_pending_approvals";
