@@ -28,6 +28,7 @@ const vault = (id: string, name: string): Record<string, unknown> => ({
   members: [],
   lastUsedAt: null,
   createdAt: "2026-11-28T00:00:00Z",
+  mcpUrl: `https://mcp.test/mcp/${id}`,
 });
 
 const page = (data: unknown[], nextCursor: string | null = null): Response => jsonAnswer(200, { data, nextCursor });
@@ -287,6 +288,7 @@ describe("agentSessions.create on the identity part", () => {
       keyName: null,
       yourKey: null,
       identity: { id: "idn_1", name: "nightly-ci", kind: "machine", paused: false, deleted: false },
+      mcpApp: null,
     },
   });
 
