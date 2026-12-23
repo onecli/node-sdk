@@ -10623,7 +10623,7 @@ export interface components {
             request: {
                 /** @description One line for what the request does. */
                 action: string | null;
-                /** @description What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent. */
+                /** @description What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent. A value whose name names a secret, and a credential inside a URL, read `***`. */
                 details: {
                     label: string;
                     text: string;
