@@ -357,6 +357,8 @@ if (!res.ok) {
 }
 ```
 
+Where a provider's clients read errors in a format of their own (Google, Stripe, Slack and others), the gateway answers in that format, with its own error under `onecli`. `parseGatewayError` returns that one, so you read every gateway error the same way. Slack's comes with status 200 and `"ok": false`, as every error of Slack's does, so for Slack read the body whatever the status.
+
 | Code | Means |
 | --- | --- |
 | `not_in_session` | The vault has a service for this host, and the session does not include it. Carries `service_id` and `url`, where a person can add it to the session. |

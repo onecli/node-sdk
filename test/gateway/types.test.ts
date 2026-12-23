@@ -133,6 +133,26 @@ describe("parseGatewayError", () => {
     ).toBeNull();
   });
 
+  it("returns the gateway's own error out of a provider's error format", () => {
+    const own = {
+      error: "approval_pending",
+      message: `A person must approve this call. ${DASH}/approve/v1/s1`,
+      approval_id: "ap-1",
+      url: `${DASH}/approve/v1/s1`,
+      expires_at: "2026-01-01T00:15:00Z",
+    };
+    const google = { error: { code: 403, status: own.error, message: own.message }, onecli: own };
+    expect(parseGatewayError(google)).toBe(own);
+    // Slack's own `error` is a code of the gateway's, with no message beside it.
+    expect(parseGatewayError({ ok: false, error: own.error, onecli: own })).toBe(own);
+  });
+
+  it("rejects a provider's own `onecli` field that holds no gateway error", () => {
+    expect(parseGatewayError({ onecli: null, error: "bad_gateway", message: "x" })).toBeNull();
+    expect(parseGatewayError({ onecli: "bad_gateway" })).toBeNull();
+    expect(parseGatewayError({ onecli: { error: "nope", message: "x" } })).toBeNull();
+  });
+
   it("rejects ordinary provider errors and non-objects", () => {
     expect(parseGatewayError({ error: "invalid_grant" })).toBeNull();
     // A provider body that shares a code name but has no message string.

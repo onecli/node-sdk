@@ -558,6 +558,12 @@ export const GATEWAY_ERROR_CODES = {
  * a provider body that only shares a code name, like `{ error: "rate_limited" }`,
  * is not taken for one.
  *
+ * For a provider whose clients read errors in a format of their own (Google,
+ * Stripe, Slack and others), the gateway answers in that format and puts its
+ * own error under `onecli`. That is the one returned here. Slack's comes with
+ * status 200, as every error of Slack's does, so there read the body whatever
+ * the status.
+ *
  * ```ts
  * const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me");
  * if (!res.ok) {
@@ -570,7 +576,9 @@ export const GATEWAY_ERROR_CODES = {
  */
 export const parseGatewayError = (body: unknown): GatewayError | null => {
   if (typeof body !== "object" || body === null) return null;
-  const candidate = body as { error?: unknown; message?: unknown };
+  const answer = "onecli" in body ? body.onecli : body;
+  if (typeof answer !== "object" || answer === null) return null;
+  const candidate = answer as { error?: unknown; message?: unknown };
   if (
     typeof candidate.error !== "string" ||
     typeof candidate.message !== "string" ||
@@ -578,5 +586,5 @@ export const parseGatewayError = (body: unknown): GatewayError | null => {
   ) {
     return null;
   }
-  return body as GatewayError;
+  return answer as GatewayError;
 };
