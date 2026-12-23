@@ -5,6 +5,7 @@ import { describe, expectTypeOf, it } from "vitest";
 import type {
   Activity,
   Approval,
+  ApprovalDecision,
   OwnService,
   AgentSession,
   AgentSessionDetails,
@@ -50,6 +51,7 @@ import type {
   StartedAgentSession,
   Vault,
 } from "../src/index.js";
+import type { components } from "../src/v2/openapi.js";
 
 const soon = new Date(0);
 
@@ -318,6 +320,16 @@ describe("the types", () => {
     expectTypeOf<Approval["kept"]>().toEqualTypeOf<boolean>();
     expectTypeOf<Approval["state"]>().toEqualTypeOf<"waiting" | "sending">();
     expectTypeOf<Approval["sendFailure"]>().toEqualTypeOf<"unreachable" | null>();
+  });
+
+  it("let a person approve a whole command, and say so in the call's outcome", () => {
+    // A waiting request names the command it came from, or null.
+    expectTypeOf<Approval["command"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ApprovalDecision>().toEqualTypeOf<"approve" | "deny" | "always_allow" | "approve_command">();
+    // The outcome a session reads by id: command_approved is one of its states.
+    expectTypeOf<components["schemas"]["AgentSessionCallOutcome"]["state"]>().toEqualTypeOf<
+      "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "command_approved" | "unknown"
+    >();
   });
 
   it("give a started session every field of the server's answer but the token as data", () => {

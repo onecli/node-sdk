@@ -204,22 +204,37 @@ export interface RateLimitedError {
   window: string;
 }
 
-/** 403: a person declined the request, or its approval expired. */
+/**
+ * 403: a person declined the request, or its approval expired.
+ *
+ * `url` is set on one answer only: a request that could not be kept waited on
+ * its connection, and nobody answered in time. It was not refused, and
+ * nothing was sent. Give your person `url`, the page where they answer, and
+ * send the request again when they are ready: they answer while it waits.
+ */
 export interface ManualApprovalDeniedError {
   error: "manual_approval_denied";
   message: string;
   reason: "declined" | "expired";
   approval_id: string;
+  url?: string;
 }
 
 /**
  * 403: the request needs a person's approval, and the gateway kept it.
- * Nothing was sent yet. Give your person `url`, then collect the answer: run
- * `onecli approvals wait <approval_id>`, which waits for your person, or send
- * the very same request again once they have approved. Do one or the other.
+ * Nothing was sent yet. Give your person `url`. They approve the request, or
+ * the whole command it came from. Then collect the answer: send the very
+ * same request again once they have approved, as an agent does by running
+ * the same command again, or read the request's outcome by its id
+ * (`GET /v2/agent-sessions/me/approvals/{id}`, which
+ * `onecli approvals wait <approval_id>` calls). Do one or the other.
  * Sent before a person answers, the same request answers `approval_pending`
  * again at once, with the same `approval_id`: do not send it in a loop to
  * wait. A person can approve until `expires_at`.
+ *
+ * An outcome with the state `command_approved` means a person approved the
+ * whole command. Nothing was sent: the agent runs the command again, and
+ * that one run's requests to the service go through.
  *
  * Once the request has its outcome, a read (GET or HEAD) its service answered
  * with a status under 400 gets that same answer each time it is sent again,
@@ -258,7 +273,9 @@ export interface ApprovalResultUnknownError {
  * requests were at their size limit. It ran: `status` is the service's own
  * status. To read an answer that was not kept, send the read with the request
  * header `X-OneCLI-Keep: false`: it is not kept, it waits on its connection,
- * and its answer comes back whole. */
+ * and its answer comes back whole. For a request of a command run with
+ * `onecli exec`, run the command again and ask the person to approve the
+ * command. */
 export interface ApprovalAnswerTooLargeError {
   error: "approval_answer_too_large";
   message: string;

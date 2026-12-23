@@ -593,7 +593,7 @@ export interface paths {
         };
         /**
          * Read one of your calls and its outcome, as an agent session
-         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended tells its outcome once: the same call sent again is then a new call, which asks a person again. The exception is an answer with readAgain true: the same call sent again keeps getting that answer until expiresAt, however often it is read here. A call you cancelled has nothing to tell, so the same call sent again is a new call either way. Reading by id again before expiresAt answers the same thing. Nothing is ever sent by this read.
+         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended tells its outcome once: the same call sent again is then a new call, which asks a person again. The exception is an answer with readAgain true: the same call sent again keeps getting that answer until expiresAt, however often it is read here. A call you cancelled has nothing to tell, so the same call sent again is a new call either way. So is a call that ended as command_approved: run its command again with onecli exec, and that run's calls to the same service go through without asking, for 15 minutes at most from the approval. Approved on a read, it covers reads only: the first change asks again. Reading by id again before expiresAt answers the same thing. Nothing is ever sent by this read.
          */
         get: {
             parameters: {
@@ -727,7 +727,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The call is being sent, or it settled another way: denied, expired, unknown, or answered with readAgain false. */
+                /** @description The call is being sent, or it settled another way: denied, expired, command_approved, unknown, or answered with readAgain false. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1597,7 +1597,7 @@ export interface paths {
         head?: never;
         /**
          * Answer a waiting request
-         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it.
+         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command answers every waiting request of the same agent session, service and command: a call OneCLI kept is not sent and ends as command_approved, so the agent runs the command again, and a call that waits on its open connection goes through.
          */
         patch: {
             parameters: {
@@ -1660,7 +1660,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
+                /** @description The request has no command (its command is null), so approve_command decided nothing: approve it by itself. Or the agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10343,10 +10343,10 @@ export interface components {
             /** @description true: the call was a GET or HEAD that its service answered with a status under 400, and the answer's body was kept. The same call sent again gets this same answer every time until expiresAt, and no person is asked. DELETE on this call drops the answer, and the same call sent again is then a new call. false for every other state and answer. */
             readAgain: boolean;
             /**
-             * @description waiting: a person has not answered yet. sending: approved and on its way. answered: answer holds what came back. denied: a person refused it. expired: nobody answered in time. cancelled: you cancelled it. unknown: it was approved and sent and no answer came back, so it may have run. Check before you send it again.
+             * @description waiting: a person has not answered yet. sending: approved and on its way. answered: answer holds what came back. denied: a person refused it. expired: nobody answered in time. cancelled: you cancelled it. command_approved: your person approved the whole command, and nothing was sent. Run the command again. unknown: it was approved and sent and no answer came back, so it may have run. Check before you send it again.
              * @enum {string}
              */
-            state: "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "unknown";
+            state: "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "command_approved" | "unknown";
         };
         AgentSessionCheck: {
             /** @description The app the call is for. null: no app is known for it. */
@@ -10603,6 +10603,8 @@ export interface components {
         Approval: {
             /** @description The app the request is for. null: not a known app. */
             app: string | null;
+            /** @description The command line the request came from, when the agent ran it with onecli exec: text the agent wrote, to read before answering. Set: approve_command can answer this request. null: the request carries no command. */
+            command: string | null;
             /** @description ISO 8601. */
             createdAt: string | null;
             /** @description ISO 8601. After this the request is refused unanswered. */
@@ -10651,10 +10653,10 @@ export interface components {
         };
         ApprovalDecision: {
             /**
-             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only).
+             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a read (GET or HEAD), it covers reads only: the first change asks again. Another run, or another command, asks again.
              * @enum {string}
              */
-            decision: "approve" | "deny" | "always_allow";
+            decision: "approve" | "deny" | "always_allow" | "approve_command";
             /** @description The vault the request waits on: its vaultId in the list. */
             vault: string;
         };
