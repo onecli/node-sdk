@@ -10222,8 +10222,15 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Activity: {
+            /** @description Who approved or denied a request held for a person. An answer given with an API key names the key's owner, and a request let through by an approved command names who approved the command. null: approval is neither approved nor denied, or who answered is not known. Never a person's id. */
+            answeredBy: {
+                /** @description true: the person who answered is no longer an active member. */
+                left: boolean;
+                /** @description The name of who answered, or their email. null: they were removed from the organization, or their account is gone. */
+                person: string | null;
+            } | null;
             /**
-             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it), expired (nobody answered in time) or cancelled (the agent cancelled the request, replaced it, or closed its connection while it waited: nothing was sent). null: the request was not held, it still waits, or how it ended is not known. Never who answered.
+             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it), expired (nobody answered in time) or cancelled (the agent cancelled the request, replaced it, or closed its connection while it waited: nothing was sent). null: the request was not held, it still waits, or how it ended is not known.
              * @enum {string|null}
              */
             approval: "approved" | "denied" | "expired" | "cancelled" | null;
