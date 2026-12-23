@@ -593,7 +593,7 @@ export interface paths {
         };
         /**
          * Read one of your calls and its outcome, as an agent session
-         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended collects it, unless you cancelled it: the same call sent again is then a new call. Reading it again before expiresAt answers the same thing. Nothing is ever sent by this read.
+         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended tells its outcome once: the same call sent again is then a new call, which asks a person again. The exception is an answer with readAgain true: the same call sent again keeps getting that answer until expiresAt, however often it is read here. A call you cancelled has nothing to tell, so the same call sent again is a new call either way. Reading by id again before expiresAt answers the same thing. Nothing is ever sent by this read.
          */
         get: {
             parameters: {
@@ -678,8 +678,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Cancel one of your waiting calls, as an agent session
-         * @description Cancels a call of the calling session that OneCLI kept and that still waits for a person. Nothing is sent. Cancelling a call that is already cancelled succeeds again.
+         * Cancel one of your waiting calls, or drop a kept answer, as an agent session
+         * @description Cancels a call of the calling session that OneCLI kept and that still waits for a person: nothing is sent. Or drops the kept answer of a read that is read again (readAgain true): the same call sent again is then a new call and asks a person again, and this call still reads by id until expiresAt. Doing either a second time succeeds again. Any other call that ended answers 409.
          */
         delete: {
             parameters: {
@@ -693,7 +693,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Cancelled, or it already was. */
+                /** @description Cancelled, or its kept answer was dropped, or either was done before. */
                 204: {
                     headers: {
                         [name: string]: unknown;
@@ -727,7 +727,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The call is being sent, or it settled another way: answered, denied, expired or unknown. */
+                /** @description The call is being sent, or it settled another way: denied, expired, unknown, or answered with readAgain false. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10223,10 +10223,10 @@ export interface components {
     schemas: {
         Activity: {
             /**
-             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it) or expired (nobody answered in time). null: the request was not held, it still waits, or how it ended is not known. Never who answered.
+             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it), expired (nobody answered in time) or cancelled (the agent cancelled the request, replaced it, or closed its connection while it waited: nothing was sent). null: the request was not held, it still waits, or how it ended is not known. Never who answered.
              * @enum {string|null}
              */
-            approval: "approved" | "denied" | "expired" | null;
+            approval: "approved" | "denied" | "expired" | "cancelled" | null;
             /** @description ISO 8601. */
             createdAt: string;
             host: string;
@@ -10340,6 +10340,8 @@ export interface components {
             method: string;
             /** @description The path you asked for, as you sent it. */
             path: string;
+            /** @description true: the call was a GET or HEAD that its service answered with a status under 400, and the answer's body was kept. The same call sent again gets this same answer every time until expiresAt, and no person is asked. DELETE on this call drops the answer, and the same call sent again is then a new call. false for every other state and answer. */
+            readAgain: boolean;
             /**
              * @description waiting: a person has not answered yet. sending: approved and on its way. answered: answer holds what came back. denied: a person refused it. expired: nobody answered in time. cancelled: you cancelled it. unknown: it was approved and sent and no answer came back, so it may have run. Check before you send it again.
              * @enum {string}

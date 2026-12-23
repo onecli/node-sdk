@@ -220,6 +220,11 @@ export interface ManualApprovalDeniedError {
  * Sent before a person answers, the same request answers `approval_pending`
  * again at once, with the same `approval_id`: do not send it in a loop to
  * wait. A person can approve until `expires_at`.
+ *
+ * Once the request has its outcome, a read (GET or HEAD) its service answered
+ * with a status under 400 gets that same answer each time it is sent again,
+ * until the outcome is dropped: its outcome has `readAgain: true`. Every
+ * other outcome is told once, and the request sent again is then a new one.
  */
 export interface ApprovalPendingError {
   error: "approval_pending";
@@ -261,9 +266,10 @@ export interface ApprovalAnswerTooLargeError {
   status: number;
 }
 
-/** 403: the agent cancelled the kept request just as this connection was
- * being answered. Nothing was sent. Rare: at any other time a cancelled
- * request sent again is a new request, with a new `approval_id`. */
+/** 403: the agent cancelled the kept request, or sent a call that replaced
+ * it (`X-OneCLI-Replaces`), just as this connection was being answered.
+ * Nothing was sent. Rare: at any other time a cancelled request sent again
+ * is a new request, with a new `approval_id`. */
 export interface ApprovalCancelledError {
   error: "approval_cancelled";
   message: string;

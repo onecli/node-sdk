@@ -201,7 +201,7 @@ const NOT_COVERED: Record<string, string> = {
   "DELETE /v2/me/device": "the CLI's own: `onecli logout` signs the calling device out, with its device key.",
   "GET /v2/agent-sessions/me/approvals": "the CLI's own: `onecli approvals` lists the session's calls that wait.",
   "GET /v2/agent-sessions/me/approvals/{id}": "the CLI's own: `onecli approvals wait` collects a call's outcome.",
-  "DELETE /v2/agent-sessions/me/approvals/{id}": "the CLI's own: `onecli approvals cancel` cancels a waiting call.",
+  "DELETE /v2/agent-sessions/me/approvals/{id}": "the CLI's own: `onecli approvals cancel` cancels a waiting call, or drops a read's kept answer.",
   "GET /v2/me": "no SDK call yet: who the caller is and their organizations.",
   "PATCH /v2/me": "signed-in session only: a person changes their own name.",
   "PATCH /v2/org": "the owner, signed in: renames the organization.",

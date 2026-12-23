@@ -3,6 +3,7 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  Activity,
   Approval,
   OwnService,
   AgentSession,
@@ -330,6 +331,10 @@ describe("the types", () => {
     // Four states, on the list and on one session alike.
     expectTypeOf<AgentSessionStatus>().toEqualTypeOf<"live" | "paused" | "expired" | "ended">();
     expectTypeOf<AgentSessionSummary["status"]>().toEqualTypeOf<AgentSessionStatus>();
+  });
+
+  it("say how a held request ended in the activity list, cancelled too", () => {
+    expectTypeOf<Activity["approval"]>().toEqualTypeOf<"approved" | "denied" | "expired" | "cancelled" | null>();
   });
 
   it("give the session its sandbox members and its end", () => {
