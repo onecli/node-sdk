@@ -754,7 +754,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The gateway did not answer. Try again. Never read this as nothing waiting. */
+                /** @description The gateway did not answer, or could not save this: nothing was cancelled and no answer was dropped. Try again. */
                 503: {
                     headers: {
                         [name: string]: unknown;
@@ -1597,7 +1597,7 @@ export interface paths {
         head?: never;
         /**
          * Answer a waiting request
-         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command answers every waiting request of the same agent session, service and command that the approval covers (reads only, when the answered request is a read): a call OneCLI kept is not sent and ends as command_approved, so the agent runs the command again, and a call that waits on its open connection goes through.
+         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command approves one run of the command the request came from, for that agent session and service (reads only, when the answered request only reads: its commandReadsOnly is true). When nothing waits on a connection for the answered request (kept is true), nothing is sent: it ends as command_approved with the other such requests of the command that the approval covers, the agent runs the command again, and a request of the command that waits on its open connection stays waiting. When the answered request waits on its open connection (kept is false), it goes through with the other requests of that same run that wait on theirs, the requests OneCLI kept stay waiting, and the next run asks again. A request that was already answered, or is being sent, is 410: nothing is approved.
          */
         patch: {
             parameters: {
@@ -10421,9 +10421,11 @@ export interface components {
             createdAt: string | null;
             /** @description ISO 8601. After this the call is refused unanswered. */
             expiresAt: string | null;
+            /** @description true: this call came from a command run with onecli exec, so your person can approve the whole command instead of the one call. */
+            hasCommand: boolean;
             host: string;
             id: string;
-            /** @description true: OneCLI kept the call and sends it itself when a person approves. Collect its answer with GET /v2/agent-sessions/me/approvals/{id}. false: your open connection waits for the answer, and the call ends with that connection. */
+            /** @description true: nothing waits on a connection. OneCLI kept the call and sends it itself when a person approves, unless commandOnly is true: then nothing of the call is kept and OneCLI will not send it. Collect its answer with GET /v2/agent-sessions/me/approvals/{id}. false: your open connection waits for the answer, and the call ends with that connection. */
             kept: boolean;
             method: string;
             /** @description The path you asked for, as you sent it. */
@@ -10609,12 +10611,14 @@ export interface components {
             command: string | null;
             /** @description true: OneCLI could not keep this call, and nothing waits for it. approve is refused (409) and always_allow is not offered (422): approve its command, or deny it. Always false when command is null. */
             commandOnly: boolean;
+            /** @description true: this request only reads, so approving its command covers that command's reads only, and its first change asks again. false: approving its command covers every call of it to the same service, or the request has no command. */
+            commandReadsOnly: boolean;
             /** @description ISO 8601. */
             createdAt: string | null;
             /** @description ISO 8601. After this the request is refused unanswered. */
             expiresAt: string | null;
             id: string;
-            /** @description true: OneCLI kept the call and sends it itself when it is approved. false: the agent's open connection waits for the answer, and the request ends with that connection. */
+            /** @description true: nothing waits on a connection. OneCLI kept the call and sends it itself when it is approved, unless commandOnly is true: then nothing of the call is kept and OneCLI will not send it. false: the agent's open connection waits for the answer, and the request ends with that connection. */
             kept: boolean;
             request: {
                 /** @description One line for what the request does. */
@@ -10657,7 +10661,7 @@ export interface components {
         };
         ApprovalDecision: {
             /**
-             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). Not offered for a request with commandOnly true: 422, and nothing is changed. approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a read (GET or HEAD), it covers reads only: the first change asks again. Another run, or another command, asks again.
+             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). Not offered for a request with commandOnly true: 422, and nothing is changed. approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a request that only reads (commandReadsOnly true), it covers reads only: the first change asks again. Another run, or another command, asks again.
              * @enum {string}
              */
             decision: "approve" | "deny" | "always_allow" | "approve_command";

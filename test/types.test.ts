@@ -337,6 +337,10 @@ describe("the types", () => {
     expectTypeOf<Approval["commandOnly"]>().toEqualTypeOf<boolean>();
     // The session's own list says the same of each of its calls.
     expectTypeOf<components["schemas"]["AgentSessionHeldCall"]["commandOnly"]>().toEqualTypeOf<boolean>();
+    // true: the request only reads, so approving its command covers reads only.
+    expectTypeOf<Approval["commandReadsOnly"]>().toEqualTypeOf<boolean>();
+    // true: the session's call came from a command, so the command can be approved.
+    expectTypeOf<components["schemas"]["AgentSessionHeldCall"]["hasCommand"]>().toEqualTypeOf<boolean>();
   });
 
   it("give a started session every field of the server's answer but the token as data", () => {

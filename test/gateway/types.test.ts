@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { SERVICE_ID_HEADER, SERVICES_HEADER, parseGatewayError } from "../../src/gateway/types.js";
 
@@ -315,6 +315,24 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     }
     expect(parsed.reason).toBe("expired");
     expect(parsed.approval_id).toBe("apr_2");
+    expect(parsed.url).toBeUndefined();
+  });
+
+  it("narrows manual_approval_denied to the link of a request that waited on its connection", () => {
+    const parsed = parseGatewayError({
+      error: "manual_approval_denied",
+      message: "Nobody answered this request in time. Nothing was sent.",
+      reason: "expired",
+      approval_id: "apr_5",
+      url: `${DASH}/v/v1?session=s1`,
+    });
+    if (parsed?.error !== "manual_approval_denied") {
+      expect.unreachable("expected manual_approval_denied");
+    }
+    expectTypeOf(parsed.url).toEqualTypeOf<string | undefined>();
+    expect(parsed.reason).toBe("expired");
+    expect(parsed.approval_id).toBe("apr_5");
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
   });
 
   it("narrows approval_pending to the id, the link for a person and the end of the wait", () => {

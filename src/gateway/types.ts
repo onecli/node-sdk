@@ -237,16 +237,22 @@ export interface ManualApprovalDeniedError {
  * that one run's requests to the service go through.
  *
  * A request the gateway could not keep (a body over 1 MiB, git, a model
- * provider, an answer that carries a secret) answers this too when a command
- * run with `onecli exec` made it, and `message` says so. Nothing of it is
- * stored, so the gateway never sends it and it has no answer to collect: a
- * person approves the whole command or denies, and the agent runs the
- * command again.
+ * provider) answers this too when a command run with `onecli exec` made it,
+ * and `message` says so. Nothing of it is stored, so the gateway never sends
+ * it and it has no answer to collect: a person approves the whole command or
+ * denies, and the agent runs the command again. A request whose answer
+ * carries a secret (GitHub's secret scanning alerts) does not: it still
+ * waits on its connection.
  *
- * Once the request has its outcome, a read (GET or HEAD) its service answered
- * with a status under 400 gets that same answer each time it is sent again,
- * until the outcome is dropped: its outcome has `readAgain: true`. Every
- * other outcome is told once, and the request sent again is then a new one.
+ * Once the request has its outcome, a read its service answered with a status
+ * under 400, and whose answer's body was kept, gets that same answer each
+ * time it is sent again, until the outcome is dropped: its outcome has
+ * `readAgain: true`. A read is a GET or HEAD that only reads: the gateway
+ * does not treat a GET that runs code or changes data as one. An answer
+ * larger than 1 MiB, or one dropped because the organization's kept requests
+ * were at their size limit, has no kept body: its outcome has
+ * `readAgain: false`. Every other outcome is told once, and the request sent
+ * again is then a new one.
  */
 export interface ApprovalPendingError {
   error: "approval_pending";
