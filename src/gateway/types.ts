@@ -208,11 +208,105 @@ export interface RateLimitedError {
   window: string;
 }
 
-/** 403: a person declined the request, or its approval expired. */
+/**
+ * 403: a person declined the request, or its approval expired.
+ *
+ * `url` is set on one answer only: a request that could not be kept waited on
+ * its connection, and nobody answered in time. It was not refused, and
+ * nothing was sent. Give your person `url`, the page where they answer, and
+ * send the request again when they are ready: they answer while it waits.
+ */
 export interface ManualApprovalDeniedError {
   error: "manual_approval_denied";
   message: string;
   reason: "declined" | "expired";
+  approval_id: string;
+  url?: string;
+}
+
+/**
+ * 403: the request needs a person's approval, and the gateway kept it.
+ * Nothing was sent yet. Give your person `url`. They approve the request, or
+ * the whole command it came from. Then collect the answer: send the very
+ * same request again once they have approved, as an agent does by running
+ * the same command again, or read the request's outcome by its id
+ * (`GET /v2/agent-sessions/me/approvals/{id}`, which
+ * `onecli approvals wait <approval_id>` calls). Do one or the other.
+ * Sent before a person answers, the same request answers `approval_pending`
+ * again at once, with the same `approval_id`: do not send it in a loop to
+ * wait. A person can approve until `expires_at`.
+ *
+ * An outcome with the state `command_approved` means a person approved the
+ * whole command. Nothing was sent: the agent runs the command again, and
+ * that one run's requests to the service go through.
+ *
+ * A request the gateway could not keep (a body over 1 MiB, git, a model
+ * provider) answers this too when a command run with `onecli exec` made it,
+ * and `message` says so. Nothing of it is stored, so the gateway never sends
+ * it and it has no answer to collect: a person approves the whole command or
+ * denies, and the agent runs the command again. A request whose answer
+ * carries a secret (GitHub's secret scanning alerts) does not: it still
+ * waits on its connection.
+ *
+ * Once the request has its outcome, a read its service answered with a status
+ * under 400, and whose answer's body was kept, gets that same answer each
+ * time it is sent again, until the outcome is dropped: its outcome has
+ * `readAgain: true`. A read is a GET or HEAD that only reads: the gateway
+ * does not treat a GET that runs code or changes data as one. An answer
+ * larger than 1 MiB, or one dropped because the organization's kept requests
+ * were at their size limit, has no kept body: its outcome has
+ * `readAgain: false`. Every other outcome is told once, and the request sent
+ * again is then a new one.
+ */
+export interface ApprovalPendingError {
+  error: "approval_pending";
+  message: string;
+  approval_id: string;
+  /** The page where a person approves the session's waiting requests. */
+  url: string;
+  /** RFC 3339. */
+  expires_at: string;
+}
+
+/** 429: the session, or its vault across its sessions, already has as many
+ * requests waiting for approval as it may have. This one was not kept
+ * and nothing was sent. A person answers the waiting ones at `url`. */
+export interface TooManyPendingApprovalsError {
+  error: "too_many_pending_approvals";
+  message: string;
+  url: string;
+}
+
+/** 403: a kept request was approved and sent, and no answer came back. It
+ * may have run: check before sending it again. */
+export interface ApprovalResultUnknownError {
+  error: "approval_result_unknown";
+  message: string;
+  approval_id: string;
+}
+
+/** 403: a kept request was approved and sent, and the body of the service's
+ * answer was not kept: it was larger than 1 MiB, or the organization's kept
+ * requests were at their size limit. It ran: `status` is the service's own
+ * status. To read an answer that was not kept, send the read with the request
+ * header `X-OneCLI-Keep: false`: it is not kept, it waits on its connection,
+ * and its answer comes back whole. For a request of a command run with
+ * `onecli exec`, run the command again and ask the person to approve the
+ * command. */
+export interface ApprovalAnswerTooLargeError {
+  error: "approval_answer_too_large";
+  message: string;
+  approval_id: string;
+  status: number;
+}
+
+/** 403: the agent cancelled the kept request, or sent a call that replaced
+ * it (`X-OneCLI-Replaces`), just as this connection was being answered.
+ * Nothing was sent. Rare: at any other time a cancelled request sent again
+ * is a new request, with a new `approval_id`. */
+export interface ApprovalCancelledError {
+  error: "approval_cancelled";
+  message: string;
   approval_id: string;
 }
 
@@ -388,6 +482,11 @@ export type GatewayError =
   | UnclearPathRefusedError
   | RateLimitedError
   | ManualApprovalDeniedError
+  | ApprovalPendingError
+  | TooManyPendingApprovalsError
+  | ApprovalResultUnknownError
+  | ApprovalAnswerTooLargeError
+  | ApprovalCancelledError
   | ApprovalNoLongerValidError
   | GatewayRestartingError
   | ApprovalStoreUnavailableError
@@ -429,6 +528,11 @@ export const GATEWAY_ERROR_CODES = {
   unclear_path_refused: true,
   rate_limited: true,
   manual_approval_denied: true,
+  approval_pending: true,
+  too_many_pending_approvals: true,
+  approval_result_unknown: true,
+  approval_answer_too_large: true,
+  approval_cancelled: true,
   approval_no_longer_valid: true,
   gateway_restarting: true,
   approval_store_unavailable: true,
@@ -458,6 +562,12 @@ export const GATEWAY_ERROR_CODES = {
  * a provider body that only shares a code name, like `{ error: "rate_limited" }`,
  * is not taken for one.
  *
+ * For a provider whose clients read errors in a format of their own (Google,
+ * Stripe, Slack and others), the gateway answers in that format and puts its
+ * own error under `onecli`. That is the one returned here. Slack's comes with
+ * status 200, as every error of Slack's does, so there read the body whatever
+ * the status.
+ *
  * ```ts
  * const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me");
  * if (!res.ok) {
@@ -470,7 +580,9 @@ export const GATEWAY_ERROR_CODES = {
  */
 export const parseGatewayError = (body: unknown): GatewayError | null => {
   if (typeof body !== "object" || body === null) return null;
-  const candidate = body as { error?: unknown; message?: unknown };
+  const answer = "onecli" in body ? body.onecli : body;
+  if (typeof answer !== "object" || answer === null) return null;
+  const candidate = answer as { error?: unknown; message?: unknown };
   if (
     typeof candidate.error !== "string" ||
     typeof candidate.message !== "string" ||
@@ -478,5 +590,5 @@ export const parseGatewayError = (body: unknown): GatewayError | null => {
   ) {
     return null;
   }
-  return body as GatewayError;
+  return answer as GatewayError;
 };

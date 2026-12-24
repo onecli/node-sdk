@@ -407,6 +407,14 @@ describe("owner part on /v2", () => {
     expect(calls[1]?.body).toEqual({ vault: "v1", decision: "approve" });
   });
 
+  it("approves a whole command with the decision approve_command", async () => {
+    answer(json(200, { id: "p1", vaultId: "v1", status: "approved" }));
+    const decided = await owner().approvals.decide("p1", { vault: "v1", decision: "approve_command" });
+    expect(calls[0]?.method).toBe("PATCH");
+    expect(calls[0]?.body).toEqual({ vault: "v1", decision: "approve_command" });
+    expect(decided.status).toBe("approved");
+  });
+
   it("refuses an empty id before any call", () => {
     expect(() => owner().vaults.get("")).toThrow(/id is required/);
     expect(fetch).not.toHaveBeenCalled();

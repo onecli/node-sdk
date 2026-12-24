@@ -3,6 +3,9 @@
 // error. The code in `shapes` is never run.
 import { describe, expectTypeOf, it } from "vitest";
 import type {
+  Activity,
+  Approval,
+  ApprovalDecision,
   OwnService,
   AgentSession,
   AgentSessionDetails,
@@ -48,6 +51,7 @@ import type {
   StartedAgentSession,
   Vault,
 } from "../src/index.js";
+import type { components } from "../src/v2/openapi.js";
 
 const soon = new Date(0);
 
@@ -312,6 +316,33 @@ describe("the types", () => {
     expectTypeOf<Key["authKeyCount"]>().toEqualTypeOf<number>();
   });
 
+  it("say of a waiting request whether OneCLI kept it, where it stands and whether a send failed", () => {
+    expectTypeOf<Approval["kept"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<Approval["state"]>().toEqualTypeOf<"waiting" | "sending">();
+    expectTypeOf<Approval["sendFailure"]>().toEqualTypeOf<"unreachable" | null>();
+  });
+
+  it("let a person approve a whole command, and say so in the call's outcome", () => {
+    // A waiting request names the command it came from, or null.
+    expectTypeOf<Approval["command"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<ApprovalDecision>().toEqualTypeOf<"approve" | "deny" | "always_allow" | "approve_command">();
+    // The outcome a session reads by id: command_approved is one of its states.
+    expectTypeOf<components["schemas"]["AgentSessionCallOutcome"]["state"]>().toEqualTypeOf<
+      "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "command_approved" | "unknown"
+    >();
+  });
+
+  it("say of a waiting request whether only its command can be approved", () => {
+    // true: OneCLI could not keep the call, so approve is refused.
+    expectTypeOf<Approval["commandOnly"]>().toEqualTypeOf<boolean>();
+    // The session's own list says the same of each of its calls.
+    expectTypeOf<components["schemas"]["AgentSessionHeldCall"]["commandOnly"]>().toEqualTypeOf<boolean>();
+    // true: the request only reads, so approving its command covers reads only.
+    expectTypeOf<Approval["commandReadsOnly"]>().toEqualTypeOf<boolean>();
+    // true: the session's call came from a command, so the command can be approved.
+    expectTypeOf<components["schemas"]["AgentSessionHeldCall"]["hasCommand"]>().toEqualTypeOf<boolean>();
+  });
+
   it("give a started session every field of the server's answer but the token as data", () => {
     expectTypeOf<AgentSession>().toExtend<Omit<StartedAgentSession, "token" | "services">>();
     expectTypeOf<AgentSession["services"]>().toEqualTypeOf<readonly AgentSessionService[]>();
@@ -323,6 +354,11 @@ describe("the types", () => {
     // Four states, on the list and on one session alike.
     expectTypeOf<AgentSessionStatus>().toEqualTypeOf<"live" | "paused" | "expired" | "ended">();
     expectTypeOf<AgentSessionSummary["status"]>().toEqualTypeOf<AgentSessionStatus>();
+  });
+
+  it("say how a held request ended in the activity list, cancelled too", () => {
+    expectTypeOf<Activity["approval"]>().toEqualTypeOf<"approved" | "denied" | "expired" | "cancelled" | null>();
+    expectTypeOf<Pick<Activity, "answeredBy">>().toEqualTypeOf<{ answeredBy: { person: string | null; left: boolean } | null }>();
   });
 
   it("give the session its sandbox members and its end", () => {

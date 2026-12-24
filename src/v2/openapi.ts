@@ -500,7 +500,7 @@ export interface paths {
         };
         /**
          * List your calls that wait for approval, as an agent session
-         * @description The calls of the calling session that the gateway holds right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path and when it was held and runs out. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.
+         * @description The calls of the calling session that wait right now for a person's answer, newest first. Only your own calls, and of each only its method, host and path, when it was made and runs out, and how it stands. A call nobody can answer any more is not listed. It answers nothing: a person approves or denies on the page at approveUrl.
          */
         get: {
             parameters: {
@@ -538,17 +538,8 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The session stopped between the check of its token and this read. It is over: do not ask again. */
+                /** @description The session stopped between the check of its token and this call. It is over: do not ask again. */
                 404: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Error"];
-                    };
-                };
-                /** @description A machine started this agent session. The gateway is asked in a person's name, and here there is none. */
-                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -588,6 +579,192 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/agent-sessions/me/approvals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one of your calls and its outcome, as an agent session
+         * @description One call of the calling session that needed a person's answer, with how it stands and, once it was approved and sent, the answer that came back. With ?wait= the request is held open while the call waits or is being sent, and answers as soon as that changes. Reading a call that ended tells its outcome once: the same call sent again is then a new call, which asks a person again. The exception is an answer with readAgain true: the same call sent again keeps getting that answer until expiresAt, however often it is read here. A call you cancelled has nothing to tell, so the same call sent again is a new call either way. So is a call that ended as command_approved: run its command again with onecli exec, and that run's calls to the same service go through without asking, for 15 minutes at most from the approval. Approved on a read, it covers reads only: the first change asks again. Reading by id again before expiresAt answers the same thing. Nothing is ever sent by this read.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Seconds to hold this request open while the state is waiting or sending. */
+                    wait?: number | null;
+                };
+                header?: never;
+                path: {
+                    /** @description The call's approval id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The call and its outcome. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentSessionCallOutcome"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such call of this session: it never was, it is another session's, or its record ran out. Also when the session stopped since its token was checked. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway did not answer. Try again. Never read this as nothing waiting. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /**
+         * Cancel one of your waiting calls, or drop a kept answer, as an agent session
+         * @description Cancels a call of the calling session that OneCLI kept and that still waits for a person: nothing is sent. Or drops the kept answer of a read that is read again (readAgain true): the same call sent again is then a new call and asks a person again, and this call still reads by id until expiresAt. Doing either a second time succeeds again. Any other call that ended answers 409.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The call's approval id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Cancelled, or its kept answer was dropped, or either was done before. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such call of this session: it never was, it is another session's, or its record ran out. Also when the session stopped since its token was checked. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The call is being sent, or it settled another way: denied, expired, command_approved, unknown, or answered with readAgain false. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway did not answer, or could not save this: nothing was cancelled and no answer was dropped. Try again. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -1507,7 +1684,7 @@ export interface paths {
         head?: never;
         /**
          * Answer a waiting request
-         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it.
+         * @description Approves or denies one waiting request on a vault you can use. always_allow also changes the permission that held it. approve_command approves one run of the command the request came from, for that agent session and service (reads only, when the answered request only reads: its commandReadsOnly is true). When nothing waits on a connection for the answered request (kept is true), nothing is sent: it ends as command_approved with the other such requests of the command that the approval covers, the agent runs the command again, and a request of the command that waits on its open connection stays waiting. When the answered request waits on its open connection (kept is false), it goes through with the other requests of that same run that wait on theirs, the requests OneCLI kept stay waiting, and the next run asks again. A request that was already answered, or is being sent, is 410: nothing is approved.
          */
         patch: {
             parameters: {
@@ -1570,7 +1747,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
+                /** @description The request has no command (its command is null), so approve_command decided nothing: approve it by itself. Or OneCLI could not keep the request (its commandOnly is true), so approve decided nothing: approve its command, or deny it. Or the agent session that made the request is over (ended, run out, its key revoked, or its starter's account is gone), is paused (its starter is suspended or can no longer use the vault), or the request uses a tool of an app that was since taken out of the session. Nothing is released, whatever the decision. For a session that is over, or an app taken out, the held call was dropped. A paused session's held call cannot be answered: the gateway drops it within seconds, unless the session works again first. A request held by a key's own level names no service here, so a key taken out of the session is not seen by this call: it answers 200, and the gateway refuses the call at release with approval_no_longer_valid. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -1579,7 +1756,7 @@ export interface paths {
                         "application/json": components["schemas"]["Error"];
                     };
                 };
-                /** @description The request was answered, or ran out, while this call was on its way. */
+                /** @description The request was answered, or ran out, while this call was on its way. Also a request that is being sent (state sending). */
                 410: {
                     headers: {
                         [name: string]: unknown;
@@ -10629,11 +10806,18 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Activity: {
+            /** @description Who approved or denied a request held for a person. An answer given with an API key names the key's owner, and a request let through by an approved command names who approved the command. null: approval is neither approved nor denied, or who answered is not known. Never a person's id. */
+            answeredBy: {
+                /** @description true: the person who answered is no longer an active member. */
+                left: boolean;
+                /** @description The name of who answered, or their email. null: they were removed from the organization, or their account is gone. */
+                person: string | null;
+            } | null;
             /**
-             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it) or expired (nobody answered in time). null: the request was not held, it still waits, or how it ended is not known. Never who answered.
+             * @description How a request held for a person ended: approved (a person approved it: `status` says what came of the request), denied (a person denied it), expired (nobody answered in time) or cancelled (the agent cancelled the request, replaced it, or closed its connection while it waited: nothing was sent). null: the request was not held, it still waits, or how it ended is not known.
              * @enum {string|null}
              */
-            approval: "approved" | "denied" | "expired" | null;
+            approval: "approved" | "denied" | "expired" | "cancelled" | null;
             /** @description ISO 8601. */
             createdAt: string;
             host: string;
@@ -10719,6 +10903,42 @@ export interface components {
             };
             vaultId: string;
         };
+        /** @description Set only when state is answered: the service's answer to your call, or OneCLI's own refusal when the call was refused as it was sent. null otherwise. */
+        AgentSessionCallAnswer: {
+            /** @description The answer's body, as bodyEncoding says. Empty when bodyKept is false. */
+            body: string;
+            /** @enum {string} */
+            bodyEncoding: "utf8" | "base64";
+            /** @description false: the answer's body was not kept. Either it was larger than 1 MiB, and its status and headers were kept. Or the organization's kept calls already held as much as they may, and only its status was kept. */
+            bodyKept: boolean;
+            /** @description The answer's headers, their names in lower case. Several values of one header are joined with a comma and a space. */
+            headers: {
+                [key: string]: string;
+            };
+            /** @description The HTTP status. */
+            status: number;
+        } | null;
+        AgentSessionCallOutcome: {
+            answer: components["schemas"]["AgentSessionCallAnswer"];
+            /** @description The page where a person approves or denies the call, the same address as approveUrl on GET /v2/agent-sessions/me. */
+            approveUrl: string;
+            /** @description ISO 8601. When the call was made. */
+            createdAt: string;
+            /** @description ISO 8601. While waiting or sending: when it can no longer be approved. Otherwise: when this record is dropped. */
+            expiresAt: string;
+            host: string;
+            id: string;
+            method: string;
+            /** @description The path you asked for, as you sent it. */
+            path: string;
+            /** @description true: the call was a GET or HEAD that its service answered with a status under 400, and the answer's body was kept. The same call sent again gets this same answer every time until expiresAt, and no person is asked. DELETE on this call drops the answer, and the same call sent again is then a new call. false for every other state and answer. */
+            readAgain: boolean;
+            /**
+             * @description waiting: a person has not answered yet. sending: approved and on its way. answered: answer holds what came back. denied: a person refused it. expired: nobody answered in time. cancelled: you cancelled it. command_approved: your person approved the whole command, and nothing was sent. Run the command again. unknown: it was approved and sent and no answer came back, so it may have run. Check before you send it again.
+             * @enum {string}
+             */
+            state: "waiting" | "sending" | "answered" | "denied" | "expired" | "cancelled" | "command_approved" | "unknown";
+        };
         AgentSessionCheck: {
             /** @description The app the call is for. null: no app is known for it. */
             app: {
@@ -10792,15 +11012,26 @@ export interface components {
             pem: string;
         };
         AgentSessionHeldCall: {
-            /** @description ISO 8601. When the gateway held the call. */
+            /** @description true: OneCLI could not keep this call, and nothing waits for it, so OneCLI will not send it. Your person approves the whole command, or denies it. Once they approved, run the same command again. */
+            commandOnly: boolean;
+            /** @description ISO 8601. When the call was made. */
             createdAt: string | null;
             /** @description ISO 8601. After this the call is refused unanswered. */
             expiresAt: string | null;
+            /** @description true: this call came from a command run with onecli exec, so your person can approve the whole command instead of the one call. */
+            hasCommand: boolean;
             host: string;
             id: string;
+            /** @description true: nothing waits on a connection. OneCLI kept the call and sends it itself when a person approves, unless commandOnly is true: then nothing of the call is kept and OneCLI will not send it. Collect its answer with GET /v2/agent-sessions/me/approvals/{id}. false: your open connection waits for the answer, and the call ends with that connection. */
+            kept: boolean;
             method: string;
             /** @description The path you asked for, as you sent it. */
             path: string;
+            /**
+             * @description waiting: a person has not answered yet. sending: it was approved and is on its way to the service.
+             * @enum {string}
+             */
+            state: "waiting" | "sending";
         };
         AgentSessionHeldCallList: {
             /** @description The page where a person approves or denies these calls, the same address as approveUrl on GET /v2/agent-sessions/me. Always there, also when nothing waits. */
@@ -10975,28 +11206,46 @@ export interface components {
         Approval: {
             /** @description The app the request is for. null: not a known app. */
             app: string | null;
+            /** @description The command line the request came from, when the agent ran it with onecli exec: text the agent wrote, to read before answering. Set: approve_command can answer this request. null: the request carries no command. */
+            command: string | null;
+            /** @description true: OneCLI could not keep this call, and nothing waits for it. approve is refused (409) and always_allow is not offered (422): approve its command, or deny it. Always false when command is null. */
+            commandOnly: boolean;
+            /** @description true: this request only reads, so approving its command covers that command's reads only, and its first change asks again. false: approving its command covers every call of it to the same service, or the request has no command. */
+            commandReadsOnly: boolean;
             /** @description ISO 8601. */
             createdAt: string | null;
             /** @description ISO 8601. After this the request is refused unanswered. */
             expiresAt: string | null;
             id: string;
+            /** @description true: nothing waits on a connection. OneCLI kept the call and sends it itself when it is approved, unless commandOnly is true: then nothing of the call is kept and OneCLI will not send it. false: the agent's open connection waits for the answer, and the request ends with that connection. */
+            kept: boolean;
             request: {
                 /** @description One line for what the request does. */
                 action: string | null;
-                /** @description What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent. */
+                /** @description What the request would do, as rows to read before answering: for a change to records, a row per record with each value it sets. Never a header, and never the body as it was sent. A value whose name names a secret, and a credential inside a URL, read `***`. */
                 details: {
                     label: string;
                     text: string;
                 }[];
                 host: string;
                 method: string;
-                /** @description The path the agent asked for, as it sent it. */
+                /** @description The path the agent asked for, with its query. The value of a query parameter whose name marks a credential (a key, a token, a signature) reads `***`. */
                 path: string;
             };
+            /**
+             * @description unreachable: the last approval could not reach the service. Nothing was sent, and approving again tries again. null: no approval of it failed.
+             * @enum {string|null}
+             */
+            sendFailure: "unreachable" | null;
             /** @description The service an Always allow would change. Set only when the held call uses a tool of an app. null: the call is held by a key service's own level or by a rule, and always_allow is then refused. */
             serviceId: string | null;
             sessionId: string | null;
             sessionName: string | null;
+            /**
+             * @description waiting: it can be approved or denied. sending: it was approved and is on its way to the service, so it can no longer be answered.
+             * @enum {string}
+             */
+            state: "waiting" | "sending";
             /** @enum {string} */
             status: "pending";
             /** @description The tool an Always allow would set to allow: the tool of that app the held call uses. Set with serviceId, and null with it. */
@@ -11011,10 +11260,10 @@ export interface components {
         };
         ApprovalDecision: {
             /**
-             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only).
+             * @description approve: let this request through. deny: refuse it. always_allow: let it through and stop asking for this tool on this service (admins and the owner only). Not offered for a request with commandOnly true: 422, and nothing is changed. approve_command: approve the whole command this request came from, for one run of it (whoever may approve). That run's calls to the same service go through without asking, for 15 minutes at most. Approved on a request that only reads (commandReadsOnly true), it covers reads only: the first change asks again. Another run, or another command, asks again.
              * @enum {string}
              */
-            decision: "approve" | "deny" | "always_allow";
+            decision: "approve" | "deny" | "always_allow" | "approve_command";
             /** @description The vault the request waits on: its vaultId in the list. */
             vault: string;
         };

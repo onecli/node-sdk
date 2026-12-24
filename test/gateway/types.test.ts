@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { SERVICE_ID_HEADER, SERVICES_HEADER, parseGatewayError } from "../../src/gateway/types.js";
 
@@ -131,6 +131,26 @@ describe("parseGatewayError", () => {
         error: { message: "Agent not found", type: "invalid_request_error" },
       }),
     ).toBeNull();
+  });
+
+  it("returns the gateway's own error out of a provider's error format", () => {
+    const own = {
+      error: "approval_pending",
+      message: `A person must approve this call. ${DASH}/approve/v1/s1`,
+      approval_id: "ap-1",
+      url: `${DASH}/approve/v1/s1`,
+      expires_at: "2026-01-01T00:15:00Z",
+    };
+    const google = { error: { code: 403, status: own.error, message: own.message }, onecli: own };
+    expect(parseGatewayError(google)).toBe(own);
+    // Slack's own `error` is a code of the gateway's, with no message beside it.
+    expect(parseGatewayError({ ok: false, error: own.error, onecli: own })).toBe(own);
+  });
+
+  it("rejects a provider's own `onecli` field that holds no gateway error", () => {
+    expect(parseGatewayError({ onecli: null, error: "bad_gateway", message: "x" })).toBeNull();
+    expect(parseGatewayError({ onecli: "bad_gateway" })).toBeNull();
+    expect(parseGatewayError({ onecli: { error: "nope", message: "x" } })).toBeNull();
   });
 
   it("rejects ordinary provider errors and non-objects", () => {
@@ -315,6 +335,90 @@ describe("parseGatewayError: the rest of the gateway's codes", () => {
     }
     expect(parsed.reason).toBe("expired");
     expect(parsed.approval_id).toBe("apr_2");
+    expect(parsed.url).toBeUndefined();
+  });
+
+  it("narrows manual_approval_denied to the link of a request that waited on its connection", () => {
+    const parsed = parseGatewayError({
+      error: "manual_approval_denied",
+      message: "Nobody answered this request in time. Nothing was sent.",
+      reason: "expired",
+      approval_id: "apr_5",
+      url: `${DASH}/v/v1?session=s1`,
+    });
+    if (parsed?.error !== "manual_approval_denied") {
+      expect.unreachable("expected manual_approval_denied");
+    }
+    expectTypeOf(parsed.url).toEqualTypeOf<string | undefined>();
+    expect(parsed.reason).toBe("expired");
+    expect(parsed.approval_id).toBe("apr_5");
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
+  });
+
+  it("narrows approval_pending to the id, the link for a person and the end of the wait", () => {
+    const parsed = parseGatewayError({
+      error: "approval_pending",
+      message: "This request waits for your person's approval. Nothing was sent yet.",
+      approval_id: "apr_3",
+      url: `${DASH}/v/v1?session=s1`,
+      expires_at: "2026-12-22T10:15:00Z",
+    });
+    if (parsed?.error !== "approval_pending") {
+      expect.unreachable("expected approval_pending");
+    }
+    expect(parsed.approval_id).toBe("apr_3");
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
+    expect(parsed.expires_at).toBe("2026-12-22T10:15:00Z");
+  });
+
+  it("narrows approval_answer_too_large to the service's own status", () => {
+    const parsed = parseGatewayError({
+      error: "approval_answer_too_large",
+      message: "This request was approved and sent, and the answer was too large to keep.",
+      approval_id: "apr_4",
+      status: 200,
+    });
+    if (parsed?.error !== "approval_answer_too_large") {
+      expect.unreachable("expected approval_answer_too_large");
+    }
+    expect(parsed.approval_id).toBe("apr_4");
+    expect(parsed.status).toBe(200);
+  });
+
+  it("narrows too_many_pending_approvals to the link where a person answers what waits", () => {
+    const parsed = parseGatewayError({
+      error: "too_many_pending_approvals",
+      message: "This agent session has 50 requests waiting for approval. This one was not kept.",
+      url: `${DASH}/v/v1?session=s1`,
+    });
+    if (parsed?.error !== "too_many_pending_approvals") {
+      expect.unreachable("expected too_many_pending_approvals");
+    }
+    expect(parsed.url).toBe(`${DASH}/v/v1?session=s1`);
+  });
+
+  it("narrows approval_result_unknown to the id of the call that may have run", () => {
+    const parsed = parseGatewayError({
+      error: "approval_result_unknown",
+      message: "This request was approved and sent, and no answer came back. It may have run.",
+      approval_id: "apr_5",
+    });
+    if (parsed?.error !== "approval_result_unknown") {
+      expect.unreachable("expected approval_result_unknown");
+    }
+    expect(parsed.approval_id).toBe("apr_5");
+  });
+
+  it("narrows approval_cancelled to the id of the call that was taken back", () => {
+    const parsed = parseGatewayError({
+      error: "approval_cancelled",
+      message: "This request was cancelled before a person answered. Nothing was sent.",
+      approval_id: "apr_6",
+    });
+    if (parsed?.error !== "approval_cancelled") {
+      expect.unreachable("expected approval_cancelled");
+    }
+    expect(parsed.approval_id).toBe("apr_6");
   });
 
   it("narrows credits_exhausted to the day the credits refill", () => {
