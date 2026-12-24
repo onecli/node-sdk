@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.13.0](https://github.com/onecli/node-sdk/compare/v4.12.0...v4.13.0) (2026-12-24)
+
+
+### Features
+
+* type the answers of a call kept for approval ([#91](https://github.com/onecli/node-sdk/issues/91)) ([3fe415c](https://github.com/onecli/node-sdk/commit/3fe415c96782fcfe7bbbd4bbc434eff209bfb982))
+
 ## [4.12.0](https://github.com/onecli/node-sdk/compare/v4.11.0...v4.12.0) (2026-12-24)
 
 
