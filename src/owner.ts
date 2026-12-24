@@ -28,6 +28,9 @@ import type {
   Machine,
   MachineInput,
   MachineUpdate,
+  OrgMcpApp,
+  OrgMcpAppChange,
+  OrgMcpAppId,
   OrgRule,
   OrgRuleCreate,
   OrgRuleUpdate,
@@ -750,6 +753,26 @@ export class OrgRules {
 
   delete = (id: string, options?: RequestOptions): Promise<void> =>
     this.#http.json({ method: "DELETE", path: `/v2/org/rules/${seg(id)}`, options });
+}
+
+/** The chat apps that may connect to the organization's vaults over MCP. */
+export class OrgMcpApps {
+  readonly #http: Http;
+  constructor(http: Http) {
+    this.#http = http;
+  }
+
+  /** Every known chat app, and `other` for the rest, each with whether it may connect. */
+  list = async (options?: RequestOptions): Promise<OrgMcpApp[]> =>
+    (await this.#http.json<{ data: OrgMcpApp[] }>({ method: "GET", path: "/v2/org/mcp-apps", options })).data;
+
+  /**
+   * Let a chat app connect, or stop it. Admins only. `allowed: false` ends
+   * every agent session the app started in the organization, at once:
+   * `endedSessionCount` says how many.
+   */
+  set = (id: OrgMcpAppId, input: { allowed: boolean }, options?: RequestOptions): Promise<OrgMcpAppChange> =>
+    this.#http.json({ method: "PATCH", path: `/v2/org/mcp-apps/${seg(id)}`, body: input, options });
 }
 
 /** The requests agent sessions made through the gateway, and their counts. */

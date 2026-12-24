@@ -305,7 +305,7 @@ describe("the types", () => {
     expectTypeOf<Machine>().not.toHaveProperty("kind");
     expectTypeOf<Machine>().not.toHaveProperty("owner");
     expectTypeOf<Key>().not.toHaveProperty("agentKind");
-    expectTypeOf<AgentSessionDetails["startedBy"]["via"]>().toEqualTypeOf<"dashboard" | "key" | "request" | "identity">();
+    expectTypeOf<AgentSessionDetails["startedBy"]["via"]>().toEqualTypeOf<"dashboard" | "key" | "request" | "identity" | "mcp">();
     expectTypeOf<NonNullable<AgentSessionDetails["startedBy"]["identity"]>["kind"]>().toEqualTypeOf<IdentityKind>();
     // A key manages, approves, or both. Nothing else.
     expectTypeOf<Key["permissions"][number]>().toEqualTypeOf<"manage" | "approve">();

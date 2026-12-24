@@ -16,6 +16,7 @@ import {
   AuthKeys,
   Keys,
   Machines,
+  OrgMcpApps,
   OrgRules,
   paginate,
   ServiceReads,
@@ -348,6 +349,7 @@ export class OneCLI {
   readonly machines: Machines;
   readonly authKeys: AuthKeys;
   readonly orgRules: OrgRules;
+  readonly orgMcpApps: OrgMcpApps;
   readonly activity: Activities;
 
   constructor(options: OneCLIOptions = {}) {
@@ -364,6 +366,7 @@ export class OneCLI {
     this.machines = new Machines(this.#http);
     this.authKeys = new AuthKeys(this.#http);
     this.orgRules = new OrgRules(this.#http);
+    this.orgMcpApps = new OrgMcpApps(this.#http);
     this.activity = new Activities(this.#http);
   }
 

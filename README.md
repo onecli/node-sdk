@@ -408,6 +408,7 @@ The answer header `x-onecli-services` (`SERVICES_HEADER`) lists the services tha
 | `authKeys.revoke(machineId, keyId, { endSessions? })` | `DELETE /v2/machines/:id/auth-keys/:keyId` |
 | `keys.list()`, `keys.iterate()`, `keys.get(id)`, `keys.revoke(id, { revokeAuthKeys? })` (a key cannot make a key) | `/v2/keys` |
 | `orgRules.list()`, `.get(id)`, `.create(input)`, `.update(id, change)`, `.delete(id)` | `/v2/org/rules` |
+| `orgMcpApps.list()`, `.set(id, { allowed })` (the chat apps that may connect over MCP. Only an admin's key changes one, and `allowed: false` ends the agent sessions the app started) | `/v2/org/mcp-apps` |
 | `activity.list({ vault?, session?, result?, from?, to? })`, `activity.iterate()` | `GET /v2/activity` |
 | `activity.usage({ days?, vault?, session? })` (`days`: 4, 14 or 30) | `GET /v2/usage` |
 | `health()` | `GET /v2/health` |

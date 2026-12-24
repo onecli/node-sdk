@@ -72,6 +72,7 @@ const identity = () => OneCLI.identity({ authKey: AUTH_KEY, url: URL_ });
 const vault = {
   id: "v1", name: "Prod", slug: null, logoUrl: null, sessionCount: 0, serviceCount: 0,
   memberCount: 1, canManage: true, members: [], lastUsedAt: null, createdAt: "2026-11-28T00:00:00Z",
+  mcpUrl: "https://mcp.test/mcp/v1",
 };
 const self = {
   id: "s1", name: "bot", expiresAt: null,
@@ -496,9 +497,11 @@ describe("no key, token or proxy URL with a token leaks", () => {
   });
 });
 
-describe("keys, org rules, activity and usage", () => {
+describe("keys, org rules, MCP apps, activity and usage", () => {
   it("call their routes", async () => {
     const rule = { id: "r1", name: "Block" };
+    const app = { id: "claude", name: "Claude", allowed: true };
+    const stopped = { ...app, allowed: false, endedSessionCount: 2 };
     answer(
       json(200, { data: [], nextCursor: null }),
       json(200, { id: "k1" }),
@@ -509,6 +512,8 @@ describe("keys, org rules, activity and usage", () => {
       json(201, rule),
       json(200, rule),
       json(204, null),
+      json(200, { data: [app], nextCursor: null }),
+      json(200, stopped),
       json(200, { data: [], nextCursor: null }),
       json(200, { days: 4 }),
     );
@@ -522,6 +527,8 @@ describe("keys, org rules, activity and usage", () => {
     await oc.orgRules.create({ name: "Block", action: "block", targets: [{ kind: "network", hostPattern: "x.test" }] }, { idempotencyKey: "i" });
     await oc.orgRules.update("r1", { enabled: false });
     await oc.orgRules.delete("r1");
+    expect(await oc.orgMcpApps.list()).toEqual([app]);
+    expect(await oc.orgMcpApps.set("claude", { allowed: false })).toEqual(stopped);
     await oc.activity.list({ session: "s1", result: "blocked", from: new Date("2026-01-01T00:00:00Z") });
     await oc.activity.usage({ days: 14, vault: "v1", session: "s1" });
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
@@ -535,10 +542,13 @@ describe("keys, org rules, activity and usage", () => {
       `POST ${URL_}/v2/org/rules`,
       `PATCH ${URL_}/v2/org/rules/r1`,
       `DELETE ${URL_}/v2/org/rules/r1`,
+      `GET ${URL_}/v2/org/mcp-apps`,
+      `PATCH ${URL_}/v2/org/mcp-apps/claude`,
       `GET ${URL_}/v2/activity?session=s1&result=blocked&from=2026-01-01T00%3A00%3A00.000Z`,
       `GET ${URL_}/v2/usage?days=14&vault=v1&session=s1`,
     ]);
     expect(calls[6]?.headers["idempotency-key"]).toBe("i");
+    expect(calls[10]?.body).toEqual({ allowed: false });
   });
 });
 

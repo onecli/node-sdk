@@ -693,6 +693,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/agent-sessions/me/gateway-ca": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the certificates you trust, as an agent session
+         * @description The gateway's own certificates, for a session that already holds an older copy. The list changes when the gateway's certificate authority does: replace what you hold with it, never add to it. A session with no certificates yet reads GET /v1/gateway/ca, which needs no token.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The fingerprint of the list you hold now, so we know when no session needs an older one. */
+                    held?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The certificates to trust. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgentSessionGatewayCa"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. An agent session's own token that is right but does not work is told why: session_over when the session ended or ran out (start a new one), session_paused when what started it cannot use its vault now (it works again by itself when it can: do not start a new one). */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway has no certificate yet. Keep the list you hold and try again later. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/agent-sessions/me/services": {
         parameters: {
             query?: never;
@@ -1733,6 +1820,99 @@ export interface paths {
                     };
                 };
                 /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream changes
+         * @description A stream of server-sent events that says when to read again, for a page that shows requests as they happen. It names what changed and where, never the data: read that through its own route. Two events. `activity`, with data `{"vaultIds": ["..."]}`: agents made requests on these vaults, or a request held on one was answered. Each id is a vault you can use now. `resync`, with data `{}`: notices may have been missed, so read again whatever you show. The first event is always a `resync`. Notices are batched: one names every vault that changed since the last. A line that starts with `:` only keeps the connection open. The server ends the stream after about five minutes: open it again. A signed-in person only: a key is refused.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The stream. It stays open until the server ends it or you close it. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You already have 8 of these streams open on this server. Retry-After says how many seconds to wait. */
                 429: {
                     headers: {
                         [name: string]: unknown;
@@ -3039,6 +3219,213 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/mcp-authorizations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a chat app's request to connect
+         * @description What a chat app asks for, for the signed-in person to decide on. The app's identity document is read first: a request whose return address the app does not list is refused and never shown.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The request's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The request. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McpAuthorization"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such request: it never existed, ran out, or was decided already. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The app could not be checked against its own identity document. details names the reason: app_unreachable, app_invalid or return_address_not_listed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Approve or deny a chat app's request to connect
+         * @description Decides one request, once. An approval is for one vault you can use, in the organization this call names (X-Organization-Id), and starts nothing by itself: the app starts its agent session when it trades the code on redirectTo. Refused when the organization has the app turned off. A denial needs no organization.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The request's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["McpAuthorizationDecision"];
+                };
+            };
+            responses: {
+                /** @description Decided. Send the browser to redirectTo. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["McpAuthorizationDecided"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault, the organization has this app turned off (details: mcp_app_off), or its plan's limit on agent sessions is reached. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such request, no such vault in this organization, or a service that is not the vault's. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not valid, the app could not be checked, the request is for another vault's address (details: other_vault), or an approval named no organization. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description This server cannot make keys. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/v2/me": {
         parameters: {
             query?: never;
@@ -4258,6 +4645,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v2/org/connections/{id}/connect-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what an organization connection's connect form starts from
+         * @description The values the form of an app connected for the whole organization is filled with when it is connected again. For an admin or the owner, signed in and not using a key. Never a secret.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The connection's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form's starting values. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConnectFields"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such connection in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/org/logo": {
         parameters: {
             query?: never;
@@ -4431,6 +4923,203 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v2/org/mcp-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the chat apps that may connect over MCP
+         * @description Every chat app OneCLI knows over MCP, and other for the rest, each with whether it may connect to this organization's vaults. In one page.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every app and its switch. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["OrgMcpApp"][];
+                            /** @description Pass as ?cursor= for the next page. null on the last. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not allowed. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/org/mcp-apps/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Let a chat app connect over MCP, or stop it
+         * @description Turns one chat app on or off for the organization. Admins only. Turning an app off ends every agent session it started in the organization: those connections stop at once, and each person has to connect the app again after it is turned back on.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Which chat app. other: an app OneCLI does not know, named by the host of its client id. */
+                    id: "chatgpt" | "claude" | "claude-code" | "codex" | "vscode" | "other";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OrgMcpAppSwitch"];
+                };
+            };
+            responses: {
+                /** @description The app's switch, and how many sessions the change ended. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OrgMcpAppChange"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Only an admin can change which apps may connect. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/v2/org/rules": {
@@ -5404,6 +6093,111 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v2/services/{id}/connect-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read what a service's connect form starts from
+         * @description The values a connected app's form is filled with when it is connected again, in a vault you can use. Never a secret.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The service's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The form's starting values. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConnectFields"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this service's vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such service in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/services/{id}/permissions": {
         parameters: {
             query?: never;
@@ -5503,7 +6297,7 @@ export interface paths {
         };
         /**
          * Set what agents may do with a service
-         * @description Replaces the service's permissions on its vault: the service's own level, and a level for any tool that differs. service null with no tools clears them.
+         * @description Replaces the service's permissions on its vault: the service's own level, a level for any tool that differs, and for an app the levels of a request that is none of its tools (otherReads, otherWrites). service null with no tools clears them.
          */
         put: {
             parameters: {
@@ -8221,6 +9015,552 @@ export interface paths {
         };
         trace?: never;
     };
+    "/v2/vaults/{id}/llm-key-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the order of a vault's LLM keys
+         * @description The order the gateway tries a vault's LLM keys in, per provider, for a request that names no key. Every provider is listed, with no keys or more.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The order, one entry per provider. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["LlmKeyOrder"][];
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/llm-key-order/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the order of a vault's LLM keys
+         * @description Saves the order of one provider's keys in the vault. The list must hold every key of that provider in the vault, each once. Audited as an update of the vault.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                    /** @description The provider. anthropic only for now. */
+                    provider: "anthropic";
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LlmKeyOrderWrite"];
+                };
+            };
+            responses: {
+                /** @description The provider's order after the write. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LlmKeyOrder"];
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The list is not the vault's keys of this provider: a key was added or removed. Read the order again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An empty list, a service listed twice, or no such provider. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Go back to the default order
+         * @description Drops the vault's saved order for one provider: subscriptions first, then API keys, the vault's own before shared ones. Audited as an update of the vault.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                    /** @description The provider. anthropic only for now. */
+                    provider: "anthropic";
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Back to the default order. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such provider. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/llm-key-rests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read which of a vault's LLM keys rest
+         * @description The vault's LLM keys that rest now, its own and shared ones, in the order they are tried. A key rests only where it has somewhere to move: two or more keys of its provider are turned on. A shared key's rest is the same in every vault it is shared with.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The resting keys. Empty: none rests. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["LlmKeyRest"][];
+                        };
+                    };
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault in this organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway could not be asked. Try again in a moment. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v2/vaults/{id}/llm-key-rests/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Wake a resting LLM key
+         * @description Ends the key's rest: the next request that reaches its place in the order gets it again. If the provider still refuses it, it rests again. Fine when it is not resting. A shared key wakes in every vault. Audited as an update of the key.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The vault's id. */
+                    id: string;
+                    /** @description The LLM key's service id. */
+                    serviceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Awake. */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad request. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Not signed in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description You cannot use this vault. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description No such vault, or no such LLM key in its order. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Validation failed. */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description An auth key (oc_auth_...) or a device key (oc_device_...) was sent from an address with too many failed tries, or with too many tries at once (then Retry-After is 1 and the message says so). Retry-After is the seconds to wait. Only a build that counts failed tries answers this. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description Unexpected error. */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+                /** @description The gateway could not be asked, or did not confirm the wake. The key may still rest. Read the rests again. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Error"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v2/vaults/{id}/logo": {
         parameters: {
             query?: never;
@@ -9345,8 +10685,10 @@ export interface components {
              * @example boat
              */
             provider: string | null;
-            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped. */
             requestCount: number;
+            /** @description true: the session sent more than requestCount (1000), and a person reads it as 1,000+. */
+            requestCountCapped: boolean;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
@@ -9443,6 +10785,12 @@ export interface components {
              */
             scheme: "http" | "https";
         };
+        AgentSessionGatewayCa: {
+            /** @description Names the list: sha256: and the hex SHA-256 of its certificates' DER bytes, in order. */
+            fingerprint: string;
+            /** @description The certificates, PEM, one after the other. */
+            pem: string;
+        };
         AgentSessionHeldCall: {
             /** @description ISO 8601. When the gateway held the call. */
             createdAt: string | null;
@@ -9513,13 +10861,15 @@ export interface components {
             identity: components["schemas"]["AgentSessionStartingIdentity"];
             /** @description The API key's name, for key. null otherwise. */
             keyName: string | null;
+            /** @description For mcp: the chat app the person connected. null otherwise. */
+            mcpApp: components["schemas"]["McpApp"] | null;
             /** @description The member's name, else their email: who started it, or who approved its request. For a device: its person. null: a machine identity started it, or that account is gone and the session works no more. */
             person: string | null;
             /**
-             * @description dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: a machine identity's auth key, or a device key (onecli run on a signed-in device).
+             * @description dashboard: a person in the dashboard. key: an API key. request: a person approved the agent's own request. identity: a machine identity's auth key, or a device key (onecli run on a signed-in device). mcp: a person connected a chat app over MCP.
              * @enum {string}
              */
-            via: "dashboard" | "key" | "request" | "identity";
+            via: "dashboard" | "key" | "request" | "identity" | "mcp";
             yourKey: components["schemas"]["AgentSessionStartingKey"];
         };
         /** @description For identity: the identity that started it. null otherwise. */
@@ -9564,8 +10914,10 @@ export interface components {
              * @example boat
              */
             provider: string | null;
-            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped. */
             requestCount: number;
+            /** @description true: the session sent more than requestCount (1000), and a person reads it as 1,000+. */
+            requestCountCapped: boolean;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
@@ -9825,6 +11177,12 @@ export interface components {
             status: "claimed";
             vaultId: string;
         };
+        ConnectFields: {
+            /** @description The form's field names with what the connection holds for them, for example accessKeyId and region. Only fields the app fills in again, and never a secret one. Empty for a key, and for an app with no such field. */
+            fields: {
+                [key: string]: string;
+            };
+        };
         ConnectSourceBody: {
             /** @enum {string} */
             provider: "onepassword";
@@ -9967,6 +11325,51 @@ export interface components {
             /** @description The item's reference, for example op://Engineering/OpenAI/credential or bw://<item id>/password. Never the value. */
             ref: string;
         } | null;
+        LlmKeyOrder: {
+            /** @description true: the vault has a saved order. false: the default order (subscriptions first, then API keys, the vault's own before shared ones). */
+            custom: boolean;
+            /**
+             * @description The provider. anthropic only for now.
+             * @enum {string}
+             */
+            provider: "anthropic";
+            /** @description The provider's keys in this vault, first tried first. */
+            services: components["schemas"]["LlmKeyOrderService"][];
+        };
+        LlmKeyOrderService: {
+            /** @description false: turned off. It keeps its place, and is skipped. */
+            enabled: boolean;
+            /** @description The service's id. */
+            id: string;
+            name: string;
+            /**
+             * @description subscription: a Claude plan signed in with OAuth. api_key: a paid API key.
+             * @enum {string}
+             */
+            plan: "subscription" | "api_key";
+            /** @description true: an organization key shared with this vault. */
+            shared: boolean;
+        };
+        LlmKeyOrderWrite: {
+            /** @description Every key of the provider in this vault, each once, first tried first. */
+            serviceIds: string[];
+        };
+        LlmKeyRest: {
+            /**
+             * @description The provider. anthropic only for now.
+             * @enum {string}
+             */
+            provider: "anthropic";
+            /**
+             * @description Why it rests. plan_limit_reached: a subscription's usage limit was reached, until the time the provider gave. rate_limited: an API key hit its rate limit. key_refused: the provider refused the key or its sign-in (expired or revoked). no_credit: an API key is out of credit. null: not known.
+             * @enum {string|null}
+             */
+            reason: "plan_limit_reached" | "rate_limited" | "key_refused" | "no_credit" | null;
+            /** @description The service's id. */
+            serviceId: string;
+            /** @description ISO 8601. When it wakes by itself and requests get it again. */
+            until: string;
+        };
         LookUpSignup: {
             /** @description The token in the fragment of the link the agent handed over. */
             claimToken: string;
@@ -9998,6 +11401,58 @@ export interface components {
             paused: boolean;
             /** @description The vault it belongs to. */
             vaultId: string;
+        };
+        McpApp: {
+            /**
+             * @description Which chat app. other: an app OneCLI does not know, named by the host of its client id.
+             * @enum {string}
+             */
+            id: "chatgpt" | "claude" | "claude-code" | "codex" | "vscode" | "other";
+            /** @description The app's name. For other: the host of its client id, the one thing about it that is proved. */
+            name: string;
+        };
+        McpAuthorization: {
+            app: components["schemas"]["McpApp"];
+            /** @description The name an app OneCLI does not know gives itself. Its own claim: show it as plain text beside app.name. null for an app OneCLI knows. */
+            claimedName: string | null;
+            /** @description ISO 8601. After this the request cannot be decided. */
+            expiresAt: string;
+            id: string;
+            /** @description The host the person is sent back to once they decide. */
+            returnHost: string;
+            /** @description Set when the app connected to one vault's own address: it can be approved for that vault only. null: the person picks a vault. */
+            vaultId: string | null;
+        };
+        McpAuthorizationDecided: {
+            /** @description Where to send the person's browser now: the app's own return address, with the answer on it. After an approval it carries a code that works once, for a minute. */
+            redirectTo: string;
+        };
+        /** @description approve: let the app use one vault, for the services and until the end you choose. Send at most one of expiresIn, expiresAt and noExpiry. None: 30 days. deny: refuse the app. */
+        McpAuthorizationDecision: {
+            /** @enum {string} */
+            decision: "approve";
+            /**
+             * Format: date-time
+             * @description ISO 8601. When the session stops. 5 minutes to 90 days ahead.
+             */
+            expiresAt?: string;
+            /**
+             * @description How long the session runs, in seconds from now. 5 minutes to 90 days.
+             * @example 3600
+             */
+            expiresIn?: number;
+            /**
+             * @description true: the session runs until someone ends it.
+             * @enum {boolean}
+             */
+            noExpiry?: true;
+            /** @description The services the session may use: their ids, or "all" for every service the vault has now, its own and the ones shared with it. A service added to the vault later is not in the session. An id that is not a live service of the vault: 404, and nothing is started. */
+            services: "all" | string[];
+            /** @description The vault the app may use. One you can use, in the organization of this call. */
+            vaultId: string;
+        } | {
+            /** @enum {string} */
+            decision: "deny";
         };
         Me: {
             /** @description The organization this call is scoped to. Null when the call named none: a signed-in person with no X-Organization-Id or X-Workspace-Id. */
@@ -10094,6 +11549,24 @@ export interface components {
             provider: string;
             /** @description Whether this server has an OAuth app of its own for the app, used when the organization saved none. */
             serverApp: boolean;
+        };
+        OrgMcpApp: {
+            /** @description Whether the app may connect to this organization's vaults. */
+            allowed: boolean;
+            /**
+             * @description Which chat app. other: an app OneCLI does not know, named by the host of its client id.
+             * @enum {string}
+             */
+            id: "chatgpt" | "claude" | "claude-code" | "codex" | "vscode" | "other";
+            /** @description The app's name. For other: Other apps. */
+            name: string;
+        };
+        OrgMcpAppChange: components["schemas"]["OrgMcpApp"] & {
+            /** @description Agent sessions the app had started that this change ended. 0 when the app was turned on, or was off already. */
+            endedSessionCount: number;
+        };
+        OrgMcpAppSwitch: {
+            allowed: boolean;
         };
         OrgRule: {
             action: string;
@@ -10316,18 +11789,41 @@ export interface components {
                 slug: string | null;
             };
         };
-        PermissionSummary: {
+        /** @description The app's tools that read, or those that write, counted by level. All zero for a key, which has no tools: its level is service. */
+        PermissionLevelCounts: {
             /** @description Tools always allowed. */
             allow: number;
             /** @description Tools that need approval. */
             ask: number;
             /** @description Tools refused. */
             never: number;
+        };
+        PermissionSummary: {
+            /** @description Tools always allowed. */
+            allow: number;
+            /** @description Tools that need approval. */
+            ask: number;
+            /** @description true: the app's tools are every request it can make (a database), so otherReads and otherWrites decide no request. false: a request outside the tools gets one of those two levels. */
+            exhaustive: boolean;
+            /** @description Tools refused. */
+            never: number;
+            /**
+             * @description The level of a GET or HEAD request that is none of the app's tools. On a key it is the same as service. On an app that takes one level it is too, from its next save: permissions stored before can still hold two. null: not set.
+             * @enum {string|null}
+             */
+            otherReads: "allow" | "ask" | "never" | null;
+            /**
+             * @description The level of any other request that is none of the app's tools: create, update, delete. On a key, and on an app that takes one level, as for otherReads. null: not set.
+             * @enum {string|null}
+             */
+            otherWrites: "allow" | "ask" | "never" | null;
+            read: components["schemas"]["PermissionLevelCounts"];
             /**
              * @description allow: always allowed. ask: a person approves each call first. never, on a service: the service's credential is not given to the agent session's calls, and they are sent without it. never, on a tool: the tool is refused. A service at never with a tool above never: that tool works and every other call to the service is refused. null: not set. The gateway gives agent sessions nothing from the service until a level is set, and tells the agent permission_not_set.
              * @enum {string|null}
              */
             service: "allow" | "ask" | "never" | null;
+            write: components["schemas"]["PermissionLevelCounts"];
         };
         RenameDevice: {
             name: string;
@@ -10455,7 +11951,7 @@ export interface components {
         } | {
             /** @enum {string} */
             kind: "llm_key";
-            /** @description Left out, the API names the key by its kind: "Anthropic API key" for an API key, "Claude account" or "ChatGPT account" for a subscription's credential, or "Anthropic API key 2" and so on when that name is taken. A name you send must be free. */
+            /** @description Left out, the API names the key by its kind and what its provider says of it: "Claude account (ada@example.com)" for a Claude subscription, "ChatGPT account (ada@example.com)" for a ChatGPT one, "Anthropic API key (Acme)" for an Anthropic API key (its organization), and "OpenAI API key" for an OpenAI one. When the provider says nothing, the kind alone ("Claude account"). When that name is taken, "Claude account (ada@example.com) 2" and so on. A name you send must be free. */
             name?: string;
             /** @enum {string} */
             provider: "anthropic" | "openai";
@@ -10494,12 +11990,35 @@ export interface components {
             addedBy: {
                 name: string;
             } | null;
+            /**
+             * @description The form an app was connected in: a pasted key (api_key) or account details (credentials_import). null: a key, an app that signed in, or one connected before this was recorded.
+             * @enum {string|null}
+             */
+            connectedWith: "api_key" | "credentials_import" | null;
+            /** @description The provider account an app's key belongs to, for AWS the account id. null: a key, or an app that records none. */
+            keyAccount: string | null;
+            /** @description Which key an app holds, masked, for example AKIA...MPLE. Never the key. null: a key, or an app that records none. */
+            keyId: string | null;
+            /** @description The provider user an app's key belongs to, for AWS the IAM user's name. null: a key, or an app that records none. */
+            keyUser: string | null;
             /** @description How the gateway sends a key, the value as dots: a header, a query parameter or a path. Built from the stored config, never from the value. null: an app, or not known. */
             sentAs: string | null;
         };
         ServicePermissions: {
             /**
-             * @description allow: always allowed. ask: a person approves each call first. never, on a service: the service's credential is not given to the agent session's calls, and they are sent without it. never, on a tool: the tool is refused. A service at never with a tool above never: that tool works and every other call to the service is refused. null: not set. The gateway gives agent sessions nothing from the service until a level is set, and tells the agent permission_not_set.
+             * @description The level of a GET or HEAD request that is none of the app's tools. On a key it is the same as service. On an app that takes one level it is too, from its next save: permissions stored before can still hold two. null: not set.
+             * @enum {string|null}
+             */
+            otherReads: "allow" | "ask" | "never" | null;
+            /** @description Whether a save can set otherReads and otherWrites apart on this service. false: a key, an app with no tools, and an app where the method does not say what a request does (AWS, Salesforce, Vertex AI, a database). */
+            otherSplit: boolean;
+            /**
+             * @description The level of any other request that is none of the app's tools: create, update, delete. On a key, and on an app that takes one level, as for otherReads. null: not set.
+             * @enum {string|null}
+             */
+            otherWrites: "allow" | "ask" | "never" | null;
+            /**
+             * @description The service's own level. For an app whose otherReads and otherWrites differ, the stricter of the two.
              * @enum {string|null}
              */
             service: "allow" | "ask" | "never" | null;
@@ -10507,7 +12026,20 @@ export interface components {
             tools: components["schemas"]["ToolPermission"][];
         };
         ServicePermissionsWrite: {
-            /** @enum {string|null} */
+            /**
+             * @description An app's level for a GET or HEAD request that is none of its tools. Left out: the same as service. 422 on a key, with service null, and when it differs from otherWrites on a service whose otherSplit is false.
+             * @enum {string}
+             */
+            otherReads?: "allow" | "ask" | "never";
+            /**
+             * @description An app's level for any other request that is none of its tools. Left out: the same as service. 422 as for otherReads.
+             * @enum {string}
+             */
+            otherWrites?: "allow" | "ask" | "never";
+            /**
+             * @description The service's own level, and the level of every tool the body does not name. null with no tools clears the permissions.
+             * @enum {string|null}
+             */
             service: "allow" | "ask" | "never" | null;
             /** @default [] */
             tools: {
@@ -10817,8 +12349,10 @@ export interface components {
              * @example boat
              */
             provider: string | null;
-            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. */
+            /** @description How many requests the session has sent through the gateway since it started, whatever was decided: allowed, blocked, held for approval or rate limited. Counted up to 1000: see requestCountCapped. */
             requestCount: number;
+            /** @description true: the session sent more than requestCount (1000), and a person reads it as 1,000+. */
+            requestCountCapped: boolean;
             /**
              * @description What the agent runs on, for example docker or macos. A label. null: not known.
              * @example docker
@@ -10997,11 +12531,17 @@ export interface components {
             lastUsedAt: string | null;
             /** @description The URL of the vault's image, drawn in place of its lock or initials. It needs no credential, and changes on every upload. null: it has none. */
             logoUrl: string | null;
+            /** @description The vault's own MCP address. A chat app that connects to it is approved for this vault and no other. */
+            mcpUrl: string;
             /** @description How many people can use the vault, counting past the 5 listed. */
             memberCount: number;
             /** @description The first few people who can use the vault, oldest access first: the people it is shared with and the members of groups it is shared with. At most 5. */
             members: components["schemas"]["VaultMember"][];
             name: string;
+            /** @description true when one of the vault's apps must be signed in to again: agent sessions cannot use that service until a person reconnects it. */
+            needsAttention: boolean;
+            /** @description ISO 8601. When the newest of those apps stopped accepting its sign-in. null while needsAttention is false. */
+            needsAttentionSince: string | null;
             serviceCount: number;
             /** @description The vault's agent sessions that are not over (live or paused). */
             sessionCount: number;
