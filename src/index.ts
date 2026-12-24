@@ -24,6 +24,7 @@ export type Approvals = owner.Approvals;
 export type AuthKeys = owner.AuthKeys;
 export type Machines = owner.Machines;
 export type Keys = owner.Keys;
+export type OrgMcpApps = owner.OrgMcpApps;
 export type OrgRules = owner.OrgRules;
 export type ServiceReads = owner.ServiceReads;
 export type Services = owner.Services;

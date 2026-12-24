@@ -125,6 +125,9 @@ const OWNER_CALLS: Record<string, (oc: OneCLI) => Promise<unknown>> = {
   "orgRules.update": (oc) => oc.orgRules.update("r1", { enabled: false }),
   "orgRules.delete": (oc) => oc.orgRules.delete("r1"),
 
+  "orgMcpApps.list": (oc) => oc.orgMcpApps.list(),
+  "orgMcpApps.set": (oc) => oc.orgMcpApps.set("claude", { allowed: false }),
+
   "activity.list": (oc) =>
     oc.activity.list({
       vault: "v1",
@@ -202,10 +205,15 @@ const NOT_COVERED: Record<string, string> = {
   "GET /v2/agent-sessions/me/approvals": "the CLI's own: `onecli approvals` lists the session's calls that wait.",
   "GET /v2/agent-sessions/me/approvals/{id}": "the CLI's own: `onecli approvals wait` collects a call's outcome.",
   "DELETE /v2/agent-sessions/me/approvals/{id}": "the CLI's own: `onecli approvals cancel` cancels a waiting call, or drops a read's kept answer.",
+  "GET /v2/agent-sessions/me/gateway-ca": "no SDK call yet: the gateway's certificates, for a session that holds an older copy.",
+  "GET /v2/changes": "signed-in session only: a stream of events for a page that shows requests as they happen.",
+  "GET /v2/mcp-authorizations/{id}": "signed-in session only: the page where a person approves a chat app reads its request.",
+  "PATCH /v2/mcp-authorizations/{id}": "signed-in session only: a person approves or denies a chat app's request.",
   "GET /v2/me": "no SDK call yet: who the caller is and their organizations.",
   "PATCH /v2/me": "signed-in session only: a person changes their own name.",
   "PATCH /v2/org": "the owner, signed in: renames the organization.",
   "DELETE /v2/org": "the owner, signed in: deletes the organization.",
+  "GET /v2/org/connections/{id}/connect-fields": "signed-in session only: what an organization connection's connect form starts from.",
   "GET /v2/org/apps": "no SDK call yet: the apps that take an OAuth app of the organization's own.",
   "GET /v2/org/apps/{provider}": "no SDK call yet: the organization's own app settings.",
   "PUT /v2/org/apps/{provider}": "no SDK call yet: saves the organization's own app settings, with a secret.",
@@ -222,16 +230,15 @@ const NOT_COVERED: Record<string, string> = {
   "POST /v2/signups/lookup": "dashboard only: the claim page looks the link up.",
   "POST /v2/signups/verify": "signed-in session only: a person finds a sign-up by its code.",
   "POST /v2/signups/{id}/claim": "signed-in session only: a person claims a sign-up.",
+  "GET /v2/services/{id}/connect-fields": "no SDK call yet: what a connected app's connect form starts from.",
   "GET /v2/skill/{file}": "a markdown file of the skill for an agent to read, not a JSON call.",
-  "GET /v2/org/connections/{id}/connect-fields": "signed-in session only: what an organization connection's connect form starts from.",
-  "GET /v2/services/{id}/connect-fields": "no SDK call yet: what a service's connect form starts from.",
-  "GET /v2/vaults/{id}/llm-key-order": "no SDK call yet: the order of a vault's LLM keys.",
-  "PUT /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: sets the order of a vault's LLM keys.",
-  "DELETE /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: goes back to the default order.",
-  "GET /v2/vaults/{id}/llm-key-rests": "no SDK call yet: which of a vault's LLM keys rest.",
-  "DELETE /v2/vaults/{id}/llm-key-rests/{serviceId}": "no SDK call yet: wakes a resting LLM key.",
   "GET /v2/vaults/{id}/requested-services": "dashboard only: what agents asked for when their sign-up was claimed.",
   "DELETE /v2/vaults/{id}/requested-services": "dashboard only: clears what agents asked for.",
+  "GET /v2/vaults/{id}/llm-key-order": "no SDK call yet: the order a vault's LLM keys are tried in.",
+  "PUT /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: saves the order of one provider's keys.",
+  "DELETE /v2/vaults/{id}/llm-key-order/{provider}": "no SDK call yet: goes back to the default order.",
+  "GET /v2/vaults/{id}/llm-key-rests": "no SDK call yet: which of a vault's LLM keys rest now.",
+  "DELETE /v2/vaults/{id}/llm-key-rests/{serviceId}": "no SDK call yet: wakes a resting LLM key.",
 };
 
 interface Operation {

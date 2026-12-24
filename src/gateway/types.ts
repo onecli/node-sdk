@@ -7,6 +7,10 @@
 // `x-should-retry: false`: an unchanged retry will not succeed, and the fix is
 // the one the body names (add the service header, run the request command,
 // open the URL).
+//
+// Where a body says the request went out without a credential, that is the
+// proxy. A call by address (`<gateway>/r/<host>/<path>`) is not sent: it
+// answers 403 with the same fields.
 
 /** One service of the session, as listed in disambiguation responses and the
  * `x-onecli-services` response header. */

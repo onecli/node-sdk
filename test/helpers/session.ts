@@ -24,7 +24,7 @@ export const startedSession = (token: string, change: Partial<StartedAgentSessio
   provider: "e2b",
   runtime: "docker",
   status: "live",
-  startedBy: { via: "key", person: "Dana", keyName: "ci", yourKey: null, identity: null },
+  startedBy: { via: "key", person: "Dana", keyName: "ci", yourKey: null, identity: null, mcpApp: null },
   services: [{ id: "svc_1", kind: "api_key", name: "Stripe", app: null, shared: false }],
   serviceCount: 1,
   requestCount: 0,

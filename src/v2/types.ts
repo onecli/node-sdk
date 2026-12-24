@@ -107,7 +107,11 @@ export type AgentSessionDetails = S["AgentSession"];
 export type AgentSessionStatus = S["AgentSession"]["status"];
 /** One service a session may use. */
 export type AgentSessionService = S["AgentSessionService"];
-/** Who or what started the session, and through what. `identity` is set when `via` is `identity`. */
+/**
+ * Who or what started the session, and through what. `identity` is set when
+ * `via` is `identity`, and `mcpApp` when it is `mcp`: the chat app a person
+ * connected over MCP.
+ */
 export type AgentSessionStartedBy = S["AgentSessionStartedBy"];
 /** The session's vault, as the session list shows it. */
 export type AgentSessionVault = S["AgentSession"]["vault"];
@@ -273,6 +277,14 @@ export type IdentityKind = IdentitySelf["identity"]["kind"];
 export type OrgRule = S["OrgRule"];
 export type OrgRuleCreate = S["OrgRuleCreate"];
 export type OrgRuleUpdate = S["OrgRuleUpdate"];
+
+// The chat apps that may connect over MCP
+/** A chat app, with whether it may connect to the organization's vaults. */
+export type OrgMcpApp = S["OrgMcpApp"];
+/** The known chat apps, and `other` for every app OneCLI does not know. */
+export type OrgMcpAppId = OrgMcpApp["id"];
+/** An app after its switch changed, with how many agent sessions that ended. */
+export type OrgMcpAppChange = S["OrgMcpAppChange"];
 
 // Activity and usage
 export type Activity = S["Activity"];

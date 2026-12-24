@@ -40,9 +40,9 @@ export class AgentSession extends SandboxSession {
   /** What the session may use, by name. Never a value. */
   readonly services: readonly AgentSessionService[];
   readonly serviceCount: number;
-  /** How many requests the session has sent through the gateway, whatever was decided. Counted up to 1000. */
+  /** How many requests the session has sent through the gateway, whatever was decided. */
   readonly requestCount: number;
-  /** true: the session sent more than `requestCount` says. */
+  /** true: the session sent more than `requestCount`, which stops counting at 1000. */
   readonly requestCountCapped: boolean;
   readonly createdAt: string;
   readonly endedAt: string | null;

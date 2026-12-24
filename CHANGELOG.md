@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.12.0](https://github.com/onecli/node-sdk/compare/v4.11.0...v4.12.0) (2026-12-24)
+
+
+### Features
+
+* orgMcpApps, a vault's mcpUrl and sessions a chat app started ([#92](https://github.com/onecli/node-sdk/issues/92)) ([abd62af](https://github.com/onecli/node-sdk/commit/abd62afb21b1fdf5da502f51da774a5791dd7a4e))
+
 ## [4.11.0](https://github.com/onecli/node-sdk/compare/v4.10.0...v4.11.0) (2026-12-22)
 
 
