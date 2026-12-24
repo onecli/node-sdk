@@ -447,6 +447,18 @@ describe("agentSessions: list, get, rename, extend, services, end", () => {
     expect("token" in session).toBe(false);
   });
 
+  it("names the chat app that started a session over MCP", async () => {
+    const startedBy = { ...details.startedBy, via: "mcp" as const, keyName: null, mcpApp: { id: "claude", name: "Claude" } };
+    recordFetch(inOrder(page([{ ...details, startedBy }]), jsonAnswer(200, { ...details, startedBy })));
+    const sessions = owner().agentSessions;
+    const [listed] = (await sessions.list()).data;
+    for (const session of [listed, await sessions.get("ses_1")]) {
+      expect(session?.startedBy.via).toBe("mcp");
+      expect(session?.startedBy.mcpApp?.id).toBe("claude");
+      expect(session?.startedBy.mcpApp?.name).toBe("Claude");
+    }
+  });
+
   it("get answers a paused session as it is: not over, and its token does not work now", async () => {
     const paused = { ...details, status: "paused" as const };
     recordFetch(inOrder(jsonAnswer(200, paused)));
@@ -545,7 +557,9 @@ describe("a vault by name", () => {
     const calls = recordFetch(
       inOrder(page([vault("vlt_9", "Production EU"), vault("vlt_1", "Production"), vault("vlt_8", "production")])),
     );
-    expect((await owner().vaults.getByName("Production")).id).toBe("vlt_1");
+    const found = await owner().vaults.getByName("Production");
+    expect(found.id).toBe("vlt_1");
+    expect(found.mcpUrl).toBe("https://mcp.test/mcp/vlt_1");
     expect(calls.map(line)).toEqual(["GET /v2/vaults?q=Production&limit=100"]);
   });
 
