@@ -200,7 +200,7 @@ export class Http {
   /** A /v2 call: JSON in, JSON out, the v2 error shape on failure. Tried again when that is safe. */
   json = async <T>(req: HttpRequest): Promise<T> => {
     const { res, url, text } = await this.#send(req);
-    if (!res.ok) throw apiError(res, url, text);
+    if (!res.ok) throw apiError(res, url, text, this.#clock.now());
     // A call that carries `ifLost` shows something once. It ran, so an answer
     // that cannot be read says how to find what it made.
     const unread = (message: string): OneCLIRequestError =>
@@ -222,7 +222,7 @@ export class Http {
   /** A /v2 call that answers text, not JSON. The same retries and the same errors as `json`. */
   text = async (req: HttpRequest): Promise<string> => {
     const { res, url, text } = await this.#send(req);
-    if (!res.ok) throw apiError(res, url, text);
+    if (!res.ok) throw apiError(res, url, text, this.#clock.now());
     return text;
   };
 
@@ -290,7 +290,7 @@ export class Http {
       }
       earlierTryMayHaveRun ||= mayHaveRun(outcome);
       if (attempt <= maxRetries && shouldRetry({ method: req.method, keyed, attempt, outcome })) {
-        const wait = waitMs(attempt, result.kind === "answer" ? retryAfterOf(result.res) : null, this.#clock.random);
+        const wait = waitMs(attempt, result.kind === "answer" ? retryAfterOf(result.res, this.#clock.now()) : null, this.#clock.random);
         if (this.#clock.now() + wait < deadline) {
           try {
             await this.#clock.sleep(wait, signal);
@@ -370,9 +370,18 @@ export class Http {
 const cancelled = (url: string): OneCLIError =>
   new OneCLIError(`The request to ${safeOrigin(url)} was cancelled.`);
 
-const retryAfterOf = (res: Response): number | null => {
-  const seconds = Number(res.headers.get("retry-after"));
-  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+const retryAfterOf = (res: Response, now: number): number | null => {
+  const header = res.headers.get("retry-after")?.trim();
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds)) return seconds >= 0 ? seconds : null;
+
+  // Retry-After may also be an HTTP-date (RFC 9110, section 10.2.3).
+  // An HTTP-date starts with a weekday; avoid Date.parse accepting arbitrary
+  // numeric strings as dates.
+  if (!/^[A-Za-z]{3}/.test(header)) return null;
+  const date = Date.parse(header);
+  return Number.isFinite(date) ? Math.max(0, (date - now) / 1000) : null;
 };
 
 /** The error of a try that got no answer it could read, with what a start says then. */
@@ -406,7 +415,7 @@ const readCapped = async (res: Response): Promise<string> => {
 };
 
 /** Build the error for a failed answer. A body that is not the /v2 error shape keeps the status line. */
-const apiError = (res: Response, url: string, text: string): OneCLIApiError => {
+const apiError = (res: Response, url: string, text: string, now: number): OneCLIApiError => {
   let code = "unknown";
   let message = `OneCLI returned ${res.status}`;
   let details: ApiErrorBody["error"]["details"] = [];
@@ -431,7 +440,7 @@ const apiError = (res: Response, url: string, text: string): OneCLIApiError => {
     code,
     details,
     requestId,
-    retryAfter: retryAfterOf(res),
+    retryAfter: retryAfterOf(res, now),
   });
 };
 

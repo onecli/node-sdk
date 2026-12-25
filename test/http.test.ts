@@ -257,6 +257,38 @@ describe("how long a call may take", () => {
     expect(sleeps).toEqual([2125]);
   });
 
+  it("honors a Retry-After HTTP date using the transport clock", async () => {
+    const { clock, sleeps } = fakeClock();
+    const date = new Date(clock.now() + 5000).toUTCString();
+    const sent = stubFetch(fail(429, { "retry-after": date }), json(200, { ok: true }));
+    const http = new Http(URL_, BEARER, SETTINGS, clock);
+    expect(await http.json({ method: "GET", path: "/v2/vaults" })).toEqual({ ok: true });
+    expect(sent).toHaveLength(2);
+    expect(sleeps).toEqual([5125]);
+  });
+
+  it("does not retry before an HTTP date outside the call deadline", async () => {
+    const { clock, sleeps } = fakeClock();
+    const date = new Date(clock.now() + 60_000).toUTCString();
+    const sent = stubFetch(fail(503, { "retry-after": date }));
+    const http = new Http(URL_, BEARER, SETTINGS, clock);
+    expect(await caught(http.json({ method: "GET", path: "/v2/vaults" }))).toMatchObject({
+      statusCode: 503,
+      retryAfter: 60,
+    });
+    expect(sent).toHaveLength(1);
+    expect(sleeps).toEqual([]);
+  });
+
+  it("treats Retry-After zero as a server-specified delay", async () => {
+    const { clock, sleeps } = fakeClock();
+    const sent = stubFetch(fail(429, { "retry-after": "0" }), json(200, { ok: true }));
+    const http = new Http(URL_, BEARER, SETTINGS, clock);
+    expect(await http.json({ method: "GET", path: "/v2/vaults" })).toEqual({ ok: true });
+    expect(sent).toHaveLength(2);
+    expect(sleeps).toEqual([125]);
+  });
+
   it("stops when the server's Retry-After is past the call's time, and the error carries it", async () => {
     const sent = stubFetch(fail(429, { "retry-after": "60" }));
     const { clock, sleeps } = fakeClock();
